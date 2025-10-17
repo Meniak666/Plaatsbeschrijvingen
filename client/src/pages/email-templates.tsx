@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertEmailTemplateSchema, type EmailTemplate, type InsertEmailTemplate } from "@shared/schema";
+import { insertDocumentTemplateSchema, type DocumentTemplate, type InsertDocumentTemplate } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,30 +43,32 @@ import { Badge } from "@/components/ui/badge";
 
 export default function EmailTemplates() {
   const [open, setOpen] = useState(false);
-  const [editingTemplate, setEditingTemplate] = useState<EmailTemplate | null>(null);
-  const [deleteTemplate, setDeleteTemplate] = useState<EmailTemplate | null>(null);
+  const [editingTemplate, setEditingTemplate] = useState<DocumentTemplate | null>(null);
+  const [deleteTemplate, setDeleteTemplate] = useState<DocumentTemplate | null>(null);
   const { toast } = useToast();
 
-  const { data: templates, isLoading } = useQuery<EmailTemplate[]>({
-    queryKey: ["/api/email-templates"],
+  const { data: templates, isLoading } = useQuery<DocumentTemplate[]>({
+    queryKey: ["/api/document-templates"],
   });
 
-  const form = useForm<InsertEmailTemplate>({
-    resolver: zodResolver(insertEmailTemplateSchema),
+  const form = useForm<InsertDocumentTemplate>({
+    resolver: zodResolver(insertDocumentTemplateSchema),
     defaultValues: {
       name: "",
+      type: "email",
       subject: "",
-      body: "",
-      templateVars: [],
+      content: "",
+      placeholders: null,
+      settings: null,
     },
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: InsertEmailTemplate) =>
-      apiRequest("POST", "/api/email-templates", data),
+    mutationFn: (data: InsertDocumentTemplate) =>
+      apiRequest("POST", "/api/document-templates", data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/email-templates"] });
-      toast({ title: "Email template created successfully" });
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({ title: "Document template created successfully" });
       setOpen(false);
       setEditingTemplate(null);
       form.reset();
@@ -74,11 +76,11 @@ export default function EmailTemplates() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: InsertEmailTemplate }) =>
-      apiRequest("PATCH", `/api/email-templates/${id}`, data),
+    mutationFn: ({ id, data }: { id: string; data: InsertDocumentTemplate }) =>
+      apiRequest("PATCH", `/api/document-templates/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/email-templates"] });
-      toast({ title: "Email template updated successfully" });
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({ title: "Document template updated successfully" });
       setOpen(false);
       setEditingTemplate(null);
       form.reset();
@@ -86,15 +88,15 @@ export default function EmailTemplates() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("DELETE", `/api/email-templates/${id}`, {}),
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/document-templates/${id}`, {}),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/email-templates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
       toast({ title: "Email template deleted successfully" });
       setDeleteTemplate(null);
     },
   });
 
-  const onSubmit = (data: InsertEmailTemplate) => {
+  const onSubmit = (data: InsertDocumentTemplate) => {
     if (editingTemplate) {
       updateMutation.mutate({ id: editingTemplate.id, data });
     } else {
@@ -102,13 +104,15 @@ export default function EmailTemplates() {
     }
   };
 
-  const handleEdit = (template: EmailTemplate) => {
+  const handleEdit = (template: DocumentTemplate) => {
     setEditingTemplate(template);
     form.reset({
       name: template.name,
-      subject: template.subject,
-      body: template.body,
-      templateVars: template.templateVars || [],
+      type: template.type || "email",
+      subject: template.subject || "",
+      content: template.content,
+      placeholders: template.placeholders || null,
+      settings: template.settings || null,
     });
     setOpen(true);
   };
@@ -193,16 +197,16 @@ export default function EmailTemplates() {
                   />
                   <FormField
                     control={form.control}
-                    name="body"
+                    name="content"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email Body</FormLabel>
+                        <FormLabel>Template Content</FormLabel>
                         <FormControl>
                           <Textarea
                             placeholder="Dear {{contact_name}},&#10;&#10;Your safety survey is ready..."
                             rows={8}
                             {...field}
-                            data-testid="input-template-body"
+                            data-testid="input-template-content"
                           />
                         </FormControl>
                         <FormDescription>
@@ -308,14 +312,14 @@ export default function EmailTemplates() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="text-sm text-muted-foreground bg-muted p-4 rounded-md font-mono max-h-32 overflow-y-auto">
-                    {template.body}
+                    {template.content}
                   </div>
-                  {template.templateVars && template.templateVars.length > 0 && (
+                  {template.placeholders && (
                     <div className="flex flex-wrap gap-2">
-                      {template.templateVars.map((variable, idx) => (
+                      {Object.keys(template.placeholders as Record<string, any>).map((key, idx) => (
                         <Badge key={idx} variant="secondary" className="font-mono text-xs">
                           <Code className="h-3 w-3 mr-1" />
-                          {variable}
+                          {key}
                         </Badge>
                       ))}
                     </div>

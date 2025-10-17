@@ -210,6 +210,23 @@ export const scheduledSurveysRelations = relations(scheduledSurveys, ({ one }) =
   }),
 }));
 
+// Users table
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  invitationStatus: text("invitation_status").default("pending").notNull(),
+  invitedAt: timestamp("invited_at").defaultNow().notNull(),
+  canManageClients: boolean("can_manage_clients").default(false).notNull(),
+  canManageContacts: boolean("can_manage_contacts").default(false).notNull(),
+  canManageTemplates: boolean("can_manage_templates").default(false).notNull(),
+  canConductSurveys: boolean("can_conduct_surveys").default(true).notNull(),
+  canManageDocuments: boolean("can_manage_documents").default(false).notNull(),
+  canManageUsers: boolean("can_manage_users").default(false).notNull(),
+  canViewReports: boolean("can_view_reports").default(true).notNull(),
+  canScheduleSurveys: boolean("can_schedule_surveys").default(false).notNull(),
+});
+
 // Insert schemas
 export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true });
 export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true });
@@ -222,6 +239,7 @@ export const insertEmailTemplateSchema = createInsertSchema(emailTemplates).omit
 export const insertDocumentSchema = createInsertSchema(documents).omit({ id: true, uploadedAt: true });
 export const insertUploadLinkSchema = createInsertSchema(uploadLinks).omit({ id: true, createdAt: true });
 export const insertScheduledSurveySchema = createInsertSchema(scheduledSurveys).omit({ id: true, createdAt: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, invitedAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -246,3 +264,5 @@ export type UploadLink = typeof uploadLinks.$inferSelect;
 export type InsertUploadLink = z.infer<typeof insertUploadLinkSchema>;
 export type ScheduledSurvey = typeof scheduledSurveys.$inferSelect;
 export type InsertScheduledSurvey = z.infer<typeof insertScheduledSurveySchema>;
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;

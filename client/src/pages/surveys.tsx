@@ -1,0 +1,211 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { FileText, Calendar, Building2, TrendingUp, Filter } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { Survey, Client, SurveyTemplate } from "@shared/schema";
+import { format } from "date-fns";
+
+type SurveyWithRelations = Survey & {
+  client?: Client;
+  template?: SurveyTemplate;
+};
+
+export default function Surveys() {
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [clientFilter, setClientFilter] = useState<string>("all");
+
+  const { data: surveys, isLoading } = useQuery<SurveyWithRelations[]>({
+    queryKey: ["/api/surveys"],
+  });
+
+  const { data: clients } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
+
+  const filteredSurveys = surveys?.filter((survey) => {
+    if (statusFilter !== "all" && survey.status !== statusFilter) return false;
+    if (clientFilter !== "all" && survey.clientId !== clientFilter) return false;
+    return true;
+  });
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "completed":
+        return "bg-chart-2 text-white";
+      case "draft":
+        return "bg-chart-3 text-white";
+      default:
+        return "bg-muted text-muted-foreground";
+    }
+  };
+
+  const getScoreColor = (score: number) => {
+    if (score >= 90) return "text-chart-2";
+    if (score >= 70) return "text-chart-3";
+    return "text-chart-4";
+  };
+
+  return (
+    <div className="flex-1 overflow-auto">
+      <div className="max-w-7xl mx-auto p-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-4xl font-semibold" data-testid="text-page-title">
+              Surveys
+            </h1>
+            <p className="text-muted-foreground mt-2">
+              View and manage safety survey results
+            </p>
+          </div>
+          <Button asChild data-testid="button-new-survey">
+            <a href="/surveys/new">
+              <FileText className="h-4 w-4 mr-2" />
+              Conduct Survey
+            </a>
+          </Button>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Filter className="h-5 w-5" />
+              Filters
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex gap-4 flex-wrap">
+            <div className="flex items-center gap-2">
+              <label className="text-sm font-medium">Status:</label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[180px]" data-testid="select-status-filter">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="draft">Draft</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-sm font-medium">Client:</label>
+              <Select value={clientFilter} onValueChange={setClientFilter}>
+                <SelectTrigger className="w-[200px]" data-testid="select-client-filter">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Clients</SelectItem>
+                  {clients?.map((client) => (
+                    <SelectItem key={client.id} value={client.id}>
+                      {client.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
+
+        {isLoading ? (
+          <div className="space-y-4">
+            {[...Array(5)].map((_, i) => (
+              <Card key={i}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-2 flex-1">
+                      <Skeleton className="h-6 w-1/3" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
+                    <Skeleton className="h-10 w-20" />
+                  </div>
+                </CardHeader>
+              </Card>
+            ))}
+          </div>
+        ) : filteredSurveys?.length === 0 ? (
+          <Card className="p-12 text-center">
+            <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <h3 className="text-xl font-semibold mb-2">No surveys found</h3>
+            <p className="text-muted-foreground mb-6">
+              {statusFilter !== "all" || clientFilter !== "all"
+                ? "Try adjusting your filters"
+                : "Get started by conducting your first survey"}
+            </p>
+            {statusFilter === "all" && clientFilter === "all" && (
+              <Button asChild>
+                <a href="/surveys/new">
+                  <FileText className="h-4 w-4 mr-2" />
+                  Conduct Survey
+                </a>
+              </Button>
+            )}
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {filteredSurveys?.map((survey) => (
+              <Card key={survey.id} className="hover-elevate" data-testid={`card-survey-${survey.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <CardTitle className="text-xl">
+                          {survey.template?.name || "Unknown Template"}
+                        </CardTitle>
+                        <Badge className={getStatusColor(survey.status)}>
+                          {survey.status}
+                        </Badge>
+                      </div>
+                      <CardDescription className="flex items-center gap-4 flex-wrap">
+                        <span className="flex items-center gap-1">
+                          <Building2 className="h-4 w-4" />
+                          {survey.client?.name || "Unknown Client"}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-4 w-4" />
+                          {format(new Date(survey.date), "MMM d, yyyy")}
+                        </span>
+                        <span className="text-sm">
+                          Conducted by: {survey.conductedBy}
+                        </span>
+                      </CardDescription>
+                    </div>
+                    {survey.score !== null && (
+                      <div className="text-right">
+                        <div className="flex items-center gap-2 mb-1">
+                          <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm text-muted-foreground">Score</span>
+                        </div>
+                        <div
+                          className={`text-3xl font-semibold font-mono ${getScoreColor(
+                            Number(survey.score)
+                          )}`}
+                          data-testid={`score-${survey.id}`}
+                        >
+                          {Number(survey.score).toFixed(1)}%
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </CardHeader>
+                {survey.notes && (
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground">{survey.notes}</p>
+                  </CardContent>
+                )}
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

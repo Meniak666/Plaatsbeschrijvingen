@@ -1,0 +1,599 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { calculateSurveyScore } from "./scoring";
+import multer from "multer";
+import path from "path";
+import { 
+  insertClientSchema,
+  insertContactSchema,
+  insertSurveyTemplateSchema,
+  insertTemplateCheckSchema,
+  insertSurveySchema,
+  insertSurveyResponseSchema,
+  insertSurveyPartySchema,
+  insertEmailTemplateSchema,
+  insertDocumentSchema,
+  insertUploadLinkSchema,
+  insertScheduledSurveySchema,
+} from "@shared/schema";
+import { z } from "zod";
+
+// Configure multer for file uploads
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: "uploads/",
+    filename: (_req, file, cb) => {
+      const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+      cb(null, file.fieldname + "-" + uniqueSuffix + path.extname(file.originalname));
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Statistics
+  app.get("/api/stats", async (_req, res) => {
+    try {
+      const stats = await storage.getStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch statistics" });
+    }
+  });
+
+  // Clients
+  app.get("/api/clients", async (_req, res) => {
+    try {
+      const clients = await storage.getClients();
+      res.json(clients);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch clients" });
+    }
+  });
+
+  app.get("/api/clients/:id", async (req, res) => {
+    try {
+      const client = await storage.getClient(req.params.id);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      res.json(client);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch client" });
+    }
+  });
+
+  app.post("/api/clients", async (req, res) => {
+    try {
+      const data = insertClientSchema.parse(req.body);
+      const client = await storage.createClient(data);
+      res.status(201).json(client);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create client" });
+    }
+  });
+
+  app.patch("/api/clients/:id", async (req, res) => {
+    try {
+      const data = insertClientSchema.parse(req.body);
+      const client = await storage.updateClient(req.params.id, data);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      res.json(client);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update client" });
+    }
+  });
+
+  app.delete("/api/clients/:id", async (req, res) => {
+    try {
+      await storage.deleteClient(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete client" });
+    }
+  });
+
+  // Contacts with client relations
+  app.get("/api/contacts", async (_req, res) => {
+    try {
+      const contacts = await storage.getContacts();
+      const clients = await storage.getClients();
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      
+      const contactsWithClient = contacts.map(contact => ({
+        ...contact,
+        client: contact.clientId ? clientMap.get(contact.clientId) : undefined,
+      }));
+      
+      res.json(contactsWithClient);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch contacts" });
+    }
+  });
+
+  app.get("/api/contacts/:id", async (req, res) => {
+    try {
+      const contact = await storage.getContact(req.params.id);
+      if (!contact) {
+        return res.status(404).json({ error: "Contact not found" });
+      }
+      res.json(contact);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch contact" });
+    }
+  });
+
+  app.post("/api/contacts", async (req, res) => {
+    try {
+      const data = insertContactSchema.parse(req.body);
+      const contact = await storage.createContact(data);
+      res.status(201).json(contact);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create contact" });
+    }
+  });
+
+  app.patch("/api/contacts/:id", async (req, res) => {
+    try {
+      const data = insertContactSchema.parse(req.body);
+      const contact = await storage.updateContact(req.params.id, data);
+      if (!contact) {
+        return res.status(404).json({ error: "Contact not found" });
+      }
+      res.json(contact);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update contact" });
+    }
+  });
+
+  app.delete("/api/contacts/:id", async (req, res) => {
+    try {
+      await storage.deleteContact(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete contact" });
+    }
+  });
+
+  // Survey Templates with checks
+  app.get("/api/templates", async (_req, res) => {
+    try {
+      const templates = await storage.getTemplates();
+      const templatesWithChecks = await Promise.all(
+        templates.map(async (template) => {
+          const checks = await storage.getTemplateChecks(template.id);
+          return { ...template, checks };
+        })
+      );
+      res.json(templatesWithChecks);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch templates" });
+    }
+  });
+
+  app.get("/api/templates/:id", async (req, res) => {
+    try {
+      const template = await storage.getTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch template" });
+    }
+  });
+
+  app.post("/api/templates", async (req, res) => {
+    try {
+      const data = insertSurveyTemplateSchema.parse(req.body);
+      const template = await storage.createTemplate(data);
+      res.status(201).json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create template" });
+    }
+  });
+
+  app.patch("/api/templates/:id", async (req, res) => {
+    try {
+      const data = insertSurveyTemplateSchema.parse(req.body);
+      const template = await storage.updateTemplate(req.params.id, data);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update template" });
+    }
+  });
+
+  app.delete("/api/templates/:id", async (req, res) => {
+    try {
+      await storage.deleteTemplate(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete template" });
+    }
+  });
+
+  // Template Checks
+  app.get("/api/templates/:id/checks", async (req, res) => {
+    try {
+      const checks = await storage.getTemplateChecks(req.params.id);
+      res.json(checks);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch template checks" });
+    }
+  });
+
+  app.post("/api/templates/:id/checks", async (req, res) => {
+    try {
+      const checksSchema = z.object({ checks: z.array(insertTemplateCheckSchema) });
+      const { checks } = checksSchema.parse(req.body);
+      const savedChecks = await storage.saveTemplateChecks(req.params.id, checks);
+      res.json(savedChecks);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to save template checks" });
+    }
+  });
+
+  // Surveys with relations
+  app.get("/api/surveys", async (_req, res) => {
+    try {
+      const surveys = await storage.getSurveys();
+      const clients = await storage.getClients();
+      const templates = await storage.getTemplates();
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      const templateMap = new Map(templates.map(t => [t.id, t]));
+      
+      const surveysWithRelations = surveys.map(survey => ({
+        ...survey,
+        client: clientMap.get(survey.clientId),
+        template: templateMap.get(survey.templateId),
+      }));
+      
+      res.json(surveysWithRelations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch surveys" });
+    }
+  });
+
+  app.get("/api/surveys/:id", async (req, res) => {
+    try {
+      const survey = await storage.getSurvey(req.params.id);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      res.json(survey);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch survey" });
+    }
+  });
+
+  app.post("/api/surveys", async (req, res) => {
+    try {
+      const data = insertSurveySchema.parse(req.body);
+      const survey = await storage.createSurvey(data);
+      res.status(201).json(survey);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create survey" });
+    }
+  });
+
+  app.patch("/api/surveys/:id", async (req, res) => {
+    try {
+      const survey = await storage.updateSurvey(req.params.id, req.body);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      res.json(survey);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update survey" });
+    }
+  });
+
+  app.delete("/api/surveys/:id", async (req, res) => {
+    try {
+      await storage.deleteSurvey(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete survey" });
+    }
+  });
+
+  // Survey Responses
+  app.get("/api/surveys/:id/responses", async (req, res) => {
+    try {
+      const responses = await storage.getSurveyResponses(req.params.id);
+      res.json(responses);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch survey responses" });
+    }
+  });
+
+  app.post("/api/surveys/:id/responses", async (req, res) => {
+    try {
+      const data = insertSurveyResponseSchema.parse(req.body);
+      const response = await storage.createSurveyResponse(data);
+      res.status(201).json(response);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create survey response" });
+    }
+  });
+
+  // Survey Parties
+  app.get("/api/surveys/:id/parties", async (req, res) => {
+    try {
+      const parties = await storage.getSurveyParties(req.params.id);
+      res.json(parties);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch survey parties" });
+    }
+  });
+
+  app.post("/api/surveys/:id/parties", async (req, res) => {
+    try {
+      const partiesSchema = z.object({ parties: z.array(insertSurveyPartySchema) });
+      const { parties } = partiesSchema.parse(req.body);
+      const savedParties = await storage.saveSurveyParties(req.params.id, parties);
+      res.json(savedParties);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to save survey parties" });
+    }
+  });
+
+  // Survey Completion with Scoring
+  app.post("/api/surveys/:id/complete", async (req, res) => {
+    try {
+      const score = await calculateSurveyScore(req.params.id);
+      const survey = await storage.getSurvey(req.params.id);
+      res.json({ survey, score });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to complete and score survey" });
+    }
+  });
+
+  // File Upload
+  app.post("/api/upload", upload.single("file"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+      
+      const fileUrl = `/uploads/${req.file.filename}`;
+      res.json({ url: fileUrl, filename: req.file.filename });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to upload file" });
+    }
+  });
+
+  // Email Templates
+  app.get("/api/email-templates", async (_req, res) => {
+    try {
+      const templates = await storage.getEmailTemplates();
+      res.json(templates);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch email templates" });
+    }
+  });
+
+  app.get("/api/email-templates/:id", async (req, res) => {
+    try {
+      const template = await storage.getEmailTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Email template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch email template" });
+    }
+  });
+
+  app.post("/api/email-templates", async (req, res) => {
+    try {
+      const data = insertEmailTemplateSchema.parse(req.body);
+      const template = await storage.createEmailTemplate(data);
+      res.status(201).json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create email template" });
+    }
+  });
+
+  app.patch("/api/email-templates/:id", async (req, res) => {
+    try {
+      const data = insertEmailTemplateSchema.parse(req.body);
+      const template = await storage.updateEmailTemplate(req.params.id, data);
+      if (!template) {
+        return res.status(404).json({ error: "Email template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update email template" });
+    }
+  });
+
+  app.delete("/api/email-templates/:id", async (req, res) => {
+    try {
+      await storage.deleteEmailTemplate(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete email template" });
+    }
+  });
+
+  // Documents with client relations
+  app.get("/api/documents", async (_req, res) => {
+    try {
+      const documents = await storage.getDocuments();
+      const clients = await storage.getClients();
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      
+      const documentsWithClient = documents.map(doc => ({
+        ...doc,
+        client: clientMap.get(doc.clientId),
+      }));
+      
+      res.json(documentsWithClient);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch documents" });
+    }
+  });
+
+  app.post("/api/documents", upload.single("file"), async (req, res) => {
+    try {
+      let url = req.body.url;
+      
+      // If a file was uploaded, use its path
+      if (req.file) {
+        url = `/uploads/${req.file.filename}`;
+      }
+      
+      if (!url) {
+        return res.status(400).json({ error: "No file or URL provided" });
+      }
+      
+      const data = insertDocumentSchema.parse({
+        ...req.body,
+        url,
+      });
+      
+      const document = await storage.createDocument(data);
+      res.status(201).json(document);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create document" });
+    }
+  });
+
+  // Upload Links with client relations
+  app.get("/api/upload-links", async (_req, res) => {
+    try {
+      const links = await storage.getUploadLinks();
+      const clients = await storage.getClients();
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      
+      const linksWithClient = links.map(link => ({
+        ...link,
+        client: clientMap.get(link.clientId),
+      }));
+      
+      res.json(linksWithClient);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch upload links" });
+    }
+  });
+
+  app.get("/api/upload-links/:token", async (req, res) => {
+    try {
+      const link = await storage.getUploadLinkByToken(req.params.token);
+      if (!link) {
+        return res.status(404).json({ error: "Upload link not found" });
+      }
+      res.json(link);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch upload link" });
+    }
+  });
+
+  app.post("/api/upload-links", async (req, res) => {
+    try {
+      const data = insertUploadLinkSchema.parse(req.body);
+      const link = await storage.createUploadLink(data);
+      res.status(201).json(link);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create upload link" });
+    }
+  });
+
+  // Scheduled Surveys with relations
+  app.get("/api/scheduled-surveys", async (_req, res) => {
+    try {
+      const surveys = await storage.getScheduledSurveys();
+      const clients = await storage.getClients();
+      const templates = await storage.getTemplates();
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      const templateMap = new Map(templates.map(t => [t.id, t]));
+      
+      const surveysWithRelations = surveys.map(survey => ({
+        ...survey,
+        client: clientMap.get(survey.clientId),
+        template: templateMap.get(survey.templateId),
+      }));
+      
+      res.json(surveysWithRelations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch scheduled surveys" });
+    }
+  });
+
+  app.post("/api/scheduled-surveys", async (req, res) => {
+    try {
+      const data = insertScheduledSurveySchema.parse(req.body);
+      const survey = await storage.createScheduledSurvey(data);
+      res.status(201).json(survey);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create scheduled survey" });
+    }
+  });
+
+  app.patch("/api/scheduled-surveys/:id", async (req, res) => {
+    try {
+      const survey = await storage.updateScheduledSurvey(req.params.id, req.body);
+      if (!survey) {
+        return res.status(404).json({ error: "Scheduled survey not found" });
+      }
+      res.json(survey);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update scheduled survey" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

@@ -6,10 +6,14 @@ import {
   contacts,
   surveyTemplates,
   templateChecks,
+  templateSubjects,
+  templateSubsections,
+  templateTexts,
   surveys,
   surveyResponses,
+  surveySubsectionResponses,
   surveyParties,
-  emailTemplates,
+  documentTemplates,
   documents,
   uploadLinks,
   scheduledSurveys,
@@ -22,14 +26,22 @@ import {
   type InsertSurveyTemplate,
   type TemplateCheck,
   type InsertTemplateCheck,
+  type TemplateSubject,
+  type InsertTemplateSubject,
+  type TemplateSubsection,
+  type InsertTemplateSubsection,
+  type TemplateText,
+  type InsertTemplateText,
   type Survey,
   type InsertSurvey,
   type SurveyResponse,
   type InsertSurveyResponse,
+  type SurveySubsectionResponse,
+  type InsertSurveySubsectionResponse,
   type SurveyParty,
   type InsertSurveyParty,
-  type EmailTemplate,
-  type InsertEmailTemplate,
+  type DocumentTemplate,
+  type InsertDocumentTemplate,
   type Document,
   type InsertDocument,
   type UploadLink,
@@ -64,9 +76,27 @@ export interface IStorage {
   updateTemplate(id: string, template: InsertSurveyTemplate): Promise<SurveyTemplate | undefined>;
   deleteTemplate(id: string): Promise<void>;
 
-  // Template Checks
+  // Template Checks (legacy - for backward compatibility)
   getTemplateChecks(templateId: string): Promise<TemplateCheck[]>;
   saveTemplateChecks(templateId: string, checks: InsertTemplateCheck[]): Promise<TemplateCheck[]>;
+
+  // Template Subjects (hierarchical structure)
+  getTemplateSubjects(templateId: string): Promise<TemplateSubject[]>;
+  createTemplateSubject(subject: InsertTemplateSubject): Promise<TemplateSubject>;
+  updateTemplateSubject(id: string, subject: Partial<InsertTemplateSubject>): Promise<TemplateSubject | undefined>;
+  deleteTemplateSubject(id: string): Promise<void>;
+
+  // Template Subsections
+  getTemplateSubsections(subjectId: string): Promise<TemplateSubsection[]>;
+  createTemplateSubsection(subsection: InsertTemplateSubsection): Promise<TemplateSubsection>;
+  updateTemplateSubsection(id: string, subsection: Partial<InsertTemplateSubsection>): Promise<TemplateSubsection | undefined>;
+  deleteTemplateSubsection(id: string): Promise<void>;
+
+  // Template Texts
+  getTemplateTexts(subsectionId: string): Promise<TemplateText[]>;
+  createTemplateText(text: InsertTemplateText): Promise<TemplateText>;
+  updateTemplateText(id: string, text: Partial<InsertTemplateText>): Promise<TemplateText | undefined>;
+  deleteTemplateText(id: string): Promise<void>;
 
   // Surveys
   getSurveys(): Promise<Survey[]>;
@@ -75,20 +105,25 @@ export interface IStorage {
   updateSurvey(id: string, survey: Partial<InsertSurvey>): Promise<Survey | undefined>;
   deleteSurvey(id: string): Promise<void>;
 
-  // Survey Responses
+  // Survey Responses (legacy - for backward compatibility)
   getSurveyResponses(surveyId: string): Promise<SurveyResponse[]>;
   createSurveyResponse(response: InsertSurveyResponse): Promise<SurveyResponse>;
+
+  // Survey Subsection Responses (hierarchical structure)
+  getSurveySubsectionResponses(surveyId: string): Promise<SurveySubsectionResponse[]>;
+  createSurveySubsectionResponse(response: InsertSurveySubsectionResponse): Promise<SurveySubsectionResponse>;
+  updateSurveySubsectionResponse(id: string, response: Partial<InsertSurveySubsectionResponse>): Promise<SurveySubsectionResponse | undefined>;
 
   // Survey Parties
   getSurveyParties(surveyId: string): Promise<SurveyParty[]>;
   saveSurveyParties(surveyId: string, parties: InsertSurveyParty[]): Promise<SurveyParty[]>;
 
-  // Email Templates
-  getEmailTemplates(): Promise<EmailTemplate[]>;
-  getEmailTemplate(id: string): Promise<EmailTemplate | undefined>;
-  createEmailTemplate(template: InsertEmailTemplate): Promise<EmailTemplate>;
-  updateEmailTemplate(id: string, template: InsertEmailTemplate): Promise<EmailTemplate | undefined>;
-  deleteEmailTemplate(id: string): Promise<void>;
+  // Document Templates (for emails, PDFs, client-facing documents)
+  getDocumentTemplates(): Promise<DocumentTemplate[]>;
+  getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined>;
+  createDocumentTemplate(template: InsertDocumentTemplate): Promise<DocumentTemplate>;
+  updateDocumentTemplate(id: string, template: InsertDocumentTemplate): Promise<DocumentTemplate | undefined>;
+  deleteDocumentTemplate(id: string): Promise<void>;
 
   // Documents
   getDocuments(): Promise<Document[]>;
@@ -302,28 +337,100 @@ export class DatabaseStorage implements IStorage {
     return await db.insert(surveyParties).values(parties).returning();
   }
 
-  // Email Templates
-  async getEmailTemplates(): Promise<EmailTemplate[]> {
-    return await db.select().from(emailTemplates).orderBy(desc(emailTemplates.createdAt));
+  // Template Subjects
+  async getTemplateSubjects(templateId: string): Promise<TemplateSubject[]> {
+    return await db.select().from(templateSubjects).where(eq(templateSubjects.templateId, templateId)).orderBy(templateSubjects.order);
   }
 
-  async getEmailTemplate(id: string): Promise<EmailTemplate | undefined> {
-    const [template] = await db.select().from(emailTemplates).where(eq(emailTemplates.id, id));
+  async createTemplateSubject(insertSubject: InsertTemplateSubject): Promise<TemplateSubject> {
+    const [subject] = await db.insert(templateSubjects).values(insertSubject).returning();
+    return subject;
+  }
+
+  async updateTemplateSubject(id: string, updateData: Partial<InsertTemplateSubject>): Promise<TemplateSubject | undefined> {
+    const [subject] = await db.update(templateSubjects).set(updateData).where(eq(templateSubjects.id, id)).returning();
+    return subject || undefined;
+  }
+
+  async deleteTemplateSubject(id: string): Promise<void> {
+    await db.delete(templateSubjects).where(eq(templateSubjects.id, id));
+  }
+
+  // Template Subsections
+  async getTemplateSubsections(subjectId: string): Promise<TemplateSubsection[]> {
+    return await db.select().from(templateSubsections).where(eq(templateSubsections.subjectId, subjectId)).orderBy(templateSubsections.order);
+  }
+
+  async createTemplateSubsection(insertSubsection: InsertTemplateSubsection): Promise<TemplateSubsection> {
+    const [subsection] = await db.insert(templateSubsections).values(insertSubsection).returning();
+    return subsection;
+  }
+
+  async updateTemplateSubsection(id: string, updateData: Partial<InsertTemplateSubsection>): Promise<TemplateSubsection | undefined> {
+    const [subsection] = await db.update(templateSubsections).set(updateData).where(eq(templateSubsections.id, id)).returning();
+    return subsection || undefined;
+  }
+
+  async deleteTemplateSubsection(id: string): Promise<void> {
+    await db.delete(templateSubsections).where(eq(templateSubsections.id, id));
+  }
+
+  // Template Texts
+  async getTemplateTexts(subsectionId: string): Promise<TemplateText[]> {
+    return await db.select().from(templateTexts).where(eq(templateTexts.subsectionId, subsectionId)).orderBy(templateTexts.order);
+  }
+
+  async createTemplateText(insertText: InsertTemplateText): Promise<TemplateText> {
+    const [text] = await db.insert(templateTexts).values(insertText).returning();
+    return text;
+  }
+
+  async updateTemplateText(id: string, updateData: Partial<InsertTemplateText>): Promise<TemplateText | undefined> {
+    const [text] = await db.update(templateTexts).set(updateData).where(eq(templateTexts.id, id)).returning();
+    return text || undefined;
+  }
+
+  async deleteTemplateText(id: string): Promise<void> {
+    await db.delete(templateTexts).where(eq(templateTexts.id, id));
+  }
+
+  // Survey Subsection Responses
+  async getSurveySubsectionResponses(surveyId: string): Promise<SurveySubsectionResponse[]> {
+    return await db.select().from(surveySubsectionResponses).where(eq(surveySubsectionResponses.surveyId, surveyId));
+  }
+
+  async createSurveySubsectionResponse(insertResponse: InsertSurveySubsectionResponse): Promise<SurveySubsectionResponse> {
+    const [response] = await db.insert(surveySubsectionResponses).values(insertResponse).returning();
+    return response;
+  }
+
+  async updateSurveySubsectionResponse(id: string, updateData: Partial<InsertSurveySubsectionResponse>): Promise<SurveySubsectionResponse | undefined> {
+    const [response] = await db.update(surveySubsectionResponses).set(updateData).where(eq(surveySubsectionResponses.id, id)).returning();
+    return response || undefined;
+  }
+
+  // Document Templates
+  async getDocumentTemplates(): Promise<DocumentTemplate[]> {
+    return await db.select().from(documentTemplates).orderBy(desc(documentTemplates.createdAt));
+  }
+
+  async getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined> {
+    const [template] = await db.select().from(documentTemplates).where(eq(documentTemplates.id, id));
     return template || undefined;
   }
 
-  async createEmailTemplate(insertTemplate: InsertEmailTemplate): Promise<EmailTemplate> {
-    const [template] = await db.insert(emailTemplates).values(insertTemplate).returning();
+  async createDocumentTemplate(insertTemplate: InsertDocumentTemplate): Promise<DocumentTemplate> {
+    const [template] = await db.insert(documentTemplates).values(insertTemplate).returning();
     return template;
   }
 
-  async updateEmailTemplate(id: string, insertTemplate: InsertEmailTemplate): Promise<EmailTemplate | undefined> {
-    const [template] = await db.update(emailTemplates).set(insertTemplate).where(eq(emailTemplates.id, id)).returning();
+  async updateDocumentTemplate(id: string, insertTemplate: InsertDocumentTemplate): Promise<DocumentTemplate | undefined> {
+    const [template] = await db.update(documentTemplates).set(insertTemplate).where(eq(documentTemplates.id, id)).returning();
     return template || undefined;
   }
 
-  async deleteEmailTemplate(id: string): Promise<void> {
-    await db.delete(emailTemplates).where(eq(emailTemplates.id, id));
+  async deleteDocumentTemplate(id: string): Promise<void> {
+    await db.delete(documentTemplates).where(eq(documentTemplates.id, id));
   }
 
   // Documents

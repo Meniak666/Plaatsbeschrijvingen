@@ -12,7 +12,11 @@ import {
   insertSurveySchema,
   insertSurveyResponseSchema,
   insertSurveyPartySchema,
-  insertEmailTemplateSchema,
+  insertDocumentTemplateSchema,
+  insertTemplateSubjectSchema,
+  insertTemplateSubsectionSchema,
+  insertTemplateTextSchema,
+  insertSurveySubsectionResponseSchema,
   insertDocumentSchema,
   insertUploadLinkSchema,
   insertScheduledSurveySchema,
@@ -431,63 +435,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Email Templates
-  app.get("/api/email-templates", async (_req, res) => {
+  // Document Templates (for emails, PDFs, client-facing documents)
+  app.get("/api/document-templates", async (_req, res) => {
     try {
-      const templates = await storage.getEmailTemplates();
+      const templates = await storage.getDocumentTemplates();
       res.json(templates);
     } catch (error) {
-      res.status(500).json({ error: "Failed to fetch email templates" });
+      res.status(500).json({ error: "Failed to fetch document templates" });
     }
   });
 
-  app.get("/api/email-templates/:id", async (req, res) => {
+  app.get("/api/document-templates/:id", async (req, res) => {
     try {
-      const template = await storage.getEmailTemplate(req.params.id);
+      const template = await storage.getDocumentTemplate(req.params.id);
       if (!template) {
-        return res.status(404).json({ error: "Email template not found" });
+        return res.status(404).json({ error: "Document template not found" });
       }
       res.json(template);
     } catch (error) {
-      res.status(500).json({ error: "Failed to fetch email template" });
+      res.status(500).json({ error: "Failed to fetch document template" });
     }
   });
 
-  app.post("/api/email-templates", async (req, res) => {
+  app.post("/api/document-templates", async (req, res) => {
     try {
-      const data = insertEmailTemplateSchema.parse(req.body);
-      const template = await storage.createEmailTemplate(data);
+      const data = insertDocumentTemplateSchema.parse(req.body);
+      const template = await storage.createDocumentTemplate(data);
       res.status(201).json(template);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }
-      res.status(500).json({ error: "Failed to create email template" });
+      res.status(500).json({ error: "Failed to create document template" });
     }
   });
 
-  app.patch("/api/email-templates/:id", async (req, res) => {
+  app.patch("/api/document-templates/:id", async (req, res) => {
     try {
-      const data = insertEmailTemplateSchema.parse(req.body);
-      const template = await storage.updateEmailTemplate(req.params.id, data);
+      const data = insertDocumentTemplateSchema.parse(req.body);
+      const template = await storage.updateDocumentTemplate(req.params.id, data);
       if (!template) {
-        return res.status(404).json({ error: "Email template not found" });
+        return res.status(404).json({ error: "Document template not found" });
       }
       res.json(template);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }
-      res.status(500).json({ error: "Failed to update email template" });
+      res.status(500).json({ error: "Failed to update document template" });
     }
   });
 
-  app.delete("/api/email-templates/:id", async (req, res) => {
+  app.delete("/api/document-templates/:id", async (req, res) => {
     try {
-      await storage.deleteEmailTemplate(req.params.id);
+      await storage.deleteDocumentTemplate(req.params.id);
       res.status(204).send();
     } catch (error) {
-      res.status(500).json({ error: "Failed to delete email template" });
+      res.status(500).json({ error: "Failed to delete document template" });
     }
   });
 

@@ -53,6 +53,7 @@ export const surveyTemplates = pgTable("survey_templates", {
 
 export const surveyTemplatesRelations = relations(surveyTemplates, ({ many }) => ({
   checks: many(templateChecks),
+  subjects: many(templateSubjects),
   surveys: many(surveys),
   scheduledSurveys: many(scheduledSurveys),
 }));
@@ -72,6 +73,85 @@ export const templateChecksRelations = relations(templateChecks, ({ one, many })
     references: [surveyTemplates.id],
   }),
   responses: many(surveyResponses),
+}));
+
+// Template Subjects table (Hierarchical: Level 1)
+export const templateSubjects = pgTable("template_subjects", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  order: integer("order").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const templateSubjectsRelations = relations(templateSubjects, ({ one, many }) => ({
+  template: one(surveyTemplates, {
+    fields: [templateSubjects.templateId],
+    references: [surveyTemplates.id],
+  }),
+  subsections: many(templateSubsections),
+}));
+
+// Template Subsections table (Hierarchical: Level 2)
+export const templateSubsections = pgTable("template_subsections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  subjectId: varchar("subject_id").references(() => templateSubjects.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  order: integer("order").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const templateSubsectionsRelations = relations(templateSubsections, ({ one, many }) => ({
+  subject: one(templateSubjects, {
+    fields: [templateSubsections.subjectId],
+    references: [templateSubjects.id],
+  }),
+  texts: many(templateTexts),
+  responses: many(surveySubsectionResponses),
+}));
+
+// Template Texts table (Hierarchical: Level 3 - selectable texts)
+export const templateTexts = pgTable("template_texts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "cascade" }).notNull(),
+  text: text("text").notNull(),
+  weight: numeric("weight").default("1").notNull(),
+  order: integer("order").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const templateTextsRelations = relations(templateTexts, ({ one }) => ({
+  subsection: one(templateSubsections, {
+    fields: [templateTexts.subsectionId],
+    references: [templateSubsections.id],
+  }),
+}));
+
+// Survey Subsection Responses table (replaces survey_responses for hierarchical structure)
+export const surveySubsectionResponses = pgTable("survey_subsection_responses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  surveyId: varchar("survey_id").references(() => surveys.id, { onDelete: "cascade" }).notNull(),
+  subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "restrict" }).notNull(),
+  selectedTextIds: text("selected_text_ids").array(),
+  notes: text("notes"),
+  photoUrls: text("photo_urls").array(),
+  assignedContactId: varchar("assigned_contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const surveySubsectionResponsesRelations = relations(surveySubsectionResponses, ({ one }) => ({
+  survey: one(surveys, {
+    fields: [surveySubsectionResponses.surveyId],
+    references: [surveys.id],
+  }),
+  subsection: one(templateSubsections, {
+    fields: [surveySubsectionResponses.subsectionId],
+    references: [templateSubsections.id],
+  }),
+  assignedContact: one(contacts, {
+    fields: [surveySubsectionResponses.assignedContactId],
+    references: [contacts.id],
+  }),
 }));
 
 // Surveys table
@@ -97,6 +177,7 @@ export const surveysRelations = relations(surveys, ({ one, many }) => ({
     references: [clients.id],
   }),
   responses: many(surveyResponses),
+  subsectionResponses: many(surveySubsectionResponses),
   parties: many(surveyParties),
 }));
 
@@ -146,13 +227,15 @@ export const surveyPartiesRelations = relations(surveyParties, ({ one }) => ({
   }),
 }));
 
-// Email Templates table
-export const emailTemplates = pgTable("email_templates", {
+// Document Templates table (for emails, PDFs, client-facing documents)
+export const documentTemplates = pgTable("document_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
-  subject: text("subject").notNull(),
-  body: text("body").notNull(),
-  templateVars: text("template_vars").array(),
+  type: text("type").default("email").notNull(), // email, pdf, report, etc.
+  subject: text("subject"), // For email templates
+  content: text("content").notNull(), // Template content with placeholders
+  placeholders: jsonb("placeholders"), // {field: description} for dynamic fields
+  settings: jsonb("settings"), // Template-specific settings (logo URL, address, etc.)
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -235,7 +318,11 @@ export const insertTemplateCheckSchema = createInsertSchema(templateChecks).omit
 export const insertSurveySchema = createInsertSchema(surveys).omit({ id: true, createdAt: true, score: true });
 export const insertSurveyResponseSchema = createInsertSchema(surveyResponses).omit({ id: true, createdAt: true });
 export const insertSurveyPartySchema = createInsertSchema(surveyParties).omit({ id: true });
-export const insertEmailTemplateSchema = createInsertSchema(emailTemplates).omit({ id: true, createdAt: true });
+export const insertTemplateSubjectSchema = createInsertSchema(templateSubjects).omit({ id: true, createdAt: true });
+export const insertTemplateSubsectionSchema = createInsertSchema(templateSubsections).omit({ id: true, createdAt: true });
+export const insertTemplateTextSchema = createInsertSchema(templateTexts).omit({ id: true, createdAt: true });
+export const insertSurveySubsectionResponseSchema = createInsertSchema(surveySubsectionResponses).omit({ id: true, createdAt: true });
+export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({ id: true, createdAt: true });
 export const insertDocumentSchema = createInsertSchema(documents).omit({ id: true, uploadedAt: true });
 export const insertUploadLinkSchema = createInsertSchema(uploadLinks).omit({ id: true, createdAt: true });
 export const insertScheduledSurveySchema = createInsertSchema(scheduledSurveys).omit({ id: true, createdAt: true });
@@ -256,8 +343,16 @@ export type SurveyResponse = typeof surveyResponses.$inferSelect;
 export type InsertSurveyResponse = z.infer<typeof insertSurveyResponseSchema>;
 export type SurveyParty = typeof surveyParties.$inferSelect;
 export type InsertSurveyParty = z.infer<typeof insertSurveyPartySchema>;
-export type EmailTemplate = typeof emailTemplates.$inferSelect;
-export type InsertEmailTemplate = z.infer<typeof insertEmailTemplateSchema>;
+export type TemplateSubject = typeof templateSubjects.$inferSelect;
+export type InsertTemplateSubject = z.infer<typeof insertTemplateSubjectSchema>;
+export type TemplateSubsection = typeof templateSubsections.$inferSelect;
+export type InsertTemplateSubsection = z.infer<typeof insertTemplateSubsectionSchema>;
+export type TemplateText = typeof templateTexts.$inferSelect;
+export type InsertTemplateText = z.infer<typeof insertTemplateTextSchema>;
+export type SurveySubsectionResponse = typeof surveySubsectionResponses.$inferSelect;
+export type InsertSurveySubsectionResponse = z.infer<typeof insertSurveySubsectionResponseSchema>;
+export type DocumentTemplate = typeof documentTemplates.$inferSelect;
+export type InsertDocumentTemplate = z.infer<typeof insertDocumentTemplateSchema>;
 export type Document = typeof documents.$inferSelect;
 export type InsertDocument = z.infer<typeof insertDocumentSchema>;
 export type UploadLink = typeof uploadLinks.$inferSelect;

@@ -4,7 +4,6 @@ import {
   ClipboardList,
   FileText,
   Calendar,
-  Mail,
   FolderOpen,
   LayoutDashboard,
   Users,
@@ -55,9 +54,9 @@ const menuItems = [
     icon: Calendar,
   },
   {
-    title: "Email Templates",
+    title: "Templates",
     url: "/email-templates",
-    icon: Mail,
+    icon: FileText,
   },
   {
     title: "Documents",

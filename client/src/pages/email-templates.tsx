@@ -182,6 +182,7 @@ export default function EmailTemplates() {
                           <Input
                             placeholder="Safety Survey for {{client_name}}"
                             {...field}
+                            value={field.value || ""}
                             data-testid="input-template-subject"
                           />
                         </FormControl>
@@ -314,7 +315,7 @@ export default function EmailTemplates() {
                   <div className="text-sm text-muted-foreground bg-muted p-4 rounded-md font-mono max-h-32 overflow-y-auto">
                     {template.content}
                   </div>
-                  {template.placeholders && (
+                  {template.placeholders && typeof template.placeholders === 'object' && (
                     <div className="flex flex-wrap gap-2">
                       {Object.keys(template.placeholders as Record<string, any>).map((key, idx) => (
                         <Badge key={idx} variant="secondary" className="font-mono text-xs">

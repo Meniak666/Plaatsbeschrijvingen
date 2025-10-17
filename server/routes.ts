@@ -296,6 +296,150 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Template Subjects (Hierarchical: Level 1)
+  app.get("/api/templates/:id/subjects", async (req, res) => {
+    try {
+      const subjects = await storage.getTemplateSubjects(req.params.id);
+      res.json(subjects);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch template subjects" });
+    }
+  });
+
+  app.post("/api/subjects", async (req, res) => {
+    try {
+      const data = insertTemplateSubjectSchema.parse(req.body);
+      const subject = await storage.createTemplateSubject(data);
+      res.status(201).json(subject);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create subject" });
+    }
+  });
+
+  app.patch("/api/subjects/:id", async (req, res) => {
+    try {
+      const data = insertTemplateSubjectSchema.partial().parse(req.body);
+      const subject = await storage.updateTemplateSubject(req.params.id, data);
+      if (!subject) {
+        return res.status(404).json({ error: "Subject not found" });
+      }
+      res.json(subject);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update subject" });
+    }
+  });
+
+  app.delete("/api/subjects/:id", async (req, res) => {
+    try {
+      await storage.deleteTemplateSubject(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete subject" });
+    }
+  });
+
+  // Template Subsections (Hierarchical: Level 2)
+  app.get("/api/subjects/:id/subsections", async (req, res) => {
+    try {
+      const subsections = await storage.getTemplateSubsections(req.params.id);
+      res.json(subsections);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch subsections" });
+    }
+  });
+
+  app.post("/api/subsections", async (req, res) => {
+    try {
+      const data = insertTemplateSubsectionSchema.parse(req.body);
+      const subsection = await storage.createTemplateSubsection(data);
+      res.status(201).json(subsection);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create subsection" });
+    }
+  });
+
+  app.patch("/api/subsections/:id", async (req, res) => {
+    try {
+      const data = insertTemplateSubsectionSchema.partial().parse(req.body);
+      const subsection = await storage.updateTemplateSubsection(req.params.id, data);
+      if (!subsection) {
+        return res.status(404).json({ error: "Subsection not found" });
+      }
+      res.json(subsection);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update subsection" });
+    }
+  });
+
+  app.delete("/api/subsections/:id", async (req, res) => {
+    try {
+      await storage.deleteTemplateSubsection(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete subsection" });
+    }
+  });
+
+  // Template Texts (Hierarchical: Level 3 - Selectable texts)
+  app.get("/api/subsections/:id/texts", async (req, res) => {
+    try {
+      const texts = await storage.getTemplateTexts(req.params.id);
+      res.json(texts);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch texts" });
+    }
+  });
+
+  app.post("/api/texts", async (req, res) => {
+    try {
+      const data = insertTemplateTextSchema.parse(req.body);
+      const text = await storage.createTemplateText(data);
+      res.status(201).json(text);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create text" });
+    }
+  });
+
+  app.patch("/api/texts/:id", async (req, res) => {
+    try {
+      const data = insertTemplateTextSchema.partial().parse(req.body);
+      const text = await storage.updateTemplateText(req.params.id, data);
+      if (!text) {
+        return res.status(404).json({ error: "Text not found" });
+      }
+      res.json(text);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update text" });
+    }
+  });
+
+  app.delete("/api/texts/:id", async (req, res) => {
+    try {
+      await storage.deleteTemplateText(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete text" });
+    }
+  });
+
   // Surveys with relations
   app.get("/api/surveys", async (_req, res) => {
     try {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, ClipboardList, Edit, Trash2, GripVertical, Weight } from "lucide-react";
+import { Plus, ClipboardList, Edit, Trash2, ChevronRight, ChevronDown, Weight, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -19,19 +19,24 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-  FormDescription,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { 
-  insertSurveyTemplateSchema, 
-  insertTemplateCheckSchema,
-  type SurveyTemplate, 
+import {
+  insertSurveyTemplateSchema,
+  insertTemplateSubjectSchema,
+  insertTemplateSubsectionSchema,
+  insertTemplateTextSchema,
+  type SurveyTemplate,
   type InsertSurveyTemplate,
-  type TemplateCheck,
-  type InsertTemplateCheck,
+  type TemplateSubject,
+  type InsertTemplateSubject,
+  type TemplateSubsection,
+  type InsertTemplateSubsection,
+  type TemplateText,
+  type InsertTemplateText,
 } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -47,19 +52,17 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { z } from "zod";
-
-type TemplateWithChecks = SurveyTemplate & { checks?: TemplateCheck[] };
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 export default function SurveyTemplates() {
   const [open, setOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<SurveyTemplate | null>(null);
   const [deleteTemplate, setDeleteTemplate] = useState<SurveyTemplate | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
-  const [buildingTemplate, setBuildingTemplate] = useState<TemplateWithChecks | null>(null);
+  const [buildingTemplate, setBuildingTemplate] = useState<SurveyTemplate | null>(null);
   const { toast } = useToast();
 
-  const { data: templates, isLoading } = useQuery<TemplateWithChecks[]>({
+  const { data: templates, isLoading } = useQuery<SurveyTemplate[]>({
     queryKey: ["/api/templates"],
   });
 
@@ -128,7 +131,7 @@ export default function SurveyTemplates() {
     setOpen(true);
   };
 
-  const handleBuild = (template: TemplateWithChecks) => {
+  const handleBuildTemplate = (template: SurveyTemplate) => {
     setBuildingTemplate(template);
     setBuilderOpen(true);
   };
@@ -142,7 +145,7 @@ export default function SurveyTemplates() {
               Survey Templates
             </h1>
             <p className="text-muted-foreground mt-2">
-              Create and manage customizable survey templates with weighted scoring
+              Create hierarchical survey templates with subjects, subsections, and selectable texts
             </p>
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
@@ -173,7 +176,7 @@ export default function SurveyTemplates() {
                         <FormLabel>Template Name</FormLabel>
                         <FormControl>
                           <Input
-                            placeholder="Daily Safety Inspection"
+                            placeholder="Safety Inspection Checklist"
                             {...field}
                             data-testid="input-template-name"
                           />
@@ -190,8 +193,9 @@ export default function SurveyTemplates() {
                         <FormLabel>Description</FormLabel>
                         <FormControl>
                           <Textarea
-                            placeholder="Describe the purpose of this survey template..."
+                            placeholder="Comprehensive safety inspection for construction sites"
                             {...field}
+                            value={field.value || ""}
                             data-testid="input-template-description"
                           />
                         </FormControl>
@@ -215,13 +219,9 @@ export default function SurveyTemplates() {
                     <Button
                       type="submit"
                       disabled={createMutation.isPending || updateMutation.isPending}
-                      data-testid="button-save-template"
+                      data-testid="button-submit"
                     >
-                      {createMutation.isPending || updateMutation.isPending
-                        ? "Saving..."
-                        : editingTemplate
-                        ? "Update Template"
-                        : "Create Template"}
+                      {editingTemplate ? "Update" : "Create"}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -231,41 +231,44 @@ export default function SurveyTemplates() {
         </div>
 
         {isLoading ? (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {[...Array(6)].map((_, i) => (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
               <Card key={i}>
                 <CardHeader>
                   <Skeleton className="h-6 w-3/4" />
                   <Skeleton className="h-4 w-full mt-2" />
                 </CardHeader>
                 <CardContent>
-                  <Skeleton className="h-4 w-1/2" />
+                  <Skeleton className="h-10 w-full" />
                 </CardContent>
               </Card>
             ))}
           </div>
-        ) : templates?.length === 0 ? (
+        ) : templates && templates.length === 0 ? (
           <Card className="p-12 text-center">
             <ClipboardList className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No templates yet</h3>
-            <p className="text-muted-foreground mb-6">
-              Create your first survey template with customizable checks
+            <h3 className="text-lg font-semibold mb-2">No templates yet</h3>
+            <p className="text-muted-foreground mb-4">
+              Create your first survey template to get started
             </p>
             <Button onClick={handleNew}>
               <Plus className="h-4 w-4 mr-2" />
-              New Template
+              Create Template
             </Button>
           </Card>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {templates?.map((template) => (
-              <Card key={template.id} className="hover-elevate" data-testid={`card-template-${template.id}`}>
+              <Card key={template.id} className="hover-elevate">
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
-                      <CardTitle className="mb-2">{template.name}</CardTitle>
+                      <CardTitle className="text-lg truncate" data-testid={`text-template-name-${template.id}`}>
+                        <ClipboardList className="h-5 w-5 inline mr-2 text-primary" />
+                        {template.name}
+                      </CardTitle>
                       {template.description && (
-                        <CardDescription className="line-clamp-2">
+                        <CardDescription className="mt-2">
                           {template.description}
                         </CardDescription>
                       )}
@@ -292,32 +295,21 @@ export default function SurveyTemplates() {
                     </div>
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <Badge variant="secondary">
-                      {template.checks?.length || 0} checks
-                    </Badge>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleBuild(template)}
-                      data-testid={`button-build-${template.id}`}
-                    >
-                      <Weight className="h-4 w-4 mr-2" />
-                      Configure Checks
-                    </Button>
-                  </div>
+                <CardContent>
+                  <Button
+                    onClick={() => handleBuildTemplate(template)}
+                    className="w-full"
+                    variant="outline"
+                    data-testid={`button-build-${template.id}`}
+                  >
+                    <FileText className="h-4 w-4 mr-2" />
+                    Build Structure
+                  </Button>
                 </CardContent>
               </Card>
             ))}
           </div>
         )}
-
-        <TemplateBuilder
-          open={builderOpen}
-          onOpenChange={setBuilderOpen}
-          template={buildingTemplate}
-        />
 
         <AlertDialog
           open={!!deleteTemplate}
@@ -327,7 +319,8 @@ export default function SurveyTemplates() {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete Template</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete {deleteTemplate?.name}? This action
+                Are you sure you want to delete {deleteTemplate?.name}? This will also
+                delete all associated subjects, subsections, and texts. This action
                 cannot be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -345,11 +338,18 @@ export default function SurveyTemplates() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <TemplateBuilder
+          open={builderOpen}
+          onOpenChange={setBuilderOpen}
+          template={buildingTemplate}
+        />
       </div>
     </div>
   );
 }
 
+// Hierarchical Template Builder Component
 function TemplateBuilder({
   open,
   onOpenChange,
@@ -357,133 +357,572 @@ function TemplateBuilder({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  template: TemplateWithChecks | null;
+  template: SurveyTemplate | null;
 }) {
-  const [checks, setChecks] = useState<Array<{ question: string; weight: string; order: number }>>([]);
+  const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
+  const [editingSubject, setEditingSubject] = useState<TemplateSubject | null>(null);
   const { toast } = useToast();
 
-  const { data: existingChecks } = useQuery<TemplateCheck[]>({
-    queryKey: ["/api/templates", template?.id, "checks"],
+  const { data: subjects, isLoading } = useQuery<TemplateSubject[]>({
+    queryKey: ["/api/templates", template?.id, "subjects"],
     enabled: !!template?.id,
   });
 
-  const saveChecksMutation = useMutation({
-    mutationFn: (data: { templateId: string; checks: InsertTemplateCheck[] }) =>
-      apiRequest("POST", `/api/templates/${data.templateId}/checks`, { checks: data.checks }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/templates"] });
-      toast({ title: "Checks saved successfully" });
-      onOpenChange(false);
+  const subjectForm = useForm<InsertTemplateSubject>({
+    resolver: zodResolver(insertTemplateSubjectSchema),
+    defaultValues: {
+      templateId: template?.id || "",
+      name: "",
+      order: 0,
     },
   });
 
-  const handleAddCheck = () => {
-    setChecks([...checks, { question: "", weight: "1", order: checks.length }]);
-  };
+  const createSubjectMutation = useMutation({
+    mutationFn: (data: InsertTemplateSubject) =>
+      apiRequest("POST", "/api/subjects", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/templates", template?.id, "subjects"] });
+      toast({ title: "Subject created successfully" });
+      setSubjectDialogOpen(false);
+      setEditingSubject(null);
+      subjectForm.reset();
+    },
+  });
 
-  const handleRemoveCheck = (index: number) => {
-    setChecks(checks.filter((_, i) => i !== index));
-  };
+  const updateSubjectMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<InsertTemplateSubject> }) =>
+      apiRequest("PATCH", `/api/subjects/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/templates", template?.id, "subjects"] });
+      toast({ title: "Subject updated successfully" });
+      setSubjectDialogOpen(false);
+      setEditingSubject(null);
+      subjectForm.reset();
+    },
+  });
 
-  const handleSave = () => {
-    if (!template) return;
-    
-    const validChecks = checks.filter(c => c.question.trim());
-    if (validChecks.length === 0) {
-      toast({ title: "Add at least one check", variant: "destructive" });
-      return;
+  const deleteSubjectMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/subjects/${id}`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/templates", template?.id, "subjects"] });
+      toast({ title: "Subject deleted successfully" });
+    },
+  });
+
+  const onSubmitSubject = (data: InsertTemplateSubject) => {
+    const order = subjects?.length || 0;
+    if (editingSubject) {
+      updateSubjectMutation.mutate({ id: editingSubject.id, data: { ...data, order: editingSubject.order } });
+    } else {
+      createSubjectMutation.mutate({ ...data, templateId: template!.id, order });
     }
-
-    const checksData: InsertTemplateCheck[] = validChecks.map((check, index) => ({
-      templateId: template.id,
-      question: check.question,
-      weight: check.weight,
-      order: index,
-    }));
-
-    saveChecksMutation.mutate({ templateId: template.id, checks: checksData });
   };
+
+  const handleNewSubject = () => {
+    setEditingSubject(null);
+    subjectForm.reset({ templateId: template?.id || "", name: "", order: 0 });
+    setSubjectDialogOpen(true);
+  };
+
+  if (!template) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle>Configure Template Checks</DialogTitle>
+          <DialogTitle>Build Template Structure: {template.name}</DialogTitle>
           <DialogDescription>
-            Add checks to {template?.name} and set their weights for scoring
+            Create subjects → subsections → selectable texts with weights
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
-          {checks.map((check, index) => (
-            <div key={index} className="flex gap-2 items-start">
-              <GripVertical className="h-5 w-5 text-muted-foreground mt-2" />
-              <div className="flex-1 space-y-2">
-                <Input
-                  placeholder="Safety check question..."
-                  value={check.question}
-                  onChange={(e) => {
-                    const newChecks = [...checks];
-                    newChecks[index].question = e.target.value;
-                    setChecks(newChecks);
-                  }}
-                  data-testid={`input-check-question-${index}`}
-                />
-                <div className="flex items-center gap-2">
-                  <Weight className="h-4 w-4 text-muted-foreground" />
-                  <Input
-                    type="number"
-                    placeholder="1.0"
-                    value={check.weight}
-                    onChange={(e) => {
-                      const newChecks = [...checks];
-                      newChecks[index].weight = e.target.value;
-                      setChecks(newChecks);
-                    }}
-                    className="w-24"
-                    step="0.1"
-                    min="0.1"
-                    data-testid={`input-check-weight-${index}`}
-                  />
-                  <span className="text-sm text-muted-foreground">weight</span>
-                </div>
-              </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => handleRemoveCheck(index)}
-                data-testid={`button-remove-check-${index}`}
-              >
-                <Trash2 className="h-4 w-4 text-destructive" />
+
+        <div className="flex-1 overflow-auto pr-2">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold">Subjects</h3>
+              <Button onClick={handleNewSubject} size="sm" data-testid="button-add-subject">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Subject
               </Button>
             </div>
-          ))}
-          <Button
-            variant="outline"
-            onClick={handleAddCheck}
-            className="w-full"
-            data-testid="button-add-check"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add Check
-          </Button>
+
+            {isLoading ? (
+              <div className="space-y-2">
+                {[1, 2].map((i) => (
+                  <Skeleton key={i} className="h-16 w-full" />
+                ))}
+              </div>
+            ) : subjects && subjects.length === 0 ? (
+              <Card className="p-8 text-center border-dashed">
+                <p className="text-muted-foreground">
+                  No subjects yet. Click "Add Subject" to create one.
+                </p>
+              </Card>
+            ) : (
+              <Accordion type="multiple" className="space-y-2">
+                {subjects?.map((subject) => (
+                  <SubjectItem
+                    key={subject.id}
+                    subject={subject}
+                    templateId={template.id}
+                    onEdit={() => {
+                      setEditingSubject(subject);
+                      subjectForm.reset({
+                        templateId: subject.templateId,
+                        name: subject.name,
+                        order: subject.order,
+                      });
+                      setSubjectDialogOpen(true);
+                    }}
+                    onDelete={() => deleteSubjectMutation.mutate(subject.id)}
+                  />
+                ))}
+              </Accordion>
+            )}
+          </div>
         </div>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            data-testid="button-cancel-builder"
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={saveChecksMutation.isPending}
-            data-testid="button-save-checks"
-          >
-            {saveChecksMutation.isPending ? "Saving..." : "Save Checks"}
-          </Button>
-        </DialogFooter>
+
+        <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {editingSubject ? "Edit Subject" : "Add Subject"}
+              </DialogTitle>
+            </DialogHeader>
+            <Form {...subjectForm}>
+              <form onSubmit={subjectForm.handleSubmit(onSubmitSubject)} className="space-y-4">
+                <FormField
+                  control={subjectForm.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Subject Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Safety Equipment" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setSubjectDialogOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit">
+                    {editingSubject ? "Update" : "Create"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Subject Item with nested Subsections
+function SubjectItem({
+  subject,
+  templateId,
+  onEdit,
+  onDelete,
+}: {
+  subject: TemplateSubject;
+  templateId: string;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const [subsectionDialogOpen, setSubsectionDialogOpen] = useState(false);
+  const [editingSubsection, setEditingSubsection] = useState<TemplateSubsection | null>(null);
+  const { toast } = useToast();
+
+  const { data: subsections } = useQuery<TemplateSubsection[]>({
+    queryKey: ["/api/subjects", subject.id, "subsections"],
+  });
+
+  const subsectionForm = useForm<InsertTemplateSubsection>({
+    resolver: zodResolver(insertTemplateSubsectionSchema),
+    defaultValues: {
+      subjectId: subject.id,
+      name: "",
+      order: 0,
+    },
+  });
+
+  const createSubsectionMutation = useMutation({
+    mutationFn: (data: InsertTemplateSubsection) =>
+      apiRequest("POST", "/api/subsections", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", subject.id, "subsections"] });
+      toast({ title: "Subsection created successfully" });
+      setSubsectionDialogOpen(false);
+      setEditingSubsection(null);
+      subsectionForm.reset();
+    },
+  });
+
+  const updateSubsectionMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<InsertTemplateSubsection> }) =>
+      apiRequest("PATCH", `/api/subsections/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", subject.id, "subsections"] });
+      toast({ title: "Subsection updated successfully" });
+      setSubsectionDialogOpen(false);
+      setEditingSubsection(null);
+      subsectionForm.reset();
+    },
+  });
+
+  const deleteSubsectionMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/subsections/${id}`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", subject.id, "subsections"] });
+      toast({ title: "Subsection deleted successfully" });
+    },
+  });
+
+  const onSubmitSubsection = (data: InsertTemplateSubsection) => {
+    const order = subsections?.length || 0;
+    if (editingSubsection) {
+      updateSubsectionMutation.mutate({ id: editingSubsection.id, data: { ...data, order: editingSubsection.order } });
+    } else {
+      createSubsectionMutation.mutate({ ...data, subjectId: subject.id, order });
+    }
+  };
+
+  const handleNewSubsection = () => {
+    setEditingSubsection(null);
+    subsectionForm.reset({ subjectId: subject.id, name: "", order: 0 });
+    setSubsectionDialogOpen(true);
+  };
+
+  return (
+    <>
+      <AccordionItem value={subject.id} className="border rounded-md">
+        <div className="flex items-center gap-2 pr-4">
+          <AccordionTrigger className="flex-1 px-4 hover:no-underline">
+            <div className="flex items-center gap-3">
+              <Badge variant="secondary">{subsections?.length || 0} subsections</Badge>
+              <span className="font-semibold">{subject.name}</span>
+            </div>
+          </AccordionTrigger>
+          <div className="flex gap-1">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit}>
+              <Edit className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onDelete}>
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        </div>
+        <AccordionContent className="px-4 pb-4">
+          <div className="space-y-3 mt-2">
+            <div className="flex justify-end">
+              <Button size="sm" variant="outline" onClick={handleNewSubsection}>
+                <Plus className="h-4 w-4 mr-2" />
+                Add Subsection
+              </Button>
+            </div>
+            {subsections && subsections.length > 0 ? (
+              <div className="space-y-2">
+                {subsections.map((subsection) => (
+                  <SubsectionItem
+                    key={subsection.id}
+                    subsection={subsection}
+                    onEdit={() => {
+                      setEditingSubsection(subsection);
+                      subsectionForm.reset({
+                        subjectId: subsection.subjectId,
+                        name: subsection.name,
+                        order: subsection.order,
+                      });
+                      setSubsectionDialogOpen(true);
+                    }}
+                    onDelete={() => deleteSubsectionMutation.mutate(subsection.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No subsections yet. Click "Add Subsection" to create one.
+              </p>
+            )}
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+
+      <Dialog open={subsectionDialogOpen} onOpenChange={setSubsectionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editingSubsection ? "Edit Subsection" : "Add Subsection"}
+            </DialogTitle>
+          </DialogHeader>
+          <Form {...subsectionForm}>
+            <form onSubmit={subsectionForm.handleSubmit(onSubmitSubsection)} className="space-y-4">
+              <FormField
+                control={subsectionForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Subsection Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Hard Hats" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSubsectionDialogOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit">
+                  {editingSubsection ? "Update" : "Create"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+// Subsection Item with nested Texts
+function SubsectionItem({
+  subsection,
+  onEdit,
+  onDelete,
+}: {
+  subsection: TemplateSubsection;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [textDialogOpen, setTextDialogOpen] = useState(false);
+  const [editingText, setEditingText] = useState<TemplateText | null>(null);
+  const { toast } = useToast();
+
+  const { data: texts } = useQuery<TemplateText[]>({
+    queryKey: ["/api/subsections", subsection.id, "texts"],
+    enabled: expanded,
+  });
+
+  const textForm = useForm<InsertTemplateText>({
+    resolver: zodResolver(insertTemplateTextSchema),
+    defaultValues: {
+      subsectionId: subsection.id,
+      text: "",
+      weight: "1",
+      order: 0,
+    },
+  });
+
+  const createTextMutation = useMutation({
+    mutationFn: (data: InsertTemplateText) =>
+      apiRequest("POST", "/api/texts", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subsections", subsection.id, "texts"] });
+      toast({ title: "Text created successfully" });
+      setTextDialogOpen(false);
+      setEditingText(null);
+      textForm.reset();
+    },
+  });
+
+  const updateTextMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<InsertTemplateText> }) =>
+      apiRequest("PATCH", `/api/texts/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subsections", subsection.id, "texts"] });
+      toast({ title: "Text updated successfully" });
+      setTextDialogOpen(false);
+      setEditingText(null);
+      textForm.reset();
+    },
+  });
+
+  const deleteTextMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/texts/${id}`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subsections", subsection.id, "texts"] });
+      toast({ title: "Text deleted successfully" });
+    },
+  });
+
+  const onSubmitText = (data: InsertTemplateText) => {
+    const order = texts?.length || 0;
+    if (editingText) {
+      updateTextMutation.mutate({ id: editingText.id, data: { ...data, order: editingText.order } });
+    } else {
+      createTextMutation.mutate({ ...data, subsectionId: subsection.id, order });
+    }
+  };
+
+  const handleNewText = () => {
+    setEditingText(null);
+    textForm.reset({ subsectionId: subsection.id, text: "", weight: "1", order: 0 });
+    setTextDialogOpen(true);
+  };
+
+  return (
+    <>
+      <Card className="bg-muted/30">
+        <div className="flex items-center justify-between p-3">
+          <div className="flex items-center gap-3 flex-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6"
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            </Button>
+            <span className="font-medium">{subsection.name}</span>
+            <Badge variant="outline" className="text-xs">
+              {texts?.length || 0} texts
+            </Badge>
+          </div>
+          <div className="flex gap-1">
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEdit}>
+              <Edit className="h-3 w-3" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onDelete}>
+              <Trash2 className="h-3 w-3 text-destructive" />
+            </Button>
+          </div>
+        </div>
+        {expanded && (
+          <div className="px-3 pb-3 space-y-2">
+            <div className="flex justify-end">
+              <Button size="sm" variant="outline" onClick={handleNewText}>
+                <Plus className="h-3 w-3 mr-2" />
+                Add Text
+              </Button>
+            </div>
+            {texts && texts.length > 0 ? (
+              <div className="space-y-1">
+                {texts.map((text) => (
+                  <div
+                    key={text.id}
+                    className="flex items-center justify-between p-2 rounded bg-background border gap-2"
+                  >
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <Weight className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                      <span className="text-sm truncate">{text.text}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="text-xs">
+                        Weight: {text.weight}
+                      </Badge>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => {
+                          setEditingText(text);
+                          textForm.reset({
+                            subsectionId: text.subsectionId,
+                            text: text.text,
+                            weight: text.weight,
+                            order: text.order,
+                          });
+                          setTextDialogOpen(true);
+                        }}
+                      >
+                        <Edit className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => deleteTextMutation.mutate(text.id)}
+                      >
+                        <Trash2 className="h-3 w-3 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-2">
+                No texts yet. Click "Add Text" to create one.
+              </p>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Dialog open={textDialogOpen} onOpenChange={setTextDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editingText ? "Edit Text" : "Add Text"}
+            </DialogTitle>
+          </DialogHeader>
+          <Form {...textForm}>
+            <form onSubmit={textForm.handleSubmit(onSubmitText)} className="space-y-4">
+              <FormField
+                control={textForm.control}
+                name="text"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Text</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="All workers wearing properly fitted hard hats"
+                        {...field}
+                        rows={3}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={textForm.control}
+                name="weight"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Weight (for scoring)</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        placeholder="1"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setTextDialogOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit">
+                  {editingText ? "Update" : "Create"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

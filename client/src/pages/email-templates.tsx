@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Mail, Edit, Trash2, Code } from "lucide-react";
+import { Plus, FileText, Edit, Trash2, Code, Image, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -41,10 +41,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 
-export default function EmailTemplates() {
+export default function DocumentTemplates() {
   const [open, setOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<DocumentTemplate | null>(null);
   const [deleteTemplate, setDeleteTemplate] = useState<DocumentTemplate | null>(null);
+  const [placeholderDialogOpen, setPlaceholderDialogOpen] = useState(false);
   const { toast } = useToast();
 
   const { data: templates, isLoading } = useQuery<DocumentTemplate[]>({
@@ -91,7 +92,7 @@ export default function EmailTemplates() {
     mutationFn: (id: string) => apiRequest("DELETE", `/api/document-templates/${id}`, {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
-      toast({ title: "Email template deleted successfully" });
+      toast({ title: "Document template deleted successfully" });
       setDeleteTemplate(null);
     },
   });
@@ -129,10 +130,10 @@ export default function EmailTemplates() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-              Email Templates
+              Document Templates
             </h1>
             <p className="text-muted-foreground mt-2">
-              Create and manage customizable email templates for survey distribution
+              Create customizable document templates with placeholders for reports, emails, and PDFs
             </p>
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
@@ -145,12 +146,12 @@ export default function EmailTemplates() {
             <DialogContent className="max-w-3xl">
               <DialogHeader>
                 <DialogTitle>
-                  {editingTemplate ? "Edit Email Template" : "Create Email Template"}
+                  {editingTemplate ? "Edit Document Template" : "Create Document Template"}
                 </DialogTitle>
                 <DialogDescription>
                   {editingTemplate
-                    ? "Update the email template"
-                    : "Create a new email template with variables"}
+                    ? "Update the document template with dynamic placeholders"
+                    : "Create a new document template for reports, emails, or PDFs"}
                 </DialogDescription>
               </DialogHeader>
               <Form {...form}>
@@ -211,7 +212,7 @@ export default function EmailTemplates() {
                           />
                         </FormControl>
                         <FormDescription>
-                          Available variables: client_name, contact_name, survey_date, survey_score
+                          Available placeholders: {"{{client_name}}"}, {"{{contact_name}}"}, {"{{survey_date}}"}, {"{{survey_score}}"}, {"{{company_logo}}"}, {"{{company_address}}"}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

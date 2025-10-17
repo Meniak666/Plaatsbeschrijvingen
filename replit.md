@@ -1,16 +1,26 @@
 # SafetyPro - Client Safety Survey Management System
 
 ## Overview
-SafetyPro is a comprehensive client safety survey management application designed for conducting, tracking, and analyzing safety inspections with weighted scoring, email distribution, and automated reporting.
+SafetyPro is a comprehensive client safety survey management application designed for conducting, tracking, and analyzing safety inspections with hierarchical survey templates, weighted scoring, document generation, and automated reporting.
 
 ## Key Features
 - **Client Management**: Full CRUD operations for client organizations with contact information
 - **Contact Management**: Track contacts across all clients with roles and responsibilities
   - **CSV Import**: Bulk import contacts from CSV files with validation and duplicate detection
-- **Survey Templates**: Create customizable templates with weighted scoring for each check
-- **Survey Execution**: Conduct surveys with photo uploads, contact assignments, and party tracking
-- **Automated Scoring**: Weighted scoring calculation based on template configuration
-- **Email Templates**: Customizable email templates with variable substitution
+- **Hierarchical Survey Templates**: Three-level template structure (Subjects → Subsections → Selectable Texts)
+  - **Subjects**: Global categories for organizing survey content
+  - **Subsections**: Detailed sections under each subject with photo upload capability
+  - **Texts**: Predefined selectable texts with individual weights for scoring
+  - **Template Builder**: Accordion-based UI for managing the complete hierarchy
+- **Survey Execution**: Conduct surveys using hierarchical templates
+  - **Text Selection**: Select from predefined texts for each subsection
+  - **Photo Uploads**: Upload photos per subsection during survey completion
+  - **Notes**: Add custom notes to each subsection
+  - **Real-time Validation**: Visual indicators for completed subsections
+- **Automated Scoring**: Weighted scoring based on selected texts and their individual weights
+- **Document Templates**: Customizable templates for reports, emails, and PDFs
+  - **Dynamic Placeholders**: Support for {{client_name}}, {{contact_name}}, {{survey_date}}, {{survey_score}}, {{company_logo}}, {{company_address}}
+  - **Flexible Schema**: JSON-based placeholders and settings for extensibility
 - **Calendar Scheduling**: Schedule daily safety surveys with user assignments
 - **Document Management**: Generate unique upload links for client document submissions
 - **User Management**: Add and manage users with granular role-based permissions
@@ -27,11 +37,15 @@ SafetyPro is a comprehensive client safety survey management application designe
 - `clients` - Client organizations
 - `contacts` - Contact persons associated with clients
 - `survey_templates` - Reusable survey templates
-- `template_checks` - Individual checks within templates with weights
+- `template_subjects` - Top-level subjects in hierarchical templates
+- `template_subsections` - Second-level subsections under subjects
+- `template_texts` - Third-level selectable texts with weights
+- `template_checks` - Legacy individual checks (preserved for backward compatibility)
 - `surveys` - Completed or in-progress surveys
-- `survey_responses` - Responses to individual checks with photos and assignments
+- `survey_responses` - Legacy responses (preserved for backward compatibility)
+- `survey_subsection_responses` - Hierarchical responses with selected texts, photos, and notes
 - `survey_parties` - Track which parties were present during surveys
-- `email_templates` - Customizable email templates
+- `document_templates` - Customizable templates for documents, emails, and PDFs
 - `documents` - Uploaded client documents
 - `upload_links` - Unique tokens for client document uploads
 - `scheduled_surveys` - Calendar-based survey assignments
@@ -43,12 +57,19 @@ SafetyPro is a comprehensive client safety survey management application designe
 - `/api/contacts/*` - Contact CRUD operations
   - `POST /api/contacts/import` - Bulk import contacts from CSV with transaction-based atomicity
 - `/api/templates/*` - Survey template management
-- `/api/templates/:id/checks` - Template check configuration
+- `/api/templates/:id/checks` - Legacy template check configuration
+- `/api/templates/:id/subjects` - Get all subjects for a template
+- `/api/subjects/*` - Subject CRUD operations (create, update, delete)
+- `/api/subjects/:id/subsections` - Get all subsections for a subject
+- `/api/subsections/*` - Subsection CRUD operations
+- `/api/subsections/:id/texts` - Get all texts for a subsection
+- `/api/texts/*` - Text CRUD operations with weight management
 - `/api/surveys/*` - Survey operations
-- `/api/surveys/:id/responses` - Survey response management
+- `/api/surveys/:id/responses` - Legacy survey response management
+- `/api/surveys/:id/subsection-responses` - Hierarchical subsection responses with text selections and photos
 - `/api/surveys/:id/parties` - Party tracking
 - `/api/surveys/:id/complete` - Complete survey and calculate weighted score
-- `/api/email-templates/*` - Email template management
+- `/api/document-templates/*` - Document template management for reports, emails, PDFs
 - `/api/documents/*` - Document management
 - `/api/upload/*` - File upload endpoint (10MB limit)
 - `/api/upload-links/*` - Upload link generation
@@ -79,24 +100,46 @@ Following Linear/Productivity Tool design pattern with:
 - Consistent spacing using Tailwind units (2, 4, 6, 8, 12, 16)
 - Dark mode support with automatic theme detection
 
-## Recent Changes
+## Recent Changes (October 17, 2025)
+### Hierarchical Survey Templates Implementation
+- **Database Migration**: Created three-level hierarchical structure
+  - `template_subjects` table for global subjects
+  - `template_subsections` table for detailed subsections
+  - `template_texts` table for selectable texts with weights
+  - `survey_subsection_responses` table for hierarchical responses
+  - Preserved legacy `template_checks` and `survey_responses` for backward compatibility
+- **Backend API**: Complete CRUD operations for hierarchical templates
+  - Subject management endpoints
+  - Subsection management endpoints
+  - Text management with weight configuration
+  - Subsection response tracking with text selections and photos
+- **Frontend Rebuild**: Survey Templates page completely rewritten
+  - Accordion-based UI for three-level hierarchy visualization
+  - Nested dialogs for editing subjects, subsections, and texts
+  - Real-time badge indicators for completion status
+  - Drag-and-drop ordering support (order field in database)
+- **Survey Execution**: New conduct-survey page created
+  - Client and template selection with validation
+  - Hierarchical display of subjects → subsections → texts
+  - Checkbox-based text selection from predefined options
+  - Photo upload per subsection with preview
+  - Notes field per subsection
+  - Visual indicators for completed subsections
+  - Route added at `/surveys/new`
+- **Document Templates Enhancement**: Renamed from Email Templates
+  - Updated page titles and descriptions
+  - Enhanced placeholder documentation ({{client_name}}, {{contact_name}}, {{survey_date}}, {{survey_score}}, {{company_logo}}, {{company_address}})
+  - Backend schema already supports flexible JSON placeholders and settings
+  - Sidebar updated to show "Templates" instead of "Email Templates"
+
+### Earlier Changes
 - Initial project setup with complete database schema
 - All frontend pages implemented with exceptional visual design
 - Complete backend API with database integration
 - Dark mode theme support
 - Responsive design across all breakpoints
 - CSV import for contacts with papaparse library
-  - Frontend validation with duplicate detection within CSV
-  - Backend transaction-based import with rollback on errors
-  - Duplicate detection against existing database contacts
-  - Proper HTTP status codes (200/400/409) for error handling
-  - Detailed error messages displayed to users
 - File upload handling with Multer (10MB limit)
 - Automated weighted scoring system for surveys
 - Static file serving for uploaded documents/photos
 - User management system with role-based permissions
-  - Settings page accessible from sidebar footer
-  - 8 granular permission toggles per user
-  - User invitation system (email integration-ready)
-  - Full CRUD operations with duplicate email detection
-  - Professional UI with permission badges and status indicators

@@ -530,6 +530,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Survey Subsection Responses (Hierarchical)
+  app.post("/api/surveys/:id/subsection-responses", async (req, res) => {
+    try {
+      const data = insertSurveySubsectionResponseSchema.parse(req.body);
+      const response = await storage.createSurveySubsectionResponse({
+        ...data,
+        surveyId: req.params.id,
+      });
+      res.status(201).json(response);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create subsection response" });
+    }
+  });
+
+  app.get("/api/surveys/:id/subsection-responses", async (req, res) => {
+    try {
+      const responses = await storage.getSurveySubsectionResponses(req.params.id);
+      res.json(responses);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch subsection responses" });
+    }
+  });
+
   // Survey Parties
   app.get("/api/surveys/:id/parties", async (req, res) => {
     try {

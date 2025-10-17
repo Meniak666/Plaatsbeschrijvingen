@@ -13,6 +13,7 @@ import Clients from "@/pages/clients";
 import Contacts from "@/pages/contacts";
 import SurveyTemplates from "@/pages/survey-templates";
 import Surveys from "@/pages/surveys";
+import ConductSurvey from "@/pages/conduct-survey";
 import Schedule from "@/pages/schedule";
 import EmailTemplates from "@/pages/email-templates";
 import Documents from "@/pages/documents";
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/contacts" component={Contacts} />
       <Route path="/templates" component={SurveyTemplates} />
       <Route path="/surveys" component={Surveys} />
+      <Route path="/surveys/new" component={ConductSurvey} />
       <Route path="/schedule" component={Schedule} />
       <Route path="/email-templates" component={EmailTemplates} />
       <Route path="/documents" component={Documents} />

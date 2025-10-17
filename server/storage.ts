@@ -13,6 +13,7 @@ import {
   documents,
   uploadLinks,
   scheduledSurveys,
+  users,
   type Client,
   type InsertClient,
   type Contact,
@@ -35,6 +36,8 @@ import {
   type InsertUploadLink,
   type ScheduledSurvey,
   type InsertScheduledSurvey,
+  type User,
+  type InsertUser,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -101,6 +104,14 @@ export interface IStorage {
   getScheduledSurveys(): Promise<ScheduledSurvey[]>;
   createScheduledSurvey(survey: InsertScheduledSurvey): Promise<ScheduledSurvey>;
   updateScheduledSurvey(id: string, survey: Partial<InsertScheduledSurvey>): Promise<ScheduledSurvey | undefined>;
+
+  // Users
+  getUsers(): Promise<User[]>;
+  getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined>;
+  deleteUser(id: string): Promise<void>;
 
   // Statistics
   getStats(): Promise<{
@@ -357,6 +368,35 @@ export class DatabaseStorage implements IStorage {
   async updateScheduledSurvey(id: string, updateData: Partial<InsertScheduledSurvey>): Promise<ScheduledSurvey | undefined> {
     const [survey] = await db.update(scheduledSurveys).set(updateData).where(eq(scheduledSurveys.id, id)).returning();
     return survey || undefined;
+  }
+
+  // Users
+  async getUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.invitedAt));
+  }
+
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
+
+  async updateUser(id: string, updateData: Partial<InsertUser>): Promise<User | undefined> {
+    const [user] = await db.update(users).set(updateData).where(eq(users.id, id)).returning();
+    return user || undefined;
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
   }
 
   // Statistics

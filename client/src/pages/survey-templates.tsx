@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, ClipboardList, Edit, Trash2, ChevronRight, ChevronDown, Weight, FileText } from "lucide-react";
+import { Plus, ClipboardList, Edit, Trash2, ChevronRight, ChevronDown, Weight, FileText, CheckCircle, XCircle, Circle, AlertCircle, CheckSquare, Star, Shield, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -53,6 +53,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 
 export default function SurveyTemplates() {
   const [open, setOpen] = useState(false);
@@ -550,6 +552,9 @@ function SubjectItem({
     defaultValues: {
       subjectId: subject.id,
       name: "",
+      status: "neutral",
+      statusIcon: "Circle",
+      weightPercentage: 0,
       order: 0,
     },
   });
@@ -597,7 +602,14 @@ function SubjectItem({
 
   const handleNewSubsection = () => {
     setEditingSubsection(null);
-    subsectionForm.reset({ subjectId: subject.id, name: "", order: 0 });
+    subsectionForm.reset({ 
+      subjectId: subject.id, 
+      name: "", 
+      status: "neutral",
+      statusIcon: "Circle",
+      weightPercentage: 0,
+      order: 0 
+    });
     setSubsectionDialogOpen(true);
   };
 
@@ -639,6 +651,9 @@ function SubjectItem({
                       subsectionForm.reset({
                         subjectId: subsection.subjectId,
                         name: subsection.name,
+                        status: subsection.status,
+                        statusIcon: subsection.statusIcon,
+                        weightPercentage: subsection.weightPercentage,
                         order: subsection.order,
                       });
                       setSubsectionDialogOpen(true);
@@ -678,6 +693,129 @@ function SubjectItem({
                   </FormItem>
                 )}
               />
+              
+              <FormField
+                control={subsectionForm.control}
+                name="status"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status Type</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value ?? undefined}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="ok">OK (Adds to score)</SelectItem>
+                        <SelectItem value="notok">Not OK (Subtracts from score)</SelectItem>
+                        <SelectItem value="neutral">Neutral (No impact)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={subsectionForm.control}
+                name="statusIcon"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Status Icon</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value ?? undefined}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select icon" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="CheckCircle">
+                          <div className="flex items-center gap-2">
+                            <CheckCircle className="h-4 w-4" />
+                            <span>Check Circle</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="XCircle">
+                          <div className="flex items-center gap-2">
+                            <XCircle className="h-4 w-4" />
+                            <span>X Circle</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="Circle">
+                          <div className="flex items-center gap-2">
+                            <Circle className="h-4 w-4" />
+                            <span>Circle</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="AlertCircle">
+                          <div className="flex items-center gap-2">
+                            <AlertCircle className="h-4 w-4" />
+                            <span>Alert Circle</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="CheckSquare">
+                          <div className="flex items-center gap-2">
+                            <CheckSquare className="h-4 w-4" />
+                            <span>Check Square</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="Star">
+                          <div className="flex items-center gap-2">
+                            <Star className="h-4 w-4" />
+                            <span>Star</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="Shield">
+                          <div className="flex items-center gap-2">
+                            <Shield className="h-4 w-4" />
+                            <span>Shield</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="Flag">
+                          <div className="flex items-center gap-2">
+                            <Flag className="h-4 w-4" />
+                            <span>Flag</span>
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={subsectionForm.control}
+                name="weightPercentage"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Weight Percentage</FormLabel>
+                    <Select 
+                      onValueChange={(value) => field.onChange(parseInt(value))} 
+                      value={field.value?.toString()}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select percentage" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100].map((percent) => (
+                          <SelectItem key={percent} value={percent.toString()}>
+                            {percent}%
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      The percentage of the overall score this subsection represents
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
               <DialogFooter>
                 <Button
                   type="button"

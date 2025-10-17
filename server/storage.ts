@@ -88,6 +88,7 @@ export interface IStorage {
 
   // Template Subsections
   getTemplateSubsections(subjectId: string): Promise<TemplateSubsection[]>;
+  getSubsection(id: string): Promise<TemplateSubsection | undefined>;
   createTemplateSubsection(subsection: InsertTemplateSubsection): Promise<TemplateSubsection>;
   updateTemplateSubsection(id: string, subsection: Partial<InsertTemplateSubsection>): Promise<TemplateSubsection | undefined>;
   deleteTemplateSubsection(id: string): Promise<void>;
@@ -102,7 +103,7 @@ export interface IStorage {
   getSurveys(): Promise<Survey[]>;
   getSurvey(id: string): Promise<Survey | undefined>;
   createSurvey(survey: InsertSurvey): Promise<Survey>;
-  updateSurvey(id: string, survey: Partial<InsertSurvey>): Promise<Survey | undefined>;
+  updateSurvey(id: string, survey: Partial<Survey>): Promise<Survey | undefined>;
   deleteSurvey(id: string): Promise<void>;
 
   // Survey Responses (legacy - for backward compatibility)
@@ -307,7 +308,7 @@ export class DatabaseStorage implements IStorage {
     return survey;
   }
 
-  async updateSurvey(id: string, updateData: Partial<InsertSurvey>): Promise<Survey | undefined> {
+  async updateSurvey(id: string, updateData: Partial<Survey>): Promise<Survey | undefined> {
     const [survey] = await db.update(surveys).set(updateData).where(eq(surveys.id, id)).returning();
     return survey || undefined;
   }
@@ -359,6 +360,11 @@ export class DatabaseStorage implements IStorage {
   // Template Subsections
   async getTemplateSubsections(subjectId: string): Promise<TemplateSubsection[]> {
     return await db.select().from(templateSubsections).where(eq(templateSubsections.subjectId, subjectId)).orderBy(templateSubsections.order);
+  }
+
+  async getSubsection(id: string): Promise<TemplateSubsection | undefined> {
+    const [subsection] = await db.select().from(templateSubsections).where(eq(templateSubsections.id, id));
+    return subsection || undefined;
   }
 
   async createTemplateSubsection(insertSubsection: InsertTemplateSubsection): Promise<TemplateSubsection> {

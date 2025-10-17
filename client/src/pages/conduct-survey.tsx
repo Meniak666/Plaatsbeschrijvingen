@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { ChevronDown, ChevronRight, Upload, Save, Building2, ClipboardList, CheckCircle2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Upload, Save, Building2, ClipboardList, CheckCircle2, CheckCircle, XCircle, Circle, AlertCircle, CheckSquare, Star, Shield, Flag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -42,6 +42,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 interface SubsectionResponse {
   subsectionId: string;
+  status: string;
   selectedTextIds: string[];
   photoPath: string | null;
   notes: string;
@@ -95,6 +96,7 @@ export default function ConductSurvey() {
           responses.map((response) =>
             apiRequest("POST", `/api/surveys/${survey.id}/subsection-responses`, {
               subsectionId: response.subsectionId,
+              status: response.status,
               selectedTextIds: response.selectedTextIds,
               photoPath: response.photoPath,
               notes: response.notes,
@@ -140,6 +142,7 @@ export default function ConductSurvey() {
         [subsectionId]: {
           ...prev[subsectionId],
           subsectionId,
+          status: prev[subsectionId]?.status || "neutral",
           selectedTextIds: prev[subsectionId]?.selectedTextIds || [],
           photoPath: data.path,
           notes: prev[subsectionId]?.notes || "",
@@ -165,6 +168,7 @@ export default function ConductSurvey() {
     setSubsectionResponses(prev => {
       const current = prev[subsectionId] || {
         subsectionId,
+        status: "neutral",
         selectedTextIds: [],
         photoPath: null,
         notes: "",
@@ -184,12 +188,27 @@ export default function ConductSurvey() {
     });
   };
 
+  const updateStatus = (subsectionId: string, status: string) => {
+    setSubsectionResponses(prev => ({
+      ...prev,
+      [subsectionId]: {
+        ...prev[subsectionId],
+        subsectionId,
+        status,
+        selectedTextIds: prev[subsectionId]?.selectedTextIds || [],
+        photoPath: prev[subsectionId]?.photoPath || null,
+        notes: prev[subsectionId]?.notes || "",
+      },
+    }));
+  };
+
   const updateNotes = (subsectionId: string, notes: string) => {
     setSubsectionResponses(prev => ({
       ...prev,
       [subsectionId]: {
         ...prev[subsectionId],
         subsectionId,
+        status: prev[subsectionId]?.status || "neutral",
         selectedTextIds: prev[subsectionId]?.selectedTextIds || [],
         photoPath: prev[subsectionId]?.photoPath || null,
         notes,
@@ -312,6 +331,7 @@ export default function ConductSurvey() {
                         subject={subject}
                         subsectionResponses={subsectionResponses}
                         onToggleText={toggleTextSelection}
+                        onUpdateStatus={updateStatus}
                         onUpdateNotes={updateNotes}
                         onPhotoUpload={handlePhotoUpload}
                         uploadingPhotos={uploadingPhotos}
@@ -360,6 +380,7 @@ function SubjectCard({
   subject,
   subsectionResponses,
   onToggleText,
+  onUpdateStatus,
   onUpdateNotes,
   onPhotoUpload,
   uploadingPhotos,
@@ -367,6 +388,7 @@ function SubjectCard({
   subject: TemplateSubject;
   subsectionResponses: Record<string, SubsectionResponse>;
   onToggleText: (subsectionId: string, textId: string) => void;
+  onUpdateStatus: (subsectionId: string, status: string) => void;
   onUpdateNotes: (subsectionId: string, notes: string) => void;
   onPhotoUpload: (subsectionId: string, file: File) => void;
   uploadingPhotos: Set<string>;
@@ -408,6 +430,7 @@ function SubjectCard({
                 subsection={subsection}
                 response={subsectionResponses[subsection.id]}
                 onToggleText={onToggleText}
+                onUpdateStatus={onUpdateStatus}
                 onUpdateNotes={onUpdateNotes}
                 onPhotoUpload={onPhotoUpload}
                 isUploading={uploadingPhotos.has(subsection.id)}
@@ -424,11 +447,24 @@ function SubjectCard({
   );
 }
 
+// Icon mapping for status icons
+const iconMap: Record<string, any> = {
+  CheckCircle,
+  XCircle,
+  Circle,
+  AlertCircle,
+  CheckSquare,
+  Star,
+  Shield,
+  Flag,
+};
+
 // Subsection Card Component
 function SubsectionCard({
   subsection,
   response,
   onToggleText,
+  onUpdateStatus,
   onUpdateNotes,
   onPhotoUpload,
   isUploading,
@@ -436,6 +472,7 @@ function SubsectionCard({
   subsection: TemplateSubsection;
   response?: SubsectionResponse;
   onToggleText: (subsectionId: string, textId: string) => void;
+  onUpdateStatus: (subsectionId: string, status: string) => void;
   onUpdateNotes: (subsectionId: string, notes: string) => void;
   onPhotoUpload: (subsectionId: string, file: File) => void;
   isUploading: boolean;
@@ -468,6 +505,51 @@ function SubsectionCard({
 
         {expanded && (
           <div className="pl-9 space-y-3">
+            {/* Status Selection */}
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Status (Weight: {subsection.weightPercentage}%):</p>
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  type="button"
+                  variant={response?.status === "ok" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => onUpdateStatus(subsection.id, "ok")}
+                  className="w-full"
+                  data-testid={`button-status-ok-${subsection.id}`}
+                >
+                  <CheckCircle className="h-3 w-3 mr-2" />
+                  OK
+                </Button>
+                <Button
+                  type="button"
+                  variant={response?.status === "notok" ? "destructive" : "outline"}
+                  size="sm"
+                  onClick={() => onUpdateStatus(subsection.id, "notok")}
+                  className="w-full"
+                  data-testid={`button-status-notok-${subsection.id}`}
+                >
+                  <XCircle className="h-3 w-3 mr-2" />
+                  Not OK
+                </Button>
+                <Button
+                  type="button"
+                  variant={response?.status === "neutral" || !response?.status ? "secondary" : "outline"}
+                  size="sm"
+                  onClick={() => onUpdateStatus(subsection.id, "neutral")}
+                  className="w-full"
+                  data-testid={`button-status-neutral-${subsection.id}`}
+                >
+                  <Circle className="h-3 w-3 mr-2" />
+                  Neutral
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {subsection.status === "ok" && "OK adds this percentage to the score"}
+                {subsection.status === "notok" && "Not OK subtracts this percentage from the score"}
+                {subsection.status === "neutral" && "Neutral has no impact on the score"}
+              </p>
+            </div>
+
             {/* Selectable Texts */}
             {texts && texts.length > 0 && (
               <div className="space-y-2">

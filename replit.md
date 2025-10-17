@@ -13,6 +13,9 @@ SafetyPro is a comprehensive client safety survey management application designe
 - **Email Templates**: Customizable email templates with variable substitution
 - **Calendar Scheduling**: Schedule daily safety surveys with user assignments
 - **Document Management**: Generate unique upload links for client document submissions
+- **User Management**: Add and manage users with granular role-based permissions
+  - **Permission Toggles**: 8 individual permissions (manage clients, contacts, templates, surveys, documents, users, view reports, schedule surveys)
+  - **Email Invitations**: Send invitation emails to new users (integration-ready)
 - **Dashboard**: Real-time statistics and analytics for all survey activities
 
 ## Tech Stack
@@ -32,6 +35,7 @@ SafetyPro is a comprehensive client safety survey management application designe
 - `documents` - Uploaded client documents
 - `upload_links` - Unique tokens for client document uploads
 - `scheduled_surveys` - Calendar-based survey assignments
+- `users` - User accounts with granular permissions and invitation status
 
 ## API Endpoints
 - `/api/stats` - Dashboard statistics
@@ -49,6 +53,8 @@ SafetyPro is a comprehensive client safety survey management application designe
 - `/api/upload/*` - File upload endpoint (10MB limit)
 - `/api/upload-links/*` - Upload link generation
 - `/api/scheduled-surveys/*` - Survey scheduling
+- `/api/users/*` - User management CRUD operations
+  - `POST /api/users/:id/send-invite` - Send invitation email to user
 
 ## Project Structure
 - `client/` - React frontend application
@@ -88,3 +94,9 @@ Following Linear/Productivity Tool design pattern with:
 - File upload handling with Multer (10MB limit)
 - Automated weighted scoring system for surveys
 - Static file serving for uploaded documents/photos
+- User management system with role-based permissions
+  - Settings page accessible from sidebar footer
+  - 8 granular permission toggles per user
+  - User invitation system (email integration-ready)
+  - Full CRUD operations with duplicate email detection
+  - Professional UI with permission badges and status indicators

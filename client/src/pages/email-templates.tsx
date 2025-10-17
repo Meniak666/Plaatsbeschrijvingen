@@ -265,10 +265,10 @@ export default function DocumentTemplates() {
           </div>
         ) : templates?.length === 0 ? (
           <Card className="p-12 text-center">
-            <Mail className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No email templates yet</h3>
+            <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <h3 className="text-xl font-semibold mb-2">No document templates yet</h3>
             <p className="text-muted-foreground mb-6">
-              Create customizable email templates for different clients
+              Create customizable document templates for reports, emails, and PDFs
             </p>
             <Button onClick={handleNew}>
               <Plus className="h-4 w-4 mr-2" />
@@ -283,7 +283,7 @@ export default function DocumentTemplates() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <CardTitle className="flex items-center gap-2 mb-2">
-                        <Mail className="h-5 w-5 text-primary" />
+                        <FileText className="h-5 w-5 text-primary" />
                         {template.name}
                       </CardTitle>
                       <CardDescription className="font-medium">

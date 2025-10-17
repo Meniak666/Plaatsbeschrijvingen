@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Users, Mail, Phone, Briefcase, Edit, Trash2, Building2 } from "lucide-react";
+import { Plus, Users, Mail, Phone, Briefcase, Edit, Trash2, Building2, Upload, Download, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import Papa from "papaparse";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -49,10 +50,24 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 type ContactWithClient = Contact & { client?: Client };
 
+type ParsedContact = {
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  clientId?: string;
+  clientName?: string;
+  errors: string[];
+  isValid: boolean;
+};
+
 export default function Contacts() {
   const [open, setOpen] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [deleteContact, setDeleteContact] = useState<Contact | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [parsedContacts, setParsedContacts] = useState<ParsedContact[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const { data: contacts, isLoading } = useQuery<ContactWithClient[]>({
@@ -106,6 +121,63 @@ export default function Contacts() {
     },
   });
 
+  const importMutation = useMutation({
+    mutationFn: async (contacts: ParsedContact[]) => {
+      const response = await apiRequest("POST", "/api/contacts/import", { contacts });
+      return response.json();
+    },
+    onSuccess: (result: { imported: number; failed: number; errors: string[] }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
+      toast({
+        title: "Import completed",
+        description: `${result.imported} contacts imported successfully${result.failed > 0 ? `, ${result.failed} failed` : ""}`,
+      });
+      setImportOpen(false);
+      setParsedContacts([]);
+    },
+    onError: async (error: any) => {
+      // Extract detailed error information from the response
+      let errorDetails = "There was an error importing contacts";
+      
+      try {
+        // apiRequest throws an Error with message format: "STATUS: RESPONSE_TEXT"
+        if (error && error.message) {
+          const message = error.message;
+          // Try to parse the response text which should be JSON
+          const jsonStart = message.indexOf('{');
+          if (jsonStart !== -1) {
+            const jsonText = message.substring(jsonStart);
+            const parsed = JSON.parse(jsonText);
+            
+            // Check if it's our expected error format from backend
+            if (parsed.imported !== undefined && parsed.failed !== undefined && parsed.errors) {
+              const errorList = parsed.errors || [];
+              if (errorList.length > 0) {
+                errorDetails = errorList.join(". ");
+              }
+            } else if (parsed.error) {
+              errorDetails = typeof parsed.error === 'string' ? parsed.error : JSON.stringify(parsed.error);
+            }
+          } else {
+            // Fallback to the full error message
+            errorDetails = message;
+          }
+        }
+      } catch (e) {
+        // Fallback to generic error if parsing fails
+        if (error && error.message) {
+          errorDetails = error.message;
+        }
+      }
+      
+      toast({
+        title: "Import failed",
+        description: errorDetails,
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: InsertContact) => {
     if (editingContact) {
       updateMutation.mutate({ id: editingContact.id, data });
@@ -141,6 +213,140 @@ export default function Contacts() {
       .slice(0, 2);
   };
 
+  const validateEmail = (email: string): boolean => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
+
+  const validateContact = (contact: any, index: number): ParsedContact => {
+    const errors: string[] = [];
+    
+    if (!contact.name?.trim()) {
+      errors.push("Name is required");
+    }
+    
+    if (!contact.email?.trim()) {
+      errors.push("Email is required");
+    } else if (!validateEmail(contact.email)) {
+      errors.push("Invalid email format");
+    }
+    
+    // Check for client ID or client name
+    const hasClientId = contact.clientId?.trim();
+    const hasClientName = contact.clientName?.trim();
+    
+    if (!hasClientId && !hasClientName) {
+      errors.push("Either clientId or clientName is required");
+    }
+    
+    // If client name is provided, try to find matching client
+    let resolvedClientId = contact.clientId;
+    if (hasClientName && clients) {
+      const matchingClient = clients.find(
+        (c) => c.name.toLowerCase() === contact.clientName.toLowerCase()
+      );
+      if (matchingClient) {
+        resolvedClientId = matchingClient.id;
+      } else {
+        errors.push(`No client found with name "${contact.clientName}"`);
+      }
+    }
+    
+    return {
+      name: contact.name || "",
+      email: contact.email || "",
+      phone: contact.phone || "",
+      role: contact.role || "",
+      clientId: resolvedClientId,
+      clientName: contact.clientName,
+      errors,
+      isValid: errors.length === 0,
+    };
+  };
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        const validated = results.data.map((contact, index) => 
+          validateContact(contact, index)
+        );
+        
+        // Check for duplicates within CSV only
+        // Backend will handle checking against existing database contacts
+        const emailCounts = new Map<string, number[]>();
+        validated.forEach((contact, index) => {
+          if (contact.email) {
+            const email = contact.email.toLowerCase();
+            if (!emailCounts.has(email)) {
+              emailCounts.set(email, []);
+            }
+            emailCounts.get(email)!.push(index);
+          }
+        });
+        
+        // Mark duplicates within CSV
+        emailCounts.forEach((indices, email) => {
+          if (indices.length > 1) {
+            indices.forEach((index) => {
+              validated[index].errors.push(`Duplicate email in CSV (appears ${indices.length} times)`);
+              validated[index].isValid = false;
+            });
+          }
+        });
+        
+        setParsedContacts(validated);
+      },
+      error: () => {
+        toast({
+          title: "Parse error",
+          description: "Failed to parse CSV file",
+          variant: "destructive",
+        });
+      },
+    });
+    
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const downloadTemplate = () => {
+    const template = [
+      ["name", "email", "phone", "role", "clientName"],
+      ["John Doe", "john@example.com", "555-0100", "Safety Officer", "Acme Corp"],
+      ["Jane Smith", "jane@example.com", "555-0101", "Manager", "Tech Solutions"],
+    ];
+    
+    const csv = Papa.unparse(template);
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "contacts_template.csv";
+    link.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleImport = () => {
+    const validContacts = parsedContacts.filter((c) => c.isValid);
+    if (validContacts.length === 0) {
+      toast({
+        title: "No valid contacts",
+        description: "Please fix validation errors before importing",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    importMutation.mutate(validContacts);
+  };
+
   return (
     <div className="flex-1 overflow-auto">
       <div className="max-w-7xl mx-auto p-6 space-y-6">
@@ -153,13 +359,22 @@ export default function Contacts() {
               Manage contacts across all clients
             </p>
           </div>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={handleNew} data-testid="button-new-contact">
-                <Plus className="h-4 w-4 mr-2" />
-                Add Contact
-              </Button>
-            </DialogTrigger>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setImportOpen(true)}
+              data-testid="button-import-csv"
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Import CSV
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button onClick={handleNew} data-testid="button-new-contact">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Contact
+                </Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>
@@ -225,6 +440,7 @@ export default function Contacts() {
                             type="email"
                             placeholder="john@example.com"
                             {...field}
+                            value={field.value || ""}
                             data-testid="input-contact-email"
                           />
                         </FormControl>
@@ -242,6 +458,7 @@ export default function Contacts() {
                           <Input
                             placeholder="(555) 123-4567"
                             {...field}
+                            value={field.value || ""}
                             data-testid="input-contact-phone"
                           />
                         </FormControl>
@@ -259,6 +476,7 @@ export default function Contacts() {
                           <Input
                             placeholder="Safety Manager"
                             {...field}
+                            value={field.value || ""}
                             data-testid="input-contact-role"
                           />
                         </FormControl>
@@ -295,6 +513,7 @@ export default function Contacts() {
               </Form>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
 
         {isLoading ? (
@@ -416,6 +635,144 @@ export default function Contacts() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <Dialog open={importOpen} onOpenChange={setImportOpen}>
+          <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
+            <DialogHeader>
+              <DialogTitle>Import Contacts from CSV</DialogTitle>
+              <DialogDescription>
+                Upload a CSV file to import multiple contacts at once
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="flex gap-2 mb-4">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv"
+                onChange={handleFileUpload}
+                className="hidden"
+                data-testid="input-csv-file"
+              />
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                variant="outline"
+                data-testid="button-upload-csv"
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Upload CSV
+              </Button>
+              <Button
+                onClick={downloadTemplate}
+                variant="outline"
+                data-testid="button-download-template"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Download Template
+              </Button>
+            </div>
+
+            {parsedContacts.length > 0 && (
+              <>
+                <div className="flex-1 overflow-auto border rounded-md">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted sticky top-0">
+                      <tr>
+                        <th className="p-2 text-left font-medium">Status</th>
+                        <th className="p-2 text-left font-medium">Name</th>
+                        <th className="p-2 text-left font-medium">Email</th>
+                        <th className="p-2 text-left font-medium">Phone</th>
+                        <th className="p-2 text-left font-medium">Role</th>
+                        <th className="p-2 text-left font-medium">Client</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {parsedContacts.map((contact, index) => (
+                        <tr 
+                          key={index} 
+                          className={contact.isValid ? "" : "bg-destructive/10"}
+                          data-testid={`row-parsed-contact-${index}`}
+                        >
+                          <td className="p-2">
+                            {contact.isValid ? (
+                              <CheckCircle2 className="h-4 w-4 text-success" data-testid={`icon-valid-${index}`} />
+                            ) : (
+                              <XCircle className="h-4 w-4 text-destructive" data-testid={`icon-invalid-${index}`} />
+                            )}
+                          </td>
+                          <td className="p-2">{contact.name}</td>
+                          <td className="p-2">{contact.email}</td>
+                          <td className="p-2">{contact.phone}</td>
+                          <td className="p-2">{contact.role}</td>
+                          <td className="p-2">
+                            {contact.clientId ? (
+                              clients?.find((c) => c.id === contact.clientId)?.name ||
+                              contact.clientName ||
+                              "Unknown"
+                            ) : (
+                              <span className="text-muted-foreground">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                
+                {parsedContacts.some((c) => !c.isValid) && (
+                  <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-md text-sm">
+                    <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="font-medium text-destructive mb-1">Validation Errors:</p>
+                      <ul className="list-disc list-inside space-y-1 text-muted-foreground">
+                        {parsedContacts
+                          .filter((c) => !c.isValid)
+                          .flatMap((c, idx) =>
+                            c.errors.map((error, errIdx) => (
+                              <li key={`${idx}-${errIdx}`}>
+                                Row {parsedContacts.indexOf(c) + 1}: {error}
+                              </li>
+                            ))
+                          )}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+                
+                <div className="flex items-center justify-between pt-4 border-t">
+                  <div className="text-sm text-muted-foreground">
+                    {parsedContacts.filter((c) => c.isValid).length} of{" "}
+                    {parsedContacts.length} contacts ready to import
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setImportOpen(false);
+                        setParsedContacts([]);
+                      }}
+                      data-testid="button-cancel-import"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleImport}
+                      disabled={
+                        importMutation.isPending ||
+                        parsedContacts.filter((c) => c.isValid).length === 0
+                      }
+                      data-testid="button-confirm-import"
+                    >
+                      {importMutation.isPending
+                        ? "Importing..."
+                        : `Import ${parsedContacts.filter((c) => c.isValid).length} Contacts`}
+                    </Button>
+                  </div>
+                </div>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

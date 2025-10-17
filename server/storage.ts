@@ -52,6 +52,7 @@ export interface IStorage {
   createContact(contact: InsertContact): Promise<Contact>;
   updateContact(id: string, contact: InsertContact): Promise<Contact | undefined>;
   deleteContact(id: string): Promise<void>;
+  importContacts(contacts: InsertContact[]): Promise<{ imported: number; failed: number; errors: string[] }>;
 
   // Survey Templates
   getTemplates(): Promise<SurveyTemplate[]>;
@@ -162,6 +163,52 @@ export class DatabaseStorage implements IStorage {
 
   async deleteContact(id: string): Promise<void> {
     await db.delete(contacts).where(eq(contacts.id, id));
+  }
+
+  async importContacts(insertContacts: InsertContact[]): Promise<{ imported: number; failed: number; errors: string[] }> {
+    if (insertContacts.length === 0) {
+      return { imported: 0, failed: 0, errors: [] };
+    }
+
+    try {
+      // Use transaction for atomic import
+      await db.transaction(async (tx) => {
+        // Get existing emails to check for duplicates
+        const existingContacts = await tx.select({ email: contacts.email }).from(contacts);
+        const existingEmails = new Set(
+          existingContacts.map((c) => c.email?.toLowerCase()).filter(Boolean)
+        );
+
+        // Check for duplicates in the batch
+        const emailsInBatch = new Set<string>();
+        for (let i = 0; i < insertContacts.length; i++) {
+          const contact = insertContacts[i];
+          const email = contact.email?.toLowerCase();
+
+          if (email) {
+            if (existingEmails.has(email)) {
+              throw new Error(`Duplicate email: ${contact.email} already exists in database`);
+            }
+            if (emailsInBatch.has(email)) {
+              throw new Error(`Duplicate email: ${contact.email} appears multiple times in import`);
+            }
+            emailsInBatch.add(email);
+          }
+        }
+
+        // Insert all contacts in transaction
+        await tx.insert(contacts).values(insertContacts);
+      });
+
+      return { imported: insertContacts.length, failed: 0, errors: [] };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      return { 
+        imported: 0, 
+        failed: insertContacts.length, 
+        errors: [errorMessage] 
+      };
+    }
   }
 
   // Survey Templates

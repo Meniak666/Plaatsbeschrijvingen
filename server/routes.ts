@@ -170,6 +170,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/contacts/import", async (req, res) => {
+    try {
+      const { contacts } = req.body;
+      
+      if (!Array.isArray(contacts)) {
+        return res.status(400).json({ error: "Contacts must be an array" });
+      }
+
+      // Validate each contact
+      const validatedContacts = contacts.map(contact => 
+        insertContactSchema.parse(contact)
+      );
+
+      const result = await storage.importContacts(validatedContacts);
+      
+      // Return appropriate HTTP status code
+      if (result.failed > 0) {
+        // If all failed, return 409 (Conflict) for duplicates or 400 for other errors
+        const isDuplicateError = result.errors.some(e => e.toLowerCase().includes('duplicate'));
+        return res.status(isDuplicateError ? 409 : 400).json(result);
+      }
+      
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to import contacts" });
+    }
+  });
+
   // Survey Templates with checks
   app.get("/api/templates", async (_req, res) => {
     try {

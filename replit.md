@@ -6,6 +6,7 @@ SafetyPro is a comprehensive client safety survey management application designe
 ## Key Features
 - **Client Management**: Full CRUD operations for client organizations with contact information
 - **Contact Management**: Track contacts across all clients with roles and responsibilities
+  - **CSV Import**: Bulk import contacts from CSV files with validation and duplicate detection
 - **Survey Templates**: Create customizable templates with weighted scoring for each check
 - **Survey Execution**: Conduct surveys with photo uploads, contact assignments, and party tracking
 - **Automated Scoring**: Weighted scoring calculation based on template configuration
@@ -36,13 +37,16 @@ SafetyPro is a comprehensive client safety survey management application designe
 - `/api/stats` - Dashboard statistics
 - `/api/clients/*` - Client CRUD operations
 - `/api/contacts/*` - Contact CRUD operations
+  - `POST /api/contacts/import` - Bulk import contacts from CSV with transaction-based atomicity
 - `/api/templates/*` - Survey template management
 - `/api/templates/:id/checks` - Template check configuration
 - `/api/surveys/*` - Survey operations
 - `/api/surveys/:id/responses` - Survey response management
 - `/api/surveys/:id/parties` - Party tracking
+- `/api/surveys/:id/complete` - Complete survey and calculate weighted score
 - `/api/email-templates/*` - Email template management
 - `/api/documents/*` - Document management
+- `/api/upload/*` - File upload endpoint (10MB limit)
 - `/api/upload-links/*` - Upload link generation
 - `/api/scheduled-surveys/*` - Survey scheduling
 
@@ -75,3 +79,12 @@ Following Linear/Productivity Tool design pattern with:
 - Complete backend API with database integration
 - Dark mode theme support
 - Responsive design across all breakpoints
+- CSV import for contacts with papaparse library
+  - Frontend validation with duplicate detection within CSV
+  - Backend transaction-based import with rollback on errors
+  - Duplicate detection against existing database contacts
+  - Proper HTTP status codes (200/400/409) for error handling
+  - Detailed error messages displayed to users
+- File upload handling with Multer (10MB limit)
+- Automated weighted scoring system for surveys
+- Static file serving for uploaded documents/photos

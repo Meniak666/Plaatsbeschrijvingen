@@ -97,6 +97,9 @@ export const templateSubsections = pgTable("template_subsections", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   subjectId: varchar("subject_id").references(() => templateSubjects.id, { onDelete: "cascade" }).notNull(),
   name: text("name").notNull(),
+  status: text("status").default("neutral"),
+  statusIcon: text("status_icon").default("Circle"),
+  weightPercentage: integer("weight_percentage").default(0).notNull(),
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

@@ -28,11 +28,13 @@ function Router() {
       <Route path="/clients" component={Clients} />
       <Route path="/projects" component={Projects} />
       <Route path="/contacts" component={Contacts} />
-      <Route path="/templates" component={SurveyTemplates} />
+      <Route path="/survey-templates" component={SurveyTemplates} />
+      <Route path="/templates" component={SurveyTemplates} /> {/* Legacy redirect */}
       <Route path="/surveys" component={Surveys} />
       <Route path="/surveys/new" component={ConductSurvey} />
       <Route path="/schedule" component={Schedule} />
       <Route path="/email-templates" component={EmailTemplates} />
+      <Route path="/document-templates" component={EmailTemplates} />
       <Route path="/documents" component={Documents} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />

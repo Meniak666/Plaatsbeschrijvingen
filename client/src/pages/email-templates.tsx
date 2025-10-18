@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Plus, FileText, Edit, Trash2, Code, Image, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -23,6 +24,13 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertDocumentTemplateSchema, type DocumentTemplate, type InsertDocumentTemplate } from "@shared/schema";
@@ -42,21 +50,35 @@ import {
 import { Badge } from "@/components/ui/badge";
 
 export default function DocumentTemplates() {
+  const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<DocumentTemplate | null>(null);
   const [deleteTemplate, setDeleteTemplate] = useState<DocumentTemplate | null>(null);
   const [placeholderDialogOpen, setPlaceholderDialogOpen] = useState(false);
   const { toast } = useToast();
 
-  const { data: templates, isLoading } = useQuery<DocumentTemplate[]>({
+  // Determine template type based on route
+  const isEmailTemplates = location === "/email-templates";
+  const templateType = isEmailTemplates ? "email" : "document";
+  const pageTitle = isEmailTemplates ? "Email Templates" : "Document Templates";
+  const pageDescription = isEmailTemplates 
+    ? "Create customizable email templates with placeholders for notifications and communications"
+    : "Create customizable document templates with placeholders for reports and PDFs";
+
+  const { data: allTemplates, isLoading } = useQuery<DocumentTemplate[]>({
     queryKey: ["/api/document-templates"],
   });
+
+  // Filter templates based on route
+  const templates = allTemplates?.filter(t => 
+    isEmailTemplates ? t.type === "email" : t.type !== "email"
+  );
 
   const form = useForm<InsertDocumentTemplate>({
     resolver: zodResolver(insertDocumentTemplateSchema),
     defaultValues: {
       name: "",
-      type: "email",
+      type: isEmailTemplates ? "email" : "pdf",
       subject: "",
       content: "",
       placeholders: null,
@@ -109,7 +131,7 @@ export default function DocumentTemplates() {
     setEditingTemplate(template);
     form.reset({
       name: template.name,
-      type: template.type || "email",
+      type: template.type || templateType,
       subject: template.subject || "",
       content: template.content,
       placeholders: template.placeholders || null,
@@ -129,10 +151,10 @@ export default function DocumentTemplates() {
       <div className="max-w-7xl mx-auto p-6 space-y-6">
         <div>
           <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-            Document Templates
+            {pageTitle}
           </h1>
           <p className="text-muted-foreground mt-2">
-            Create customizable document templates with placeholders for reports, emails, and PDFs
+            {pageDescription}
           </p>
         </div>
 
@@ -140,12 +162,12 @@ export default function DocumentTemplates() {
           <DialogContent className="max-w-3xl">
               <DialogHeader>
                 <DialogTitle>
-                  {editingTemplate ? "Edit Document Template" : "Create Document Template"}
+                  {editingTemplate ? `Edit ${pageTitle.slice(0, -1)}` : `Create ${pageTitle.slice(0, -1)}`}
                 </DialogTitle>
                 <DialogDescription>
                   {editingTemplate
-                    ? "Update the document template with dynamic placeholders"
-                    : "Create a new document template for reports, emails, or PDFs"}
+                    ? `Update the ${templateType} template with dynamic placeholders`
+                    : `Create a new ${templateType} template with dynamic placeholders`}
                 </DialogDescription>
               </DialogHeader>
               <Form {...form}>
@@ -167,6 +189,33 @@ export default function DocumentTemplates() {
                       </FormItem>
                     )}
                   />
+                  {!isEmailTemplates && (
+                    <FormField
+                      control={form.control}
+                      name="type"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Document Type</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-template-type">
+                                <SelectValue placeholder="Select document type" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="pdf">PDF</SelectItem>
+                              <SelectItem value="report">Report</SelectItem>
+                              <SelectItem value="document">Document</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormDescription>
+                            Choose the type of document template
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
                   <FormField
                     control={form.control}
                     name="subject"
@@ -259,9 +308,9 @@ export default function DocumentTemplates() {
         ) : templates?.length === 0 ? (
           <Card className="p-12 text-center">
             <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No document templates yet</h3>
+            <h3 className="text-xl font-semibold mb-2">No {templateType} templates yet</h3>
             <p className="text-muted-foreground mb-6">
-              Create customizable document templates for reports, emails, and PDFs
+              {pageDescription}
             </p>
             <Button onClick={handleNew} data-testid="button-new-template">
               <Plus className="h-4 w-4 mr-2" />
@@ -331,7 +380,7 @@ export default function DocumentTemplates() {
         >
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Email Template</AlertDialogTitle>
+              <AlertDialogTitle>Delete {pageTitle.slice(0, -1)}</AlertDialogTitle>
               <AlertDialogDescription>
                 Are you sure you want to delete {deleteTemplate?.name}? This action
                 cannot be undone.

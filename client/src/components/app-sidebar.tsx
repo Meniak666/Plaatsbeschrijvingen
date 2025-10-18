@@ -74,12 +74,17 @@ const menuItems = [
 const templateItems = [
   {
     title: "Survey Templates",
-    url: "/templates",
+    url: "/survey-templates",
     icon: ClipboardList,
   },
   {
     title: "Email Templates",
     url: "/email-templates",
+    icon: FileText,
+  },
+  {
+    title: "Document Templates",
+    url: "/document-templates",
     icon: FileText,
   },
 ];
@@ -124,8 +129,8 @@ export function AppSidebar() {
               ))}
               
               {/* Templates Collapsible Menu */}
-              <Collapsible asChild defaultOpen={isTemplateActive}>
-                <SidebarMenuItem>
+              <SidebarMenuItem>
+                <Collapsible defaultOpen={isTemplateActive} className="group/collapsible">
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton data-testid="link-templates">
                       <FileStack className="h-4 w-4" />
@@ -151,8 +156,8 @@ export function AppSidebar() {
                       ))}
                     </SidebarMenuSub>
                   </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
+                </Collapsible>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

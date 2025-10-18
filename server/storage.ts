@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import {
   clients,
   contacts,
+  projects,
   surveyTemplates,
   templateChecks,
   templateSubjects,
@@ -22,6 +23,8 @@ import {
   type InsertClient,
   type Contact,
   type InsertContact,
+  type Project,
+  type InsertProject,
   type SurveyTemplate,
   type InsertSurveyTemplate,
   type TemplateCheck,
@@ -68,6 +71,14 @@ export interface IStorage {
   updateContact(id: string, contact: InsertContact): Promise<Contact | undefined>;
   deleteContact(id: string): Promise<void>;
   importContacts(contacts: InsertContact[]): Promise<{ imported: number; failed: number; errors: string[] }>;
+
+  // Projects
+  getProjects(): Promise<Project[]>;
+  getProject(id: string): Promise<Project | undefined>;
+  getProjectsByClient(clientId: string): Promise<Project[]>;
+  createProject(project: InsertProject): Promise<Project>;
+  updateProject(id: string, project: Partial<InsertProject>): Promise<Project | undefined>;
+  deleteProject(id: string): Promise<void>;
 
   // Survey Templates
   getTemplates(): Promise<SurveyTemplate[]>;
@@ -256,6 +267,34 @@ export class DatabaseStorage implements IStorage {
         errors: [errorMessage] 
       };
     }
+  }
+
+  // Projects
+  async getProjects(): Promise<Project[]> {
+    return await db.select().from(projects).orderBy(desc(projects.createdAt));
+  }
+
+  async getProject(id: string): Promise<Project | undefined> {
+    const [project] = await db.select().from(projects).where(eq(projects.id, id));
+    return project || undefined;
+  }
+
+  async getProjectsByClient(clientId: string): Promise<Project[]> {
+    return await db.select().from(projects).where(eq(projects.clientId, clientId));
+  }
+
+  async createProject(insertProject: InsertProject): Promise<Project> {
+    const [project] = await db.insert(projects).values(insertProject).returning();
+    return project;
+  }
+
+  async updateProject(id: string, updateData: Partial<InsertProject>): Promise<Project | undefined> {
+    const [project] = await db.update(projects).set(updateData).where(eq(projects.id, id)).returning();
+    return project || undefined;
+  }
+
+  async deleteProject(id: string): Promise<void> {
+    await db.delete(projects).where(eq(projects.id, id));
   }
 
   // Survey Templates

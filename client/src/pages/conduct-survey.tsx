@@ -87,22 +87,28 @@ export default function ConductSurvey() {
   const createSurveyMutation = useMutation({
     mutationFn: async (data: InsertSurvey) => {
       // Create survey
-      const survey: any = await apiRequest("POST", "/api/surveys", data);
+      const surveyResponse = await apiRequest("POST", "/api/surveys", data);
+      const survey = await surveyResponse.json();
       
       // Create subsection responses
       const responses = Object.values(subsectionResponses);
       if (responses.length > 0) {
         await Promise.all(
-          responses.map((response) =>
-            apiRequest("POST", `/api/surveys/${survey.id}/subsection-responses`, {
+          responses.map(async (response) => {
+            const res = await apiRequest("POST", `/api/surveys/${survey.id}/subsection-responses`, {
               subsectionId: response.subsectionId,
               status: response.status,
               selectedTextIds: response.selectedTextIds,
-              photoPath: response.photoPath,
+              photoUrls: response.photoPath ? [response.photoPath] : [],
               notes: response.notes,
-            })
-          )
+            });
+            return res.json();
+          })
         );
+        
+        // Calculate and persist the score
+        const completeResponse = await apiRequest("POST", `/api/surveys/${survey.id}/complete`, {});
+        await completeResponse.json();
       }
       
       return survey;

@@ -537,7 +537,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const response = await storage.createSurveySubsectionResponse({
         ...data,
         surveyId: req.params.id,
-      });
+      } as any);
       res.status(201).json(response);
     } catch (error) {
       if (error instanceof z.ZodError) {

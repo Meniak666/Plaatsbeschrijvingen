@@ -541,6 +541,7 @@ function SubjectItem({
 }) {
   const [subsectionDialogOpen, setSubsectionDialogOpen] = useState(false);
   const [editingSubsection, setEditingSubsection] = useState<TemplateSubsection | null>(null);
+  const [deleteSubsection, setDeleteSubsection] = useState<TemplateSubsection | null>(null);
   const { toast } = useToast();
 
   const { data: subsections } = useQuery<TemplateSubsection[]>({
@@ -658,7 +659,7 @@ function SubjectItem({
                       });
                       setSubsectionDialogOpen(true);
                     }}
-                    onDelete={() => deleteSubsectionMutation.mutate(subsection.id)}
+                    onDelete={() => setDeleteSubsection(subsection)}
                   />
                 ))}
               </div>
@@ -706,7 +707,7 @@ function SubjectItem({
                           <SelectValue placeholder="Select status" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>
+                      <SelectContent modal={false}>
                         <SelectItem value="ok">OK (Adds to score)</SelectItem>
                         <SelectItem value="notok">Not OK (Subtracts from score)</SelectItem>
                         <SelectItem value="neutral">Neutral (No impact)</SelectItem>
@@ -729,7 +730,7 @@ function SubjectItem({
                           <SelectValue placeholder="Select icon" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>
+                      <SelectContent modal={false}>
                         <SelectItem value="CheckCircle">
                           <div className="flex items-center gap-2">
                             <CheckCircle className="h-4 w-4" />
@@ -800,7 +801,7 @@ function SubjectItem({
                           <SelectValue placeholder="Select percentage" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>
+                      <SelectContent modal={false}>
                         {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100].map((percent) => (
                           <SelectItem key={percent} value={percent.toString()}>
                             {percent}%
@@ -832,6 +833,31 @@ function SubjectItem({
           </Form>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!deleteSubsection} onOpenChange={() => setDeleteSubsection(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Subsection</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{deleteSubsection?.name}"? This action cannot be undone and will also delete all associated texts.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deleteSubsection) {
+                  deleteSubsectionMutation.mutate(deleteSubsection.id);
+                  setDeleteSubsection(null);
+                }
+              }}
+              className="bg-destructive hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

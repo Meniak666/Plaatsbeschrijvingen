@@ -534,13 +534,9 @@ export default function Contacts() {
           <Card className="p-12 text-center">
             <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-xl font-semibold mb-2">No contacts yet</h3>
-            <p className="text-muted-foreground mb-6">
+            <p className="text-muted-foreground">
               Get started by adding your first contact person
             </p>
-            <Button onClick={handleNew}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Contact
-            </Button>
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

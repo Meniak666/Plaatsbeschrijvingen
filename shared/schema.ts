@@ -8,6 +8,7 @@ import { z } from "zod";
 export const clients = pgTable("clients", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
+  number: text("number"),
   address: text("address"),
   email: text("email"),
   phone: text("phone"),

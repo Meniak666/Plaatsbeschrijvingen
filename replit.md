@@ -115,6 +115,12 @@ Following Linear/Productivity Tool design pattern with:
 - Dark mode support with automatic theme detection
 
 ## Recent Changes (October 18, 2025)
+### Client Number Field Enhancement
+- **Database Schema**: Added `number` field to `clients` table for client identifiers
+- **Frontend Update**: Client Number input field added to Clients form (positioned after Client Name)
+- **Validation**: Optional field with placeholder "CLT-2025-001" for consistent numbering
+- **Testing**: End-to-end validation confirmed CRUD operations work correctly with new field
+
 ### Projects Module - Location-Based Survey Organization
 - **Database Schema**: New `projects` table for organizing surveys by location
   - Fields: name, number, description, address, mapImageUrl, clientId, templateId

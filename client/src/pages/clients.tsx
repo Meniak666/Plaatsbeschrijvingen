@@ -53,6 +53,7 @@ export default function Clients() {
     resolver: zodResolver(insertClientSchema),
     defaultValues: {
       name: "",
+      number: "",
       address: "",
       email: "",
       phone: "",
@@ -106,6 +107,7 @@ export default function Clients() {
     setEditingClient(client);
     form.reset({
       name: client.name,
+      number: client.number || "",
       address: client.address || "",
       email: client.email || "",
       phone: client.phone || "",
@@ -163,6 +165,23 @@ export default function Clients() {
                             placeholder="Acme Corporation"
                             {...field}
                             data-testid="input-client-name"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="number"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Client Number</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="CLT-2025-001"
+                            {...field}
+                            data-testid="input-client-number"
                           />
                         </FormControl>
                         <FormMessage />

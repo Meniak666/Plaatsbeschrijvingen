@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 import Dashboard from "@/pages/dashboard";
 import Clients from "@/pages/clients";
+import Projects from "@/pages/projects";
 import Contacts from "@/pages/contacts";
 import SurveyTemplates from "@/pages/survey-templates";
 import Surveys from "@/pages/surveys";
@@ -25,6 +26,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/clients" component={Clients} />
+      <Route path="/projects" component={Projects} />
       <Route path="/contacts" component={Contacts} />
       <Route path="/templates" component={SurveyTemplates} />
       <Route path="/surveys" component={Surveys} />

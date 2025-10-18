@@ -10,6 +10,7 @@ import bcrypt from "bcrypt";
 import { 
   insertClientSchema,
   insertContactSchema,
+  insertProjectSchema,
   insertSurveyTemplateSchema,
   insertTemplateCheckSchema,
   insertSurveySchema,

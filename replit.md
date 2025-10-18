@@ -109,21 +109,31 @@ Following Linear/Productivity Tool design pattern with:
 - Dark mode support with automatic theme detection
 
 ## Recent Changes (October 18, 2025)
-### Email Integration with Resend
+### Email Integration with Resend - Enhanced Security & Mobile Support
 - **Backend Implementation**: Complete email service using Resend integration
   - `server/email.ts` module with Resend client configuration
+  - Cryptographically secure password generation using `crypto.randomBytes`
+  - Bcrypt password hashing before database storage
   - User invitation emails with temporary passwords and branded HTML templates
   - Survey notification emails with scores and client information
   - Custom email API for flexible email distribution
-- **API Endpoints**: Three new email endpoints
-  - `POST /api/users/:id/send-invite` - Send professional welcome emails to new users
+- **API Endpoints**: Three new email endpoints with Zod validation
+  - `POST /api/users/:id/send-invite` - Send professional welcome emails with secure temporary passwords
   - `POST /api/surveys/:id/send-notification` - Notify stakeholders when surveys complete
   - `POST /api/emails/send-custom` - Send custom branded HTML emails
-- **Frontend Integration**: Settings page already includes "Send Invite" button for pending users
-- **Email Templates**: Professional HTML email templates with company branding
+- **Security Enhancements**:
+  - Passwords generated with cryptographically secure random bytes (12 bytes → 16 characters)
+  - Passwords hashed with bcrypt (cost factor 10) before database persistence
+  - Password hash stored in database before email is sent to ensure recovery capability
+  - Added `passwordHash` field to users schema (nullable text column)
+  - Input validation with Zod for all email endpoints
+- **Email Templates**: Mobile-responsive HTML email templates
+  - Table-based layouts for cross-client compatibility
+  - Meta viewport tags for proper mobile rendering
+  - Professional SafetyPro blue theme (#1c64f2)
   - Welcome emails with login credentials and app URL
-  - Survey completion notifications with color-coded scores
-  - Responsive design with SafetyPro blue theme
+  - Survey completion notifications with color-coded scores (green for pass, red for fail)
+- **Frontend Integration**: Settings page includes "Send Invite" button for pending users
 
 ## Recent Changes (October 17, 2025)
 ### Hierarchical Survey Templates Implementation

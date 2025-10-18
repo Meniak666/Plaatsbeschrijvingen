@@ -115,6 +115,18 @@ Following Linear/Productivity Tool design pattern with:
 - Dark mode support with automatic theme detection
 
 ## Recent Changes (October 18, 2025)
+### UI/UX Improvements
+- **Sidebar Navigation**: Created collapsible Templates sub-menu
+  - Moved Survey Templates from main navigation into Templates sub-menu
+  - Added Document Templates (renamed from Email Templates) to sub-menu
+  - Implemented collapsible accordion with chevron indicator
+  - Sub-menu auto-expands when on any template page
+  - Cleaner navigation structure with FileStack icon for Templates parent item
+- **Consistent Button Layout**: Standardized "Add" button placement across all pages
+  - Clients, Projects, and Contacts pages now have "Add" buttons only in top-right header
+  - Removed duplicate buttons from empty state cards for cleaner UI
+  - Improved user experience with consistent button placement
+
 ### Client Number Field Enhancement
 - **Database Schema**: Added `number` field to `clients` table for client identifiers
 - **Frontend Update**: Client Number input field added to Clients form (positioned after Client Name)

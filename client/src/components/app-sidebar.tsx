@@ -9,6 +9,8 @@ import {
   LayoutDashboard,
   Users,
   Settings,
+  ChevronRight,
+  FileStack,
 } from "lucide-react";
 import {
   Sidebar,
@@ -19,9 +21,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
   SidebarHeader,
   SidebarFooter,
 } from "@/components/ui/sidebar";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 const menuItems = [
   {
@@ -45,11 +55,6 @@ const menuItems = [
     icon: Users,
   },
   {
-    title: "Survey Templates",
-    url: "/templates",
-    icon: ClipboardList,
-  },
-  {
     title: "Surveys",
     url: "/surveys",
     icon: FileText,
@@ -60,19 +65,30 @@ const menuItems = [
     icon: Calendar,
   },
   {
-    title: "Templates",
-    url: "/email-templates",
-    icon: FileText,
-  },
-  {
     title: "Documents",
     url: "/documents",
     icon: FolderOpen,
   },
 ];
 
+const templateItems = [
+  {
+    title: "Survey Templates",
+    url: "/templates",
+    icon: ClipboardList,
+  },
+  {
+    title: "Document Templates",
+    url: "/email-templates",
+    icon: FileText,
+  },
+];
+
 export function AppSidebar() {
   const [location] = useLocation();
+
+  // Check if we're on any template page
+  const isTemplateActive = templateItems.some((item) => location === item.url);
 
   return (
     <Sidebar>
@@ -106,6 +122,37 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              
+              {/* Templates Collapsible Menu */}
+              <Collapsible asChild defaultOpen={isTemplateActive}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="link-templates">
+                      <FileStack className="h-4 w-4" />
+                      <span>Templates</span>
+                      <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {templateItems.map((subItem) => (
+                        <SidebarMenuSubItem key={subItem.title}>
+                          <SidebarMenuSubButton
+                            asChild
+                            isActive={location === subItem.url}
+                            data-testid={`link-${subItem.title.toLowerCase().replace(/\s+/g, '-')}`}
+                          >
+                            <a href={subItem.url}>
+                              <subItem.icon className="h-4 w-4" />
+                              <span>{subItem.title}</span>
+                            </a>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

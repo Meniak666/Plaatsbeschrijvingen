@@ -309,13 +309,9 @@ export default function Clients() {
           <Card className="p-12 text-center">
             <Building2 className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-xl font-semibold mb-2">No clients yet</h3>
-            <p className="text-muted-foreground mb-6">
+            <p className="text-muted-foreground">
               Get started by adding your first client organization
             </p>
-            <Button onClick={handleNew}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Client
-            </Button>
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

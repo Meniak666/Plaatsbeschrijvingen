@@ -302,6 +302,7 @@ export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
+  passwordHash: text("password_hash"),
   invitationStatus: text("invitation_status").default("pending").notNull(),
   invitedAt: timestamp("invited_at").defaultNow().notNull(),
   canManageClients: boolean("can_manage_clients").default(false).notNull(),
@@ -330,7 +331,7 @@ export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates
 export const insertDocumentSchema = createInsertSchema(documents).omit({ id: true, uploadedAt: true });
 export const insertUploadLinkSchema = createInsertSchema(uploadLinks).omit({ id: true, createdAt: true });
 export const insertScheduledSurveySchema = createInsertSchema(scheduledSurveys).omit({ id: true, createdAt: true });
-export const insertUserSchema = createInsertSchema(users).omit({ id: true, invitedAt: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, invitedAt: true, passwordHash: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;

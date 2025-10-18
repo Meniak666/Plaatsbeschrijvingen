@@ -2,8 +2,11 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
+import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail } from "./email";
 import multer from "multer";
 import path from "path";
+import crypto from "crypto";
+import bcrypt from "bcrypt";
 import { 
   insertClientSchema,
   insertContactSchema,
@@ -870,10 +873,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "User not found" });
       }
       
-      // For now, just return success - email integration will be added next
-      res.json({ success: true, message: "Invitation will be sent once email integration is configured" });
+      // Generate cryptographically secure temporary password
+      const tempPassword = crypto.randomBytes(12).toString('base64').slice(0, 16);
+      
+      // Hash the password before storing
+      const passwordHash = await bcrypt.hash(tempPassword, 10);
+      
+      // Update user with hashed password and mark as invited
+      await storage.updateUser(req.params.id, {
+        passwordHash,
+        invitationStatus: "sent"
+      } as any);
+      
+      // Send invitation email with plain text password
+      await sendUserInvitationEmail(user.email, user.name, tempPassword);
+      
+      res.json({ success: true, message: "Invitation email sent successfully" });
     } catch (error) {
-      res.status(500).json({ error: "Failed to send invitation" });
+      console.error("Error sending invitation email:", error);
+      res.status(500).json({ error: "Failed to send invitation email" });
+    }
+  });
+
+  const surveyNotificationSchema = z.object({
+    recipientEmail: z.string().email("Invalid email address"),
+  });
+
+  app.post("/api/surveys/:id/send-notification", async (req, res) => {
+    try {
+      const { recipientEmail } = surveyNotificationSchema.parse(req.body);
+      
+      const survey = await storage.getSurvey(req.params.id);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      const client = await storage.getClient(survey.clientId);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      
+      await sendSurveyNotificationEmail(
+        recipientEmail,
+        client.name,
+        survey.date,
+        survey.score || 0,
+        survey.id
+      );
+      
+      res.json({ success: true, message: "Notification email sent successfully" });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error sending survey notification:", error);
+      res.status(500).json({ error: "Failed to send notification email" });
+    }
+  });
+
+  const customEmailSchema = z.object({
+    to: z.string().email("Invalid email address"),
+    subject: z.string().min(1, "Subject is required").max(200, "Subject too long"),
+    htmlContent: z.string().min(1, "Content is required").max(50000, "Content too long"),
+  });
+
+  app.post("/api/emails/send-custom", async (req, res) => {
+    try {
+      const { to, subject, htmlContent } = customEmailSchema.parse(req.body);
+      
+      await sendCustomEmail(to, subject, htmlContent);
+      
+      res.json({ success: true, message: "Email sent successfully" });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error sending custom email:", error);
+      res.status(500).json({ error: "Failed to send email" });
     }
   });
 

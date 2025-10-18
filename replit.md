@@ -25,7 +25,11 @@ SafetyPro is a comprehensive client safety survey management application designe
 - **Document Management**: Generate unique upload links for client document submissions
 - **User Management**: Add and manage users with granular role-based permissions
   - **Permission Toggles**: 8 individual permissions (manage clients, contacts, templates, surveys, documents, users, view reports, schedule surveys)
-  - **Email Invitations**: Send invitation emails to new users (integration-ready)
+  - **Email Invitations**: Send professional invitation emails with temporary passwords using Resend
+- **Email Integration**: Resend-powered transactional email system
+  - **User Invitations**: Automated welcome emails with login credentials
+  - **Survey Notifications**: Email alerts when surveys are completed with scores
+  - **Custom Emails**: Flexible API for sending branded HTML emails
 - **Dashboard**: Real-time statistics and analytics for all survey activities
 
 ## Tech Stack
@@ -75,7 +79,9 @@ SafetyPro is a comprehensive client safety survey management application designe
 - `/api/upload-links/*` - Upload link generation
 - `/api/scheduled-surveys/*` - Survey scheduling
 - `/api/users/*` - User management CRUD operations
-  - `POST /api/users/:id/send-invite` - Send invitation email to user
+  - `POST /api/users/:id/send-invite` - Send invitation email with temporary password
+- `/api/surveys/:id/send-notification` - Send survey completion notification email
+- `/api/emails/send-custom` - Send custom branded HTML emails
 
 ## Project Structure
 - `client/` - React frontend application
@@ -85,6 +91,8 @@ SafetyPro is a comprehensive client safety survey management application designe
   - `routes.ts` - API route definitions
   - `storage.ts` - Database storage layer
   - `db.ts` - Database connection
+  - `email.ts` - Resend email service integration
+  - `scoring.ts` - Weighted survey scoring calculations
 - `shared/` - Shared TypeScript types and schemas
 
 ## Development
@@ -99,6 +107,23 @@ Following Linear/Productivity Tool design pattern with:
 - Inter font for UI, JetBrains Mono for monospace
 - Consistent spacing using Tailwind units (2, 4, 6, 8, 12, 16)
 - Dark mode support with automatic theme detection
+
+## Recent Changes (October 18, 2025)
+### Email Integration with Resend
+- **Backend Implementation**: Complete email service using Resend integration
+  - `server/email.ts` module with Resend client configuration
+  - User invitation emails with temporary passwords and branded HTML templates
+  - Survey notification emails with scores and client information
+  - Custom email API for flexible email distribution
+- **API Endpoints**: Three new email endpoints
+  - `POST /api/users/:id/send-invite` - Send professional welcome emails to new users
+  - `POST /api/surveys/:id/send-notification` - Notify stakeholders when surveys complete
+  - `POST /api/emails/send-custom` - Send custom branded HTML emails
+- **Frontend Integration**: Settings page already includes "Send Invite" button for pending users
+- **Email Templates**: Professional HTML email templates with company branding
+  - Welcome emails with login credentials and app URL
+  - Survey completion notifications with color-coded scores
+  - Responsive design with SafetyPro blue theme
 
 ## Recent Changes (October 17, 2025)
 ### Hierarchical Survey Templates Implementation

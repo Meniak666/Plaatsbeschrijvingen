@@ -5,6 +5,7 @@ import {
   FileText,
   Calendar,
   FolderOpen,
+  FolderKanban,
   LayoutDashboard,
   Users,
   Settings,
@@ -32,6 +33,11 @@ const menuItems = [
     title: "Clients",
     url: "/clients",
     icon: Building2,
+  },
+  {
+    title: "Projects",
+    url: "/projects",
+    icon: FolderKanban,
   },
   {
     title: "Contacts",

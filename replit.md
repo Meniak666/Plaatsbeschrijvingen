@@ -5,6 +5,10 @@ SafetyPro is a comprehensive client safety survey management application designe
 
 ## Key Features
 - **Client Management**: Full CRUD operations for client organizations with contact information
+- **Project Management**: Organize surveys by project locations with client and template associations
+  - **Location Tracking**: Track project addresses with optional map image integration
+  - **Project Numbers**: Assign unique project identifiers for easy reference
+  - **Template Assignment**: Link survey templates to specific projects for streamlined workflows
 - **Contact Management**: Track contacts across all clients with roles and responsibilities
   - **CSV Import**: Bulk import contacts from CSV files with validation and duplicate detection
 - **Hierarchical Survey Templates**: Three-level template structure (Subjects → Subsections → Selectable Texts)
@@ -39,6 +43,7 @@ SafetyPro is a comprehensive client safety survey management application designe
 
 ## Database Schema
 - `clients` - Client organizations
+- `projects` - Project locations with client and template associations
 - `contacts` - Contact persons associated with clients
 - `survey_templates` - Reusable survey templates
 - `template_subjects` - Top-level subjects in hierarchical templates
@@ -58,6 +63,7 @@ SafetyPro is a comprehensive client safety survey management application designe
 ## API Endpoints
 - `/api/stats` - Dashboard statistics
 - `/api/clients/*` - Client CRUD operations
+- `/api/projects/*` - Project CRUD operations with client and template hydration
 - `/api/contacts/*` - Contact CRUD operations
   - `POST /api/contacts/import` - Bulk import contacts from CSV with transaction-based atomicity
 - `/api/templates/*` - Survey template management
@@ -109,6 +115,30 @@ Following Linear/Productivity Tool design pattern with:
 - Dark mode support with automatic theme detection
 
 ## Recent Changes (October 18, 2025)
+### Projects Module - Location-Based Survey Organization
+- **Database Schema**: New `projects` table for organizing surveys by location
+  - Fields: name, number, description, address, mapImageUrl, clientId, templateId
+  - Foreign key to clients with cascade delete for data integrity
+  - Foreign key to templates with set null on deletion
+  - Support for optional Google Maps static images via mapImageUrl field
+- **Backend API**: Complete CRUD operations with Zod validation
+  - `GET /api/projects` - Fetch all projects with hydrated client and template relations
+  - `GET /api/projects/:id` - Fetch single project by ID
+  - `POST /api/projects` - Create new project (requires name and clientId)
+  - `PATCH /api/projects/:id` - Update project
+  - `DELETE /api/projects/:id` - Delete project
+  - Storage layer methods: getProjects, getProjectsByClient, createProject, updateProject, deleteProject
+- **Frontend Implementation**: Projects page with card-based layout
+  - Card grid displaying all projects with map images
+  - Project cards show: name, number, client, template, address, description
+  - Floating action button for creating new projects
+  - Dialog-based form with client and template dropdowns
+  - Edit and delete operations with confirmation
+  - Full form validation using React Hook Form and Zod
+  - Responsive design following SafetyPro Linear/Productivity Tool aesthetic
+- **Navigation**: Added Projects to sidebar menu (after Clients) and registered route at `/projects`
+- **Testing**: End-to-end testing validated with Playwright confirming all CRUD operations work correctly
+
 ### Email Integration with Resend - Enhanced Security & Mobile Support
 - **Backend Implementation**: Complete email service using Resend integration
   - `server/email.ts` module with Resend client configuration

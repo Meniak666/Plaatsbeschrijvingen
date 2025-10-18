@@ -21,6 +21,7 @@ export const clientsRelations = relations(clients, ({ many }) => ({
   documents: many(documents),
   uploadLinks: many(uploadLinks),
   scheduledSurveys: many(scheduledSurveys),
+  projects: many(projects),
 }));
 
 // Contacts table
@@ -43,6 +44,30 @@ export const contactsRelations = relations(contacts, ({ one, many }) => ({
   surveyParties: many(surveyParties),
 }));
 
+// Projects table
+export const projects = pgTable("projects", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  number: text("number"),
+  description: text("description"),
+  address: text("address"),
+  mapImageUrl: text("map_image_url"),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const projectsRelations = relations(projects, ({ one }) => ({
+  client: one(clients, {
+    fields: [projects.clientId],
+    references: [clients.id],
+  }),
+  template: one(surveyTemplates, {
+    fields: [projects.templateId],
+    references: [surveyTemplates.id],
+  }),
+}));
+
 // Survey Templates table
 export const surveyTemplates = pgTable("survey_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -56,6 +81,7 @@ export const surveyTemplatesRelations = relations(surveyTemplates, ({ many }) =>
   subjects: many(templateSubjects),
   surveys: many(surveys),
   scheduledSurveys: many(scheduledSurveys),
+  projects: many(projects),
 }));
 
 // Template Checks table
@@ -332,6 +358,7 @@ export const insertDocumentSchema = createInsertSchema(documents).omit({ id: tru
 export const insertUploadLinkSchema = createInsertSchema(uploadLinks).omit({ id: true, createdAt: true });
 export const insertScheduledSurveySchema = createInsertSchema(scheduledSurveys).omit({ id: true, createdAt: true });
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, invitedAt: true, passwordHash: true });
+export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -366,3 +393,5 @@ export type ScheduledSurvey = typeof scheduledSurveys.$inferSelect;
 export type InsertScheduledSurvey = z.infer<typeof insertScheduledSurveySchema>;
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Project = typeof projects.$inferSelect;
+export type InsertProject = z.infer<typeof insertProjectSchema>;

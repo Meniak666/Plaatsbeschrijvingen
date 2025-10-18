@@ -209,6 +209,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Projects with client and template relations
+  app.get("/api/projects", async (_req, res) => {
+    try {
+      const projects = await storage.getProjects();
+      const clients = await storage.getClients();
+      const templates = await storage.getTemplates();
+      
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      const templateMap = new Map(templates.map(t => [t.id, t]));
+      
+      const projectsWithRelations = projects.map(project => ({
+        ...project,
+        client: project.clientId ? clientMap.get(project.clientId) : undefined,
+        template: project.templateId ? templateMap.get(project.templateId) : undefined,
+      }));
+      
+      res.json(projectsWithRelations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch projects" });
+    }
+  });
+
+  app.get("/api/projects/:id", async (req, res) => {
+    try {
+      const project = await storage.getProject(req.params.id);
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      res.json(project);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch project" });
+    }
+  });
+
+  app.post("/api/projects", async (req, res) => {
+    try {
+      const data = insertProjectSchema.parse(req.body);
+      
+      // Verify client exists
+      const client = await storage.getClient(data.clientId);
+      if (!client) {
+        return res.status(400).json({ error: "Invalid client ID" });
+      }
+      
+      // Verify template exists if provided
+      if (data.templateId) {
+        const template = await storage.getTemplate(data.templateId);
+        if (!template) {
+          return res.status(400).json({ error: "Invalid template ID" });
+        }
+      }
+      
+      const project = await storage.createProject(data);
+      res.status(201).json(project);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create project" });
+    }
+  });
+
+  app.patch("/api/projects/:id", async (req, res) => {
+    try {
+      const data = insertProjectSchema.partial().parse(req.body);
+      
+      // Verify client exists if being updated
+      if (data.clientId) {
+        const client = await storage.getClient(data.clientId);
+        if (!client) {
+          return res.status(400).json({ error: "Invalid client ID" });
+        }
+      }
+      
+      // Verify template exists if being updated
+      if (data.templateId) {
+        const template = await storage.getTemplate(data.templateId);
+        if (!template) {
+          return res.status(400).json({ error: "Invalid template ID" });
+        }
+      }
+      
+      const project = await storage.updateProject(req.params.id, data);
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      res.json(project);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update project" });
+    }
+  });
+
+  app.delete("/api/projects/:id", async (req, res) => {
+    try {
+      await storage.deleteProject(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete project" });
+    }
+  });
+
   // Survey Templates with checks
   app.get("/api/templates", async (_req, res) => {
     try {

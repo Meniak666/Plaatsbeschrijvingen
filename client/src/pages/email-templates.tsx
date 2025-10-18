@@ -127,23 +127,17 @@ export default function DocumentTemplates() {
   return (
     <div className="flex-1 overflow-auto">
       <div className="max-w-7xl mx-auto p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-              Document Templates
-            </h1>
-            <p className="text-muted-foreground mt-2">
-              Create customizable document templates with placeholders for reports, emails, and PDFs
-            </p>
-          </div>
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={handleNew} data-testid="button-new-template">
-                <Plus className="h-4 w-4 mr-2" />
-                New Template
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-3xl">
+        <div>
+          <h1 className="text-4xl font-semibold" data-testid="text-page-title">
+            Document Templates
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            Create customizable document templates with placeholders for reports, emails, and PDFs
+          </p>
+        </div>
+
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="max-w-3xl">
               <DialogHeader>
                 <DialogTitle>
                   {editingTemplate ? "Edit Document Template" : "Create Document Template"}
@@ -246,8 +240,7 @@ export default function DocumentTemplates() {
                 </form>
               </Form>
             </DialogContent>
-          </Dialog>
-        </div>
+        </Dialog>
 
         {isLoading ? (
           <div className="grid gap-6 md:grid-cols-2">
@@ -270,7 +263,7 @@ export default function DocumentTemplates() {
             <p className="text-muted-foreground mb-6">
               Create customizable document templates for reports, emails, and PDFs
             </p>
-            <Button onClick={handleNew}>
+            <Button onClick={handleNew} data-testid="button-new-template">
               <Plus className="h-4 w-4 mr-2" />
               New Template
             </Button>

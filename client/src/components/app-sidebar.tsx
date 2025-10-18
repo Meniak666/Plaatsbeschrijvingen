@@ -78,7 +78,7 @@ const templateItems = [
     icon: ClipboardList,
   },
   {
-    title: "Document Templates",
+    title: "Email Templates",
     url: "/email-templates",
     icon: FileText,
   },

@@ -7,10 +7,9 @@ import type { GeneratedReport } from './report-generator.js';
 function generateReportHTML(report: GeneratedReport): string {
   const { template, blocks } = report;
   
-  // Group blocks by zone
+  // Group blocks by zone using new zone keys
   const blocksByZone: Record<string, any[]> = {
-    topHeader: [],
-    rightHeader: [],
+    header: [],
     body: [],
     footer: [],
   };
@@ -20,6 +19,18 @@ function generateReportHTML(report: GeneratedReport): string {
       blocksByZone[block.layoutZone].push(block);
     }
   });
+  
+  // Group blocks by alignment within each zone
+  const groupByAlignment = (zoneBlocks: any[]) => {
+    const left = zoneBlocks.filter(b => (b as any).alignment === "left" || !(b as any).alignment);
+    const center = zoneBlocks.filter(b => (b as any).alignment === "center");
+    const right = zoneBlocks.filter(b => (b as any).alignment === "right");
+    return { left, center, right };
+  };
+  
+  const headerAligned = groupByAlignment(blocksByZone.header);
+  const bodyAligned = groupByAlignment(blocksByZone.body);
+  const footerAligned = groupByAlignment(blocksByZone.footer);
   
   // Generate HTML for each block
   const renderBlock = (block: any): string => {
@@ -97,11 +108,36 @@ function generateReportHTML(report: GeneratedReport): string {
     }
   };
   
-  // Generate zone HTML
-  const topHeaderHTML = blocksByZone.topHeader.map(renderBlock).join('\n');
-  const rightHeaderHTML = blocksByZone.rightHeader.map(renderBlock).join('\n');
-  const bodyHTML = blocksByZone.body.map(renderBlock).join('\n');
-  const footerHTML = blocksByZone.footer.map(renderBlock).join('\n');
+  // Helper to render a zone with horizontal alignment
+  const renderZone = (aligned: { left: any[], center: any[], right: any[] }) => {
+    // Return empty string if all alignment buckets are empty
+    if (aligned.left.length === 0 && aligned.center.length === 0 && aligned.right.length === 0) {
+      return '';
+    }
+    
+    const leftHTML = aligned.left.map(renderBlock).join('\n');
+    const centerHTML = aligned.center.map(renderBlock).join('\n');
+    const rightHTML = aligned.right.map(renderBlock).join('\n');
+    
+    return `
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; width: 100%;">
+        <div style="flex: 1; min-width: 0;">
+          ${leftHTML}
+        </div>
+        ${centerHTML ? `<div style="flex: 1; min-width: 0; text-align: center;">
+          ${centerHTML}
+        </div>` : ''}
+        ${rightHTML ? `<div style="flex: 1; min-width: 0; text-align: right;">
+          ${rightHTML}
+        </div>` : ''}
+      </div>
+    `;
+  };
+  
+  // Generate zone HTML with horizontal alignment
+  const headerHTML = renderZone(headerAligned);
+  const bodyHTML = renderZone(bodyAligned);
+  const footerHTML = renderZone(footerAligned);
   
   // Complete HTML document
   return `
@@ -136,23 +172,6 @@ function generateReportHTML(report: GeneratedReport): string {
     
     .header {
       margin-bottom: 2rem;
-    }
-    
-    .header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      margin-bottom: 1rem;
-      gap: 2rem;
-    }
-    
-    .header-left {
-      flex: 1;
-    }
-    
-    .header-right {
-      flex: 0 0 auto;
-      text-align: right;
     }
     
     .body {
@@ -219,16 +238,9 @@ function generateReportHTML(report: GeneratedReport): string {
 </head>
 <body>
   <div class="page">
-    ${topHeaderHTML || rightHeaderHTML ? `
+    ${headerHTML ? `
     <div class="header">
-      <div class="header-top">
-        <div class="header-left">
-          ${topHeaderHTML}
-        </div>
-        <div class="header-right">
-          ${rightHeaderHTML}
-        </div>
-      </div>
+      ${headerHTML}
     </div>
     ` : ''}
     

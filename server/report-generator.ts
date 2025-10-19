@@ -1,0 +1,252 @@
+import { extractVariables } from './utils.js';
+import type { ReportTemplate, ReportTemplateBlock } from '../shared/schema.js';
+
+export interface ReportData {
+  // Survey-related data
+  surveyId?: string;
+  projectName?: string;
+  projectAddress?: string;
+  clientName?: string;
+  address?: string;
+  
+  // Company data
+  companyName?: string;
+  companyAddress?: string;
+  companyPhone?: string;
+  companyEmail?: string;
+  companyWebsite?: string;
+  
+  // Report metadata
+  reportNumber?: string;
+  reportDate?: string;
+  inspectorName?: string;
+  
+  // Survey results
+  overallScore?: number;
+  totalSubsections?: number;
+  completedSubsections?: number;
+  
+  // Contact information
+  contacts?: Array<{
+    name: string;
+    role?: string;
+    email?: string;
+    phone?: string;
+  }>;
+  
+  // Survey photos
+  photos?: Array<{
+    url: string;
+    caption?: string;
+    subsectionName?: string;
+  }>;
+  
+  // Survey data by section
+  surveyData?: {
+    subjects: Array<{
+      name: string;
+      score: number;
+      subsections: Array<{
+        name: string;
+        score: number;
+        selectedTexts: string[];
+        photos: string[];
+        notes?: string;
+      }>;
+    }>;
+  };
+  
+  // Allow any additional custom fields
+  [key: string]: any;
+}
+
+export interface ProcessedBlock {
+  id: string;
+  type: string;
+  orderIndex: number;
+  layoutZone: string;
+  settings: any;
+  content: any;
+  processedContent?: any; // Content after variable substitution
+}
+
+export interface GeneratedReport {
+  template: ReportTemplate;
+  blocks: ProcessedBlock[];
+  data: ReportData;
+  generatedAt: string;
+}
+
+/**
+ * Replaces all {{variable}} patterns in text with values from data object
+ */
+export function substituteVariables(text: string, data: ReportData): string {
+  if (!text) return text;
+  
+  const variables = extractVariables(text);
+  let result = text;
+  
+  variables.forEach(variable => {
+    const value = data[variable];
+    const placeholder = `{{${variable}}}`;
+    
+    if (value !== undefined && value !== null) {
+      result = result.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), String(value));
+    }
+  });
+  
+  return result;
+}
+
+/**
+ * Processes block content by substituting variables
+ */
+export function processBlockContent(block: ReportTemplateBlock, data: ReportData): any {
+  if (!block.content) return block.content;
+  
+  const content: Record<string, any> = { ...block.content };
+  
+  // Process all string fields in content
+  Object.keys(content).forEach(key => {
+    const value = content[key];
+    if (typeof value === 'string') {
+      content[key] = substituteVariables(value, data);
+    }
+  });
+  
+  return content;
+}
+
+/**
+ * Generates a complete report from a template and data
+ */
+export function generateReport(
+  template: ReportTemplate,
+  blocks: ReportTemplateBlock[],
+  data: ReportData
+): GeneratedReport {
+  // Sort blocks by order
+  const sortedBlocks = [...blocks].sort((a, b) => a.orderIndex - b.orderIndex);
+  
+  // Process each block
+  const processedBlocks: ProcessedBlock[] = sortedBlocks.map(block => ({
+    ...block,
+    processedContent: processBlockContent(block, data),
+  }));
+  
+  return {
+    template,
+    blocks: processedBlocks,
+    data,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Generates sample data for preview purposes
+ */
+export function generateSampleData(): ReportData {
+  return {
+    // Project info
+    projectName: 'Downtown Office Building',
+    projectAddress: '123 Main Street, Suite 500',
+    address: '123 Main Street, Suite 500',
+    clientName: 'ABC Construction Corp',
+    
+    // Company info
+    companyName: 'SafetyPro Inspections Inc.',
+    companyAddress: '456 Safety Avenue, Inspection City, IC 12345',
+    companyPhone: '+1 (555) 123-4567',
+    companyEmail: 'contact@safetypro.com',
+    companyWebsite: 'www.safetypro.com',
+    
+    // Report metadata
+    reportNumber: 'RPT-2025-001',
+    reportDate: new Date().toLocaleDateString('en-US', { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    }),
+    inspectorName: 'John Smith',
+    
+    // Survey results
+    overallScore: 85,
+    totalSubsections: 12,
+    completedSubsections: 12,
+    
+    // Contacts
+    contacts: [
+      {
+        name: 'Jane Doe',
+        role: 'Site Manager',
+        email: 'jane.doe@abcconstruction.com',
+        phone: '+1 (555) 987-6543',
+      },
+      {
+        name: 'Bob Wilson',
+        role: 'Safety Coordinator',
+        email: 'bob.wilson@abcconstruction.com',
+        phone: '+1 (555) 456-7890',
+      },
+    ],
+    
+    // Sample photos
+    photos: [
+      {
+        url: '/uploads/sample-photo-1.jpg',
+        caption: 'Main entrance safety signage',
+        subsectionName: 'Entrance & Exits',
+      },
+      {
+        url: '/uploads/sample-photo-2.jpg',
+        caption: 'Fire extinguisher location',
+        subsectionName: 'Fire Safety',
+      },
+    ],
+    
+    // Survey data
+    surveyData: {
+      subjects: [
+        {
+          name: 'General Safety',
+          score: 90,
+          subsections: [
+            {
+              name: 'Personal Protective Equipment',
+              score: 95,
+              selectedTexts: ['All workers wearing hard hats', 'Safety vests visible'],
+              photos: ['/uploads/ppe-check.jpg'],
+              notes: 'Excellent PPE compliance observed',
+            },
+            {
+              name: 'Housekeeping',
+              score: 85,
+              selectedTexts: ['Work area clean', 'Materials properly stored'],
+              photos: [],
+              notes: 'Minor clutter in corner area',
+            },
+          ],
+        },
+        {
+          name: 'Fire Safety',
+          score: 88,
+          subsections: [
+            {
+              name: 'Fire Extinguishers',
+              score: 90,
+              selectedTexts: ['Extinguishers accessible', 'Monthly inspection tags current'],
+              photos: ['/uploads/fire-ext.jpg'],
+            },
+            {
+              name: 'Emergency Exits',
+              score: 85,
+              selectedTexts: ['Exit signs illuminated', 'Paths clear'],
+              photos: [],
+              notes: 'One exit door slightly obstructed',
+            },
+          ],
+        },
+      ],
+    },
+  };
+}

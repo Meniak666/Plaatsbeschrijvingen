@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Building2, Mail, Phone, MapPin, Edit, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -40,6 +41,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function Clients() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [deleteClient, setDeleteClient] = useState<Client | null>(null);
@@ -66,7 +68,7 @@ export default function Clients() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
-      toast({ title: "Client created successfully" });
+      toast({ title: t("clients.clientCreated") });
       setOpen(false);
       setEditingClient(null);
       form.reset();
@@ -78,7 +80,7 @@ export default function Clients() {
       apiRequest("PATCH", `/api/clients/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
-      toast({ title: "Client updated successfully" });
+      toast({ title: t("clients.clientUpdated") });
       setOpen(false);
       setEditingClient(null);
       form.reset();
@@ -90,7 +92,7 @@ export default function Clients() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
-      toast({ title: "Client deleted successfully" });
+      toast({ title: t("clients.clientDeleted") });
       setDeleteClient(null);
     },
   });
@@ -128,28 +130,28 @@ export default function Clients() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-              Clients
+              {t("clients.title")}
             </h1>
             <p className="text-muted-foreground mt-2">
-              Manage your client organizations
+              {t("clients.description")}
             </p>
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={handleNew} data-testid="button-new-client">
                 <Plus className="h-4 w-4 mr-2" />
-                Add Client
+                {t("clients.addClient")}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl">
               <DialogHeader>
                 <DialogTitle>
-                  {editingClient ? "Edit Client" : "Add New Client"}
+                  {editingClient ? t("clients.editClient") : t("clients.newClient")}
                 </DialogTitle>
                 <DialogDescription>
                   {editingClient
-                    ? "Update the client information"
-                    : "Create a new client organization"}
+                    ? t("clients.updateDesc")
+                    : t("clients.createDesc")}
                 </DialogDescription>
               </DialogHeader>
               <Form {...form}>
@@ -159,7 +161,7 @@ export default function Clients() {
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Client Name</FormLabel>
+                        <FormLabel>{t("clients.clientName")}</FormLabel>
                         <FormControl>
                           <Input
                             placeholder="Acme Corporation"
@@ -176,7 +178,7 @@ export default function Clients() {
                     name="number"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Client Number</FormLabel>
+                        <FormLabel>{t("clients.clientNumber")}</FormLabel>
                         <FormControl>
                           <Input
                             placeholder="CLT-2025-001"
@@ -193,7 +195,7 @@ export default function Clients() {
                     name="address"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Address</FormLabel>
+                        <FormLabel>{t("common.address")}</FormLabel>
                         <FormControl>
                           <Input
                             placeholder="123 Main St, City, State 12345"
@@ -211,7 +213,7 @@ export default function Clients() {
                       name="email"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Email</FormLabel>
+                          <FormLabel>{t("common.email")}</FormLabel>
                           <FormControl>
                             <Input
                               type="email"
@@ -229,7 +231,7 @@ export default function Clients() {
                       name="phone"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Phone</FormLabel>
+                          <FormLabel>{t("projects.phone")}</FormLabel>
                           <FormControl>
                             <Input
                               placeholder="(555) 123-4567"
@@ -247,7 +249,7 @@ export default function Clients() {
                     name="notes"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Notes</FormLabel>
+                        <FormLabel>{t("projects.notes")}</FormLabel>
                         <FormControl>
                           <Textarea
                             placeholder="Additional information about this client..."
@@ -270,7 +272,7 @@ export default function Clients() {
                       }}
                       data-testid="button-cancel"
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button
                       type="submit"
@@ -278,10 +280,10 @@ export default function Clients() {
                       data-testid="button-save-client"
                     >
                       {createMutation.isPending || updateMutation.isPending
-                        ? "Saving..."
+                        ? t("common.saving")
                         : editingClient
-                        ? "Update Client"
-                        : "Create Client"}
+                        ? t("common.update")
+                        : t("common.create")}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -308,9 +310,9 @@ export default function Clients() {
         ) : clients?.length === 0 ? (
           <Card className="p-12 text-center">
             <Building2 className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No clients yet</h3>
+            <h3 className="text-xl font-semibold mb-2">{t("clients.noClients")}</h3>
             <p className="text-muted-foreground">
-              Get started by adding your first client organization
+              {t("clients.noClientsDesc")}
             </p>
           </Card>
         ) : (
@@ -373,23 +375,21 @@ export default function Clients() {
         >
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Client</AlertDialogTitle>
+              <AlertDialogTitle>{t("clients.deleteClient")}</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete {deleteClient?.name}? This will
-                also delete all associated contacts, surveys, and documents. This
-                action cannot be undone.
+                {t("clients.deleteConfirm")} {deleteClient?.name}? {t("clients.deleteConfirmDesc")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel data-testid="button-cancel-delete">
-                Cancel
+                {t("common.cancel")}
               </AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => deleteClient && deleteMutation.mutate(deleteClient.id)}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 data-testid="button-confirm-delete"
               >
-                Delete
+                {t("common.delete")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

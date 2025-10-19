@@ -757,13 +757,14 @@ function ProjectActionDialogs({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`] });
-      toast({ title: "Contact added to project successfully" });
+      queryClient.invalidateQueries({ queryKey: ['/api/contacts'] });
+      toast({ title: t("projects.contactAddedSuccess") });
       setAddContactOpen(false);
       setSelectedContactId("");
     },
     onError: () => {
       toast({ 
-        title: "Failed to add contact", 
+        title: t("projects.contactAddFailed"), 
         variant: "destructive" 
       });
     },
@@ -812,13 +813,13 @@ function ProjectActionDialogs({
       });
     },
     onSuccess: () => {
-      toast({ title: "Document request sent successfully" });
+      toast({ title: t("projects.documentRequestSent") });
       setRequestDocumentOpen(false);
       setSelectedTemplateId("");
     },
     onError: () => {
       toast({ 
-        title: "Failed to send document request", 
+        title: t("projects.documentRequestFailed"), 
         variant: "destructive" 
       });
     },
@@ -852,25 +853,25 @@ function ProjectActionDialogs({
                 <DialogTrigger asChild>
                   <Button size="sm" data-testid="button-add-contact-to-project">
                     <Plus className="h-4 w-4 mr-2" />
-                    Add Contact
+                    {t("projects.addContactToProject")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Add Contact to Project</DialogTitle>
+                    <DialogTitle>{t("projects.addContactDialogTitle")}</DialogTitle>
                     <DialogDescription>
-                      Select a contact to associate with this project
+                      {t("projects.addContactDialogDesc")}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4">
                     <Select value={selectedContactId} onValueChange={setSelectedContactId}>
                       <SelectTrigger data-testid="select-contact">
-                        <SelectValue placeholder="Select a contact" />
+                        <SelectValue placeholder={t("contacts.selectContact")} />
                       </SelectTrigger>
                       <SelectContent>
                         {availableContacts.length === 0 ? (
                           <div className="p-2 text-sm text-muted-foreground text-center">
-                            No available contacts
+                            {t("projects.noAvailableContacts")}
                           </div>
                         ) : (
                           availableContacts.map((contact: any) => (
@@ -898,7 +899,7 @@ function ProjectActionDialogs({
                       disabled={!selectedContactId || addContactMutation.isPending}
                       data-testid="button-confirm-add-contact"
                     >
-                      {addContactMutation.isPending ? "Adding..." : "Add Contact"}
+                      {addContactMutation.isPending ? t("common.saving") : t("projects.addContactToProject")}
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -1013,25 +1014,25 @@ function ProjectActionDialogs({
                 <DialogTrigger asChild>
                   <Button size="sm" data-testid="button-request-document">
                     <Plus className="h-4 w-4 mr-2" />
-                    Request Document
+                    {t("projects.requestDocument")}
                   </Button>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Request Document from Client</DialogTitle>
+                    <DialogTitle>{t("projects.requestDocumentDialogTitle")}</DialogTitle>
                     <DialogDescription>
-                      Select a document template to request from the client
+                      {t("projects.requestDocumentDialogDesc")}
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4">
                     <Select value={selectedTemplateId} onValueChange={setSelectedTemplateId}>
                       <SelectTrigger data-testid="select-document-template">
-                        <SelectValue placeholder="Select a document template" />
+                        <SelectValue placeholder={t("projects.requestDocumentDialogDesc")} />
                       </SelectTrigger>
                       <SelectContent>
                         {requestableTemplates.length === 0 ? (
                           <div className="p-2 text-sm text-muted-foreground text-center">
-                            No requestable document templates available
+                            {t("projects.noRequestableTemplates")}
                           </div>
                         ) : (
                           requestableTemplates.map((template: any) => (
@@ -1059,7 +1060,7 @@ function ProjectActionDialogs({
                       disabled={!selectedTemplateId || requestDocumentMutation.isPending}
                       data-testid="button-confirm-request-document"
                     >
-                      {requestDocumentMutation.isPending ? "Sending..." : "Send Request"}
+                      {requestDocumentMutation.isPending ? t("projects.sending") : t("projects.sendRequest")}
                     </Button>
                   </DialogFooter>
                 </DialogContent>

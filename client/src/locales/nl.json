@@ -200,7 +200,21 @@
     "noScheduleForProject": "Geen geplande rapporten voor dit project",
     "noDocumentsForProject": "Nog geen documenten voor dit project",
     "statusCompleted": "Voltooid",
-    "statusPending": "In behandeling"
+    "statusPending": "In behandeling",
+    "addContactToProject": "Contact toevoegen",
+    "addContactDialogTitle": "Contact toevoegen aan project",
+    "addContactDialogDesc": "Selecteer een contact om aan dit project te koppelen",
+    "noAvailableContacts": "Geen beschikbare contacten",
+    "contactAddedSuccess": "Contact succesvol toegevoegd aan project",
+    "contactAddFailed": "Contact toevoegen mislukt",
+    "requestDocument": "Document aanvragen",
+    "requestDocumentDialogTitle": "Document aanvragen bij klant",
+    "requestDocumentDialogDesc": "Selecteer een documentsjabloon om aan te vragen bij de klant",
+    "noRequestableTemplates": "Geen aanvraagbare documentsjablonen beschikbaar",
+    "documentRequestSent": "Documentaanvraag succesvol verzonden",
+    "documentRequestFailed": "Verzenden van documentaanvraag mislukt",
+    "sendRequest": "Aanvraag verzenden",
+    "sending": "Verzenden..."
   },
   "contacts": {
     "title": "Contacten",

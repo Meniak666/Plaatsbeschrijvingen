@@ -200,7 +200,21 @@
     "noScheduleForProject": "Aucun rapport programmé pour ce projet",
     "noDocumentsForProject": "Aucun document pour ce projet pour le moment",
     "statusCompleted": "Terminé",
-    "statusPending": "En attente"
+    "statusPending": "En attente",
+    "addContactToProject": "Ajouter un contact",
+    "addContactDialogTitle": "Ajouter un contact au projet",
+    "addContactDialogDesc": "Sélectionnez un contact à associer à ce projet",
+    "noAvailableContacts": "Aucun contact disponible",
+    "contactAddedSuccess": "Contact ajouté au projet avec succès",
+    "contactAddFailed": "Échec de l'ajout du contact",
+    "requestDocument": "Demander un document",
+    "requestDocumentDialogTitle": "Demander un document au client",
+    "requestDocumentDialogDesc": "Sélectionnez un modèle de document à demander au client",
+    "noRequestableTemplates": "Aucun modèle de document demandable disponible",
+    "documentRequestSent": "Demande de document envoyée avec succès",
+    "documentRequestFailed": "Échec de l'envoi de la demande de document",
+    "sendRequest": "Envoyer la demande",
+    "sending": "Envoi en cours..."
   },
   "contacts": {
     "title": "Contacts",

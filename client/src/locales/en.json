@@ -200,7 +200,21 @@
     "noScheduleForProject": "No scheduled reports for this project",
     "noDocumentsForProject": "No documents for this project yet",
     "statusCompleted": "Completed",
-    "statusPending": "Pending"
+    "statusPending": "Pending",
+    "addContactToProject": "Add Contact",
+    "addContactDialogTitle": "Add Contact to Project",
+    "addContactDialogDesc": "Select a contact to associate with this project",
+    "noAvailableContacts": "No available contacts",
+    "contactAddedSuccess": "Contact added to project successfully",
+    "contactAddFailed": "Failed to add contact",
+    "requestDocument": "Request Document",
+    "requestDocumentDialogTitle": "Request Document from Client",
+    "requestDocumentDialogDesc": "Select a document template to request from the client",
+    "noRequestableTemplates": "No requestable document templates available",
+    "documentRequestSent": "Document request sent successfully",
+    "documentRequestFailed": "Failed to send document request",
+    "sendRequest": "Send Request",
+    "sending": "Sending..."
   },
   "contacts": {
     "title": "Contacts",

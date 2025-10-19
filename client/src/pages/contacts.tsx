@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Users, Mail, Phone, Briefcase, Edit, Trash2, Building2, Upload, Download, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
 import Papa from "papaparse";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -62,6 +63,7 @@ type ParsedContact = {
 };
 
 export default function Contacts() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [deleteContact, setDeleteContact] = useState<Contact | null>(null);
@@ -93,7 +95,7 @@ export default function Contacts() {
     mutationFn: (data: InsertContact) => apiRequest("POST", "/api/contacts", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
-      toast({ title: "Contact created successfully" });
+      toast({ title: t("contacts.contactCreated") });
       setOpen(false);
       setEditingContact(null);
       form.reset();
@@ -105,7 +107,7 @@ export default function Contacts() {
       apiRequest("PATCH", `/api/contacts/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
-      toast({ title: "Contact updated successfully" });
+      toast({ title: t("contacts.contactUpdated") });
       setOpen(false);
       setEditingContact(null);
       form.reset();
@@ -116,7 +118,7 @@ export default function Contacts() {
     mutationFn: (id: string) => apiRequest("DELETE", `/api/contacts/${id}`, {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
-      toast({ title: "Contact deleted successfully" });
+      toast({ title: t("contacts.contactDeleted") });
       setDeleteContact(null);
     },
   });
@@ -129,15 +131,15 @@ export default function Contacts() {
     onSuccess: (result: { imported: number; failed: number; errors: string[] }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
       toast({
-        title: "Import completed",
-        description: `${result.imported} contacts imported successfully${result.failed > 0 ? `, ${result.failed} failed` : ""}`,
+        title: t("contacts.importCompleted"),
+        description: `${result.imported} ${t("contacts.contactsImported")}${result.failed > 0 ? `, ${result.failed} ${t("contacts.failed")}` : ""}`,
       });
       setImportOpen(false);
       setParsedContacts([]);
     },
     onError: async (error: any) => {
       // Extract detailed error information from the response
-      let errorDetails = "There was an error importing contacts";
+      let errorDetails = t("contacts.importError");
       
       try {
         // apiRequest throws an Error with message format: "STATUS: RESPONSE_TEXT"
@@ -171,7 +173,7 @@ export default function Contacts() {
       }
       
       toast({
-        title: "Import failed",
+        title: t("contacts.importFailed"),
         description: errorDetails,
         variant: "destructive",
       });
@@ -222,13 +224,13 @@ export default function Contacts() {
     const errors: string[] = [];
     
     if (!contact.name?.trim()) {
-      errors.push("Name is required");
+      errors.push(t("contacts.nameRequired"));
     }
     
     if (!contact.email?.trim()) {
-      errors.push("Email is required");
+      errors.push(t("contacts.emailRequired"));
     } else if (!validateEmail(contact.email)) {
-      errors.push("Invalid email format");
+      errors.push(t("contacts.invalidEmail"));
     }
     
     // Check for client ID or client name
@@ -236,7 +238,7 @@ export default function Contacts() {
     const hasClientName = contact.clientName?.trim();
     
     if (!hasClientId && !hasClientName) {
-      errors.push("Either clientId or clientName is required");
+      errors.push(t("contacts.clientRequired"));
     }
     
     // If client name is provided, try to find matching client
@@ -248,7 +250,7 @@ export default function Contacts() {
       if (matchingClient) {
         resolvedClientId = matchingClient.id;
       } else {
-        errors.push(`No client found with name "${contact.clientName}"`);
+        errors.push(`${t("contacts.noClientFound")} "${contact.clientName}"`);
       }
     }
     
@@ -293,7 +295,7 @@ export default function Contacts() {
         emailCounts.forEach((indices, email) => {
           if (indices.length > 1) {
             indices.forEach((index) => {
-              validated[index].errors.push(`Duplicate email in CSV (appears ${indices.length} times)`);
+              validated[index].errors.push(`${t("contacts.duplicateEmail")} (${t("contacts.appears")} ${indices.length} ${t("contacts.times")})`);
               validated[index].isValid = false;
             });
           }
@@ -303,8 +305,8 @@ export default function Contacts() {
       },
       error: () => {
         toast({
-          title: "Parse error",
-          description: "Failed to parse CSV file",
+          title: t("contacts.parseError"),
+          description: t("contacts.parseErrorDesc"),
           variant: "destructive",
         });
       },
@@ -337,8 +339,8 @@ export default function Contacts() {
     const validContacts = parsedContacts.filter((c) => c.isValid);
     if (validContacts.length === 0) {
       toast({
-        title: "No valid contacts",
-        description: "Please fix validation errors before importing",
+        title: t("contacts.noValidContacts"),
+        description: t("contacts.fixErrors"),
         variant: "destructive",
       });
       return;
@@ -353,10 +355,10 @@ export default function Contacts() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-              Contacts
+              {t("contacts.title")}
             </h1>
             <p className="text-muted-foreground mt-2">
-              Manage contacts across all clients
+              {t("contacts.description")}
             </p>
           </div>
           <div className="flex gap-2">
@@ -366,24 +368,24 @@ export default function Contacts() {
               data-testid="button-import-csv"
             >
               <Upload className="h-4 w-4 mr-2" />
-              Import CSV
+              {t("contacts.importCSV")}
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
               <DialogTrigger asChild>
                 <Button onClick={handleNew} data-testid="button-new-contact">
                   <Plus className="h-4 w-4 mr-2" />
-                  Add Contact
+                  {t("contacts.addContact")}
                 </Button>
               </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>
-                  {editingContact ? "Edit Contact" : "Add New Contact"}
+                  {editingContact ? t("contacts.editContact") : t("contacts.newContact")}
                 </DialogTitle>
                 <DialogDescription>
                   {editingContact
-                    ? "Update the contact information"
-                    : "Create a new contact person"}
+                    ? t("contacts.updateDesc")
+                    : t("contacts.createDesc")}
                 </DialogDescription>
               </DialogHeader>
               <Form {...form}>
@@ -393,11 +395,11 @@ export default function Contacts() {
                     name="clientId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Client</FormLabel>
+                        <FormLabel>{t("contacts.client")}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value || ""}>
                           <FormControl>
                             <SelectTrigger data-testid="select-client">
-                              <SelectValue placeholder="Select a client" />
+                              <SelectValue placeholder={t("contacts.selectClient")} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -417,7 +419,7 @@ export default function Contacts() {
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Name</FormLabel>
+                        <FormLabel>{t("common.name")}</FormLabel>
                         <FormControl>
                           <Input
                             placeholder="John Doe"
@@ -434,7 +436,7 @@ export default function Contacts() {
                     name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email</FormLabel>
+                        <FormLabel>{t("common.email")}</FormLabel>
                         <FormControl>
                           <Input
                             type="email"
@@ -453,7 +455,7 @@ export default function Contacts() {
                     name="phone"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Phone</FormLabel>
+                        <FormLabel>{t("common.phone")}</FormLabel>
                         <FormControl>
                           <Input
                             placeholder="(555) 123-4567"
@@ -471,7 +473,7 @@ export default function Contacts() {
                     name="role"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Role</FormLabel>
+                        <FormLabel>{t("contacts.role")}</FormLabel>
                         <FormControl>
                           <Input
                             placeholder="Safety Manager"
@@ -495,7 +497,7 @@ export default function Contacts() {
                       }}
                       data-testid="button-cancel"
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button
                       type="submit"
@@ -503,10 +505,10 @@ export default function Contacts() {
                       data-testid="button-save-contact"
                     >
                       {createMutation.isPending || updateMutation.isPending
-                        ? "Saving..."
+                        ? t("common.saving")
                         : editingContact
-                        ? "Update Contact"
-                        : "Create Contact"}
+                        ? t("contacts.updateContact")
+                        : t("contacts.createContact")}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -533,9 +535,9 @@ export default function Contacts() {
         ) : contacts?.length === 0 ? (
           <Card className="p-12 text-center">
             <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No contacts yet</h3>
+            <h3 className="text-xl font-semibold mb-2">{t("contacts.noContacts")}</h3>
             <p className="text-muted-foreground">
-              Get started by adding your first contact person
+              {t("contacts.noContactsDesc")}
             </p>
           </Card>
         ) : (
@@ -611,22 +613,21 @@ export default function Contacts() {
         >
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Contact</AlertDialogTitle>
+              <AlertDialogTitle>{t("contacts.deleteContact")}</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete {deleteContact?.name}? This action
-                cannot be undone.
+                {t("contacts.deleteConfirm")} {deleteContact?.name}? {t("contacts.deleteConfirmDesc")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel data-testid="button-cancel-delete">
-                Cancel
+                {t("common.cancel")}
               </AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => deleteContact && deleteMutation.mutate(deleteContact.id)}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 data-testid="button-confirm-delete"
               >
-                Delete
+                {t("common.delete")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -635,9 +636,9 @@ export default function Contacts() {
         <Dialog open={importOpen} onOpenChange={setImportOpen}>
           <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
             <DialogHeader>
-              <DialogTitle>Import Contacts from CSV</DialogTitle>
+              <DialogTitle>{t("contacts.importTitle")}</DialogTitle>
               <DialogDescription>
-                Upload a CSV file to import multiple contacts at once
+                {t("contacts.importDesc")}
               </DialogDescription>
             </DialogHeader>
             
@@ -656,7 +657,7 @@ export default function Contacts() {
                 data-testid="button-upload-csv"
               >
                 <Upload className="h-4 w-4 mr-2" />
-                Upload CSV
+                {t("contacts.uploadCSV")}
               </Button>
               <Button
                 onClick={downloadTemplate}
@@ -664,7 +665,7 @@ export default function Contacts() {
                 data-testid="button-download-template"
               >
                 <Download className="h-4 w-4 mr-2" />
-                Download Template
+                {t("contacts.downloadTemplate")}
               </Button>
             </div>
 
@@ -674,12 +675,12 @@ export default function Contacts() {
                   <table className="w-full text-sm">
                     <thead className="bg-muted sticky top-0">
                       <tr>
-                        <th className="p-2 text-left font-medium">Status</th>
-                        <th className="p-2 text-left font-medium">Name</th>
-                        <th className="p-2 text-left font-medium">Email</th>
-                        <th className="p-2 text-left font-medium">Phone</th>
-                        <th className="p-2 text-left font-medium">Role</th>
-                        <th className="p-2 text-left font-medium">Client</th>
+                        <th className="p-2 text-left font-medium">{t("contacts.status")}</th>
+                        <th className="p-2 text-left font-medium">{t("common.name")}</th>
+                        <th className="p-2 text-left font-medium">{t("common.email")}</th>
+                        <th className="p-2 text-left font-medium">{t("common.phone")}</th>
+                        <th className="p-2 text-left font-medium">{t("contacts.role")}</th>
+                        <th className="p-2 text-left font-medium">{t("contacts.client")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -719,14 +720,14 @@ export default function Contacts() {
                   <div className="flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-md text-sm">
                     <AlertCircle className="h-4 w-4 text-destructive flex-shrink-0 mt-0.5" />
                     <div className="flex-1">
-                      <p className="font-medium text-destructive mb-1">Validation Errors:</p>
+                      <p className="font-medium text-destructive mb-1">{t("contacts.validationErrors")}:</p>
                       <ul className="list-disc list-inside space-y-1 text-muted-foreground">
                         {parsedContacts
                           .filter((c) => !c.isValid)
                           .flatMap((c, idx) =>
                             c.errors.map((error, errIdx) => (
                               <li key={`${idx}-${errIdx}`}>
-                                Row {parsedContacts.indexOf(c) + 1}: {error}
+                                {t("contacts.row")} {parsedContacts.indexOf(c) + 1}: {error}
                               </li>
                             ))
                           )}
@@ -737,8 +738,8 @@ export default function Contacts() {
                 
                 <div className="flex items-center justify-between pt-4 border-t">
                   <div className="text-sm text-muted-foreground">
-                    {parsedContacts.filter((c) => c.isValid).length} of{" "}
-                    {parsedContacts.length} contacts ready to import
+                    {parsedContacts.filter((c) => c.isValid).length} {t("contacts.of")}{" "}
+                    {parsedContacts.length} {t("contacts.readyToImport")}
                   </div>
                   <div className="flex gap-2">
                     <Button
@@ -749,7 +750,7 @@ export default function Contacts() {
                       }}
                       data-testid="button-cancel-import"
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button
                       onClick={handleImport}
@@ -760,8 +761,8 @@ export default function Contacts() {
                       data-testid="button-confirm-import"
                     >
                       {importMutation.isPending
-                        ? "Importing..."
-                        : `Import ${parsedContacts.filter((c) => c.isValid).length} Contacts`}
+                        ? t("contacts.importing")
+                        : `${t("contacts.import")} ${parsedContacts.filter((c) => c.isValid).length} ${t("contacts.contacts")}`}
                     </Button>
                   </div>
                 </div>

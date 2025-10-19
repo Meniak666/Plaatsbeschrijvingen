@@ -1434,9 +1434,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update a template block
   app.patch("/api/report-template-blocks/:id", async (req, res) => {
     try {
-      console.log("PATCH block - Request body:", JSON.stringify(req.body, null, 2));
       const validatedData = insertReportTemplateBlockSchema.partial().parse(req.body);
-      console.log("PATCH block - Validated data:", JSON.stringify(validatedData, null, 2));
       
       // Get the existing block to find its template
       const existingBlock = await storage.getReportTemplateBlock(req.params.id);
@@ -1471,7 +1469,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const block = await storage.updateReportTemplateBlock(req.params.id, validatedData);
-      console.log("PATCH block - Updated block from DB:", JSON.stringify(block, null, 2));
       if (!block) {
         return res.status(404).json({ error: "Template block not found" });
       }
@@ -1576,13 +1573,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const blocks = await storage.getReportTemplateBlocks(req.params.id);
-      console.log("Preview - Fetched blocks:", JSON.stringify(blocks, null, 2));
       
       const { generateReport, generateSampleData } = await import('./report-generator.js');
       const sampleData = generateSampleData();
       const generatedReport = generateReport(template, blocks, sampleData);
-      
-      console.log("Preview - Generated report blocks:", JSON.stringify(generatedReport.blocks, null, 2));
       
       res.json(generatedReport);
     } catch (error) {
@@ -1617,6 +1611,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error generating report:", error);
       res.status(500).json({ error: "Failed to generate report" });
+    }
+  });
+
+  // Generate a report from a survey
+  app.post("/api/surveys/:surveyId/report", async (req, res) => {
+    try {
+      const { templateId } = z.object({ templateId: z.string() }).parse(req.body);
+      
+      // Fetch survey with related data
+      const survey = await storage.getSurvey(req.params.surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      // Fetch related entities
+      const [client, project, surveyTemplate] = await Promise.all([
+        survey.clientId ? storage.getClient(survey.clientId) : null,
+        survey.projectId ? storage.getProject(survey.projectId) : null,
+        storage.getSurveyTemplate(survey.templateId),
+      ]);
+      
+      // Fetch contacts for the project/client
+      const contacts = project 
+        ? await storage.getContactsByProject(project.id)
+        : client
+          ? await storage.getContactsByClient(client.id)
+          : [];
+      
+      // Fetch survey responses
+      const responses = await storage.getSurveySubsectionResponses(survey.id);
+      
+      // Transform survey data to flat object
+      const { transformSurveyDataForReport } = await import('./utils.js');
+      const reportData = transformSurveyDataForReport({
+        survey,
+        client: client || undefined,
+        project: project || undefined,
+        template: surveyTemplate || undefined,
+        contacts,
+        responses,
+      });
+      
+      // Get report template and generate report
+      const reportTemplate = await storage.getReportTemplate(templateId);
+      if (!reportTemplate) {
+        return res.status(404).json({ error: "Report template not found" });
+      }
+      
+      const blocks = await storage.getReportTemplateBlocks(templateId);
+      const { generateReport } = await import('./report-generator.js');
+      const generatedReport = generateReport(reportTemplate, blocks, reportData);
+      
+      res.json(generatedReport);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error generating survey report:", error);
+      res.status(500).json({ error: "Failed to generate survey report" });
     }
   });
 

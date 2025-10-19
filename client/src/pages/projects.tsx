@@ -57,6 +57,8 @@ type Project = {
   number: string | null;
   description: string | null;
   address: string | null;
+  latitude: string | null;
+  longitude: string | null;
   startDate: Date | null;
   endDate: Date | null;
   clientId: string;
@@ -164,6 +166,40 @@ export default function Projects() {
     },
   });
 
+  const geocodeAllMutation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/projects/geocode-all", {}),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      toast({ 
+        title: "Geocoding Complete",
+        description: data.message || `Successfully geocoded ${data.success} projects`,
+      });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Geocoding Failed", 
+        description: error.message || "Failed to geocode projects",
+        variant: "destructive"
+      });
+    },
+  });
+
+  const handleGeocodeAll = () => {
+    const projectsNeedingGeocode = projects?.filter(
+      p => p.address && (!p.latitude || !p.longitude)
+    ).length || 0;
+
+    if (projectsNeedingGeocode === 0) {
+      toast({ 
+        title: "No Projects to Geocode",
+        description: "All projects with addresses already have coordinates",
+      });
+      return;
+    }
+
+    geocodeAllMutation.mutate();
+  };
+
   const onSubmit = (data: InsertProject) => {
     // Convert empty strings to null for optional fields
     const cleanData = {
@@ -218,6 +254,16 @@ export default function Projects() {
               {t("projects.description")}
             </p>
           </div>
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={handleGeocodeAll}
+              variant="outline"
+              disabled={geocodeAllMutation.isPending}
+              data-testid="button-geocode-all"
+            >
+              <MapPin className="h-4 w-4 mr-2" />
+              {geocodeAllMutation.isPending ? "Geocoding..." : "Geocode All"}
+            </Button>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={handleNew} data-testid="button-add-project">
@@ -508,6 +554,7 @@ export default function Projects() {
               </Form>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
 
         {isLoading ? (

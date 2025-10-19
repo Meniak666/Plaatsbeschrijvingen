@@ -494,7 +494,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Automatically geocode address if it's being updated
-      if (data.address !== undefined) {
+      if (data.address !== undefined && data.address !== null) {
         const coords = await geocodeAddress(data.address);
         if (coords) {
           data.latitude = coords.latitude;

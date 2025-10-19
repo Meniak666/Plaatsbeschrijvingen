@@ -1181,18 +1181,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Scheduled Surveys with relations
-  app.get("/api/scheduled-surveys", async (_req, res) => {
+  app.get("/api/scheduled-surveys", async (req, res) => {
     try {
-      const surveys = await storage.getScheduledSurveys();
+      const { dateFilter, showCompleted } = req.query;
+      
+      let surveys = await storage.getScheduledSurveys();
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
+      const projects = await storage.getProjects();
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const templateMap = new Map(templates.map(t => [t.id, t]));
+      const projectMap = new Map(projects.map(p => [p.id, p]));
+      
+      // Filter by completion status
+      if (showCompleted === 'false') {
+        surveys = surveys.filter(s => s.status !== 'completed' && !s.completedAt);
+      }
+      
+      // Filter by date range
+      const now = new Date();
+      if (dateFilter === 'today') {
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const endOfToday = new Date(startOfToday);
+        endOfToday.setDate(endOfToday.getDate() + 1);
+        surveys = surveys.filter(s => {
+          const schedDate = new Date(s.scheduledDate);
+          return schedDate >= startOfToday && schedDate < endOfToday;
+        });
+      } else if (dateFilter === 'next-week') {
+        const endOfWeek = new Date(now);
+        endOfWeek.setDate(endOfWeek.getDate() + 7);
+        surveys = surveys.filter(s => {
+          const schedDate = new Date(s.scheduledDate);
+          return schedDate >= now && schedDate <= endOfWeek;
+        });
+      } else if (dateFilter === 'next-month') {
+        const endOfMonth = new Date(now);
+        endOfMonth.setMonth(endOfMonth.getMonth() + 1);
+        surveys = surveys.filter(s => {
+          const schedDate = new Date(s.scheduledDate);
+          return schedDate >= now && schedDate <= endOfMonth;
+        });
+      }
       
       const surveysWithRelations = surveys.map(survey => ({
         ...survey,
         client: clientMap.get(survey.clientId),
         template: templateMap.get(survey.templateId),
+        project: survey.projectId ? projectMap.get(survey.projectId) : undefined,
       }));
       
       res.json(surveysWithRelations);
@@ -1223,6 +1259,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(survey);
     } catch (error) {
       res.status(500).json({ error: "Failed to update scheduled survey" });
+    }
+  });
+
+  app.post("/api/scheduled-surveys/:id/toggle-completion", async (req, res) => {
+    try {
+      const surveys = await storage.getScheduledSurveys();
+      const survey = surveys.find(s => s.id === req.params.id);
+      
+      if (!survey) {
+        return res.status(404).json({ error: "Scheduled survey not found" });
+      }
+      
+      const isCompleted = survey.completedAt !== null;
+      const updatedSurvey = await storage.updateScheduledSurvey(req.params.id, {
+        status: isCompleted ? "pending" : "completed",
+        completedAt: isCompleted ? null : new Date().toISOString(),
+        completedBy: isCompleted ? null : (req.body.completedBy || "Unknown"),
+      });
+      
+      res.json(updatedSurvey);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to toggle completion status" });
     }
   });
 

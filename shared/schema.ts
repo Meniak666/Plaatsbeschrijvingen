@@ -57,6 +57,8 @@ export const projects = pgTable("projects", {
   number: text("number"),
   description: text("description"),
   address: text("address"),
+  latitude: text("latitude"),
+  longitude: text("longitude"),
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),

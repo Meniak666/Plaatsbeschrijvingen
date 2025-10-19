@@ -1274,7 +1274,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const isCompleted = survey.completedAt !== null;
       const updatedSurvey = await storage.updateScheduledSurvey(req.params.id, {
         status: isCompleted ? "pending" : "completed",
-        completedAt: isCompleted ? null : new Date().toISOString(),
+        completedAt: isCompleted ? null : new Date(),
         completedBy: isCompleted ? null : (req.body.completedBy || "Unknown"),
       });
       

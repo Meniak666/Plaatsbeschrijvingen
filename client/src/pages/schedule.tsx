@@ -1,10 +1,19 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Calendar as CalendarIcon, Plus, Building2, ClipboardList, User } from "lucide-react";
+import { 
+  Plus, 
+  Building2, 
+  ClipboardList, 
+  User, 
+  MapPin, 
+  CheckCircle2,
+  Circle,
+  Calendar as CalendarIcon,
+  Map
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar } from "@/components/ui/calendar";
 import {
   Dialog,
   DialogContent,
@@ -32,25 +41,50 @@ import {
 } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertScheduledSurveySchema, type ScheduledSurvey, type InsertScheduledSurvey, type Client, type SurveyTemplate } from "@shared/schema";
+import { 
+  insertScheduledSurveySchema, 
+  type ScheduledSurvey, 
+  type InsertScheduledSurvey, 
+  type Client, 
+  type SurveyTemplate 
+} from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
-import { format, isSameDay, startOfDay } from "date-fns";
+import { format } from "date-fns";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import ScheduleMapView from "@/components/ScheduleMapView";
+
+type Project = {
+  id: string;
+  name: string;
+  address: string | null;
+  latitude: string | null;
+  longitude: string | null;
+};
 
 type ScheduledSurveyWithRelations = ScheduledSurvey & {
   client?: Client;
   template?: SurveyTemplate;
+  project?: Project;
 };
+
+type DateFilter = 'all' | 'today' | 'next-week' | 'next-month';
 
 export default function Schedule() {
   const { t } = useTranslation();
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [open, setOpen] = useState(false);
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
+  const [showCompleted, setShowCompleted] = useState(true);
+  const [activeTab, setActiveTab] = useState('list');
   const { toast } = useToast();
 
-  const { data: scheduledSurveys } = useQuery<ScheduledSurveyWithRelations[]>({
-    queryKey: ["/api/scheduled-surveys"],
+  const { data: scheduledSurveys, isLoading } = useQuery<ScheduledSurveyWithRelations[]>({
+    queryKey: dateFilter === 'all' && showCompleted 
+      ? ["/api/scheduled-surveys"]
+      : ["/api/scheduled-surveys", `?dateFilter=${dateFilter}&showCompleted=${showCompleted}`],
   });
 
   const { data: clients } = useQuery<Client[]>({
@@ -66,7 +100,7 @@ export default function Schedule() {
     defaultValues: {
       templateId: "",
       clientId: "",
-      scheduledDate: new Date().toISOString(),
+      scheduledDate: new Date(),
       assignedUserId: "",
       status: "pending",
     },
@@ -84,28 +118,31 @@ export default function Schedule() {
     },
   });
 
+  const toggleCompletionMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest("POST", `/api/scheduled-surveys/${id}/toggle-completion`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/scheduled-surveys"] });
+      toast({ title: "Status updated successfully" });
+    },
+  });
+
   const onSubmit = (data: InsertScheduledSurvey) => {
     createMutation.mutate(data);
   };
 
-  const surveysOnSelectedDate = scheduledSurveys?.filter((survey) =>
-    selectedDate ? isSameDay(new Date(survey.scheduledDate), selectedDate) : false
-  );
-
-  const datesWithSurveys = scheduledSurveys?.map((s) => startOfDay(new Date(s.scheduledDate)));
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-chart-2 text-white";
-      case "pending":
-        return "bg-chart-3 text-white";
-      case "cancelled":
-        return "bg-muted text-muted-foreground";
-      default:
-        return "bg-muted text-muted-foreground";
-    }
+  const handleToggleCompletion = (id: string) => {
+    toggleCompletionMutation.mutate(id);
   };
+
+  const getStatusColor = (survey: ScheduledSurveyWithRelations) => {
+    if (survey.completedAt || survey.status === 'completed') {
+      return "bg-chart-2 text-white";
+    }
+    return "bg-chart-3 text-white";
+  };
+
+  const filteredSurveys = scheduledSurveys || [];
 
   return (
     <div className="flex-1 overflow-auto">
@@ -212,6 +249,7 @@ export default function Schedule() {
                           <Input
                             placeholder={t("schedule.assignedUserPlaceholder")}
                             {...field}
+                            value={field.value || ""}
                             data-testid="input-assigned-user"
                           />
                         </FormControl>
@@ -245,83 +283,143 @@ export default function Schedule() {
           </Dialog>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
-          <Card className="md:col-span-2">
-            <CardHeader>
-              <CardTitle>{t("schedule.calendar")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={setSelectedDate}
-                className="rounded-md border"
-                modifiers={{
-                  hasSurvey: datesWithSurveys || [],
-                }}
-                modifiersStyles={{
-                  hasSurvey: {
-                    fontWeight: "bold",
-                    textDecoration: "underline",
-                  },
-                }}
-              />
-            </CardContent>
-          </Card>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList>
+            <TabsTrigger value="list" data-testid="tab-list">
+              <ClipboardList className="h-4 w-4 mr-2" />
+              List View
+            </TabsTrigger>
+            <TabsTrigger value="map" data-testid="tab-map">
+              <Map className="h-4 w-4 mr-2" />
+              Map View
+            </TabsTrigger>
+          </TabsList>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {selectedDate ? format(selectedDate, "MMM d, yyyy") : "Select a date"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {surveysOnSelectedDate && surveysOnSelectedDate.length > 0 ? (
-                <div className="space-y-4">
-                  {surveysOnSelectedDate.map((survey) => (
-                    <div
-                      key={survey.id}
-                      className="p-4 rounded-md border hover-elevate space-y-2"
-                      data-testid={`scheduled-survey-${survey.id}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-sm mb-1">
-                            {format(new Date(survey.scheduledDate), "h:mm a")}
-                          </div>
-                          <div className="text-sm space-y-1">
-                            <div className="flex items-center gap-2">
-                              <ClipboardList className="h-3 w-3 text-muted-foreground" />
-                              <span className="truncate">{survey.template?.name}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Building2 className="h-3 w-3 text-muted-foreground" />
-                              <span className="truncate">{survey.client?.name}</span>
-                            </div>
-                            {survey.assignedUserId && (
-                              <div className="flex items-center gap-2">
-                                <User className="h-3 w-3 text-muted-foreground" />
-                                <span className="truncate text-xs">{survey.assignedUserId}</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <Badge className={getStatusColor(survey.status)} variant="secondary">
-                          {survey.status}
-                        </Badge>
-                      </div>
+          <TabsContent value="list" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <CardTitle>Scheduled Reports</CardTitle>
+                  <div className="flex items-center gap-4 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="show-completed">Show Completed</Label>
+                      <Switch
+                        id="show-completed"
+                        checked={showCompleted}
+                        onCheckedChange={setShowCompleted}
+                        data-testid="switch-show-completed"
+                      />
                     </div>
-                  ))}
+                    <Select value={dateFilter} onValueChange={(value) => setDateFilter(value as DateFilter)}>
+                      <SelectTrigger className="w-[180px]" data-testid="select-date-filter">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Dates</SelectItem>
+                        <SelectItem value="today">Today</SelectItem>
+                        <SelectItem value="next-week">Next 7 Days</SelectItem>
+                        <SelectItem value="next-month">Next 30 Days</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <CalendarIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">{t("schedule.noReportsScheduled")}</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    Loading...
+                  </div>
+                ) : filteredSurveys.length > 0 ? (
+                  <div className="space-y-3">
+                    {filteredSurveys.map((survey) => (
+                      <Card
+                        key={survey.id}
+                        className="hover-elevate"
+                        data-testid={`scheduled-survey-${survey.id}`}
+                      >
+                        <CardContent className="p-4">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1 min-w-0 space-y-2">
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() => handleToggleCompletion(survey.id)}
+                                  data-testid={`button-toggle-${survey.id}`}
+                                  className="h-6 w-6"
+                                >
+                                  {survey.completedAt || survey.status === 'completed' ? (
+                                    <CheckCircle2 className="h-5 w-5 text-chart-2" />
+                                  ) : (
+                                    <Circle className="h-5 w-5 text-muted-foreground" />
+                                  )}
+                                </Button>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+                                  <span className="font-medium">
+                                    {format(new Date(survey.scheduledDate), "MMM d, yyyy 'at' h:mm a")}
+                                  </span>
+                                  <Badge className={getStatusColor(survey)} variant="secondary">
+                                    {survey.completedAt || survey.status === 'completed' ? 'Completed' : 'Pending'}
+                                  </Badge>
+                                </div>
+                              </div>
+                              
+                              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                <div className="flex items-center gap-2">
+                                  <ClipboardList className="h-4 w-4 text-muted-foreground" />
+                                  <span className="text-sm truncate">{survey.template?.name}</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Building2 className="h-4 w-4 text-muted-foreground" />
+                                  <span className="text-sm truncate">{survey.client?.name}</span>
+                                </div>
+                                {survey.project && (
+                                  <div className="flex items-center gap-2">
+                                    <MapPin className="h-4 w-4 text-muted-foreground" />
+                                    <span className="text-sm truncate">{survey.project.name}</span>
+                                  </div>
+                                )}
+                                {survey.assignedUserId && (
+                                  <div className="flex items-center gap-2">
+                                    <User className="h-4 w-4 text-muted-foreground" />
+                                    <span className="text-sm truncate">{survey.assignedUserId}</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              {survey.completedAt && (
+                                <div className="text-xs text-muted-foreground">
+                                  Completed on {format(new Date(survey.completedAt), "MMM d, yyyy 'at' h:mm a")}
+                                  {survey.completedBy && ` by ${survey.completedBy}`}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <ClipboardList className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                    <p className="text-lg font-medium mb-1">No scheduled reports</p>
+                    <p className="text-sm">
+                      {!showCompleted 
+                        ? "All reports are completed. Toggle 'Show Completed' to see them."
+                        : "Schedule your first report to get started."
+                      }
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="map" className="space-y-4">
+            <ScheduleMapView surveys={filteredSurveys} />
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );

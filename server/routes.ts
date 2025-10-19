@@ -1364,6 +1364,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/scheduled-surveys/:id", async (req, res) => {
+    try {
+      await storage.deleteScheduledSurvey(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete scheduled survey" });
+    }
+  });
+
   app.post("/api/scheduled-surveys/:id/toggle-completion", async (req, res) => {
     try {
       const surveys = await storage.getScheduledSurveys();

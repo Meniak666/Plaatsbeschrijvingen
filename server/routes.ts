@@ -1435,6 +1435,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/report-template-blocks/:id", async (req, res) => {
     try {
       const validatedData = insertReportTemplateBlockSchema.partial().parse(req.body);
+      
+      // Get the existing block to find its template
+      const existingBlock = await storage.getReportTemplateBlock(req.params.id);
+      if (!existingBlock) {
+        return res.status(404).json({ error: "Template block not found" });
+      }
+
+      // Get the template to access allowedVariables
+      const template = await storage.getReportTemplate(existingBlock.templateId);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      // Validate variables in content if content is being updated
+      if (validatedData.content) {
+        const { validateBlockContent } = await import('./utils.js');
+        const validation = validateBlockContent(
+          validatedData.content,
+          template.allowedVariables || []
+        );
+        
+        if (!validation.isValid) {
+          return res.status(400).json({
+            error: "Invalid variables in content",
+            invalidVariables: validation.invalidVariables,
+            message: `The following variables are not allowed: ${validation.invalidVariables.map(v => `{{${v}}}`).join(", ")}`
+          });
+        }
+      }
+
       const block = await storage.updateReportTemplateBlock(req.params.id, validatedData);
       if (!block) {
         return res.status(404).json({ error: "Template block not found" });

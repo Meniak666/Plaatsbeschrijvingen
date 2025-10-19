@@ -82,6 +82,14 @@ export default function SurveyReportPreview() {
     return blocks?.filter((b) => b.layoutZone === zone).sort((a, b) => a.orderIndex - b.orderIndex) || [];
   };
 
+  // Group blocks by alignment within a zone
+  const groupBlocksByAlignment = (zoneBlocks: ReportTemplateBlock[]) => {
+    const left = zoneBlocks.filter((b) => (b as any).alignment === "left" || !(b as any).alignment);
+    const center = zoneBlocks.filter((b) => (b as any).alignment === "center");
+    const right = zoneBlocks.filter((b) => (b as any).alignment === "right");
+    return { left, center, right };
+  };
+
   const renderBlock = (block: ReportTemplateBlock) => {
     if (!reportContext) return null;
 
@@ -143,10 +151,44 @@ export default function SurveyReportPreview() {
     );
   }
 
-  const topHeaderBlocks = getBlocksByZone("topHeader");
-  const rightHeaderBlocks = getBlocksByZone("rightHeader");
+  // Get blocks for each zone using new zone keys
+  const headerBlocks = getBlocksByZone("header");
   const bodyBlocks = getBlocksByZone("body");
   const footerBlocks = getBlocksByZone("footer");
+
+  // Group blocks by alignment for horizontal layout
+  const headerAligned = groupBlocksByAlignment(headerBlocks);
+  const bodyAligned = groupBlocksByAlignment(bodyBlocks);
+  const footerAligned = groupBlocksByAlignment(footerBlocks);
+
+  // Helper to render a zone with horizontal alignment
+  const renderZone = (aligned: { left: ReportTemplateBlock[], center: ReportTemplateBlock[], right: ReportTemplateBlock[] }) => {
+    const hasBlocks = aligned.left.length > 0 || aligned.center.length > 0 || aligned.right.length > 0;
+    if (!hasBlocks) return null;
+
+    return (
+      <div className="flex items-start justify-between gap-6 flex-wrap">
+        {/* Left aligned blocks */}
+        <div className="flex-1 space-y-4 min-w-0">
+          {aligned.left.map(renderBlock)}
+        </div>
+
+        {/* Center aligned blocks */}
+        {aligned.center.length > 0 && (
+          <div className="flex-1 space-y-4 flex flex-col items-center min-w-0">
+            {aligned.center.map(renderBlock)}
+          </div>
+        )}
+
+        {/* Right aligned blocks */}
+        {aligned.right.length > 0 && (
+          <div className="flex-1 space-y-4 flex flex-col items-end min-w-0">
+            {aligned.right.map(renderBlock)}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="flex-1 overflow-auto">
@@ -183,33 +225,24 @@ export default function SurveyReportPreview() {
         </div>
 
         <Card className="p-8 space-y-6 bg-white" data-testid="report-preview">
-          {/* Top Header Zone */}
-          {topHeaderBlocks.length > 0 && (
-            <div className="space-y-4" data-testid="zone-topHeader">
-              {topHeaderBlocks.map(renderBlock)}
-            </div>
-          )}
-
-          {/* Right Header Zone - typically logo on right */}
-          {rightHeaderBlocks.length > 0 && (
-            <div className="flex justify-end" data-testid="zone-rightHeader">
-              <div className="space-y-4">
-                {rightHeaderBlocks.map(renderBlock)}
-              </div>
+          {/* Header Zone */}
+          {headerBlocks.length > 0 && (
+            <div data-testid="zone-header">
+              {renderZone(headerAligned)}
             </div>
           )}
 
           {/* Body Zone */}
           {bodyBlocks.length > 0 && (
-            <div className="space-y-6 border-t pt-6" data-testid="zone-body">
-              {bodyBlocks.map(renderBlock)}
+            <div className="border-t pt-6" data-testid="zone-body">
+              {renderZone(bodyAligned)}
             </div>
           )}
 
           {/* Footer Zone */}
           {footerBlocks.length > 0 && (
-            <div className="space-y-4 border-t pt-6 mt-8" data-testid="zone-footer">
-              {footerBlocks.map(renderBlock)}
+            <div className="border-t pt-6 mt-8" data-testid="zone-footer">
+              {renderZone(footerAligned)}
             </div>
           )}
         </Card>

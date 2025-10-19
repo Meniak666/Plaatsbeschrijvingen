@@ -35,6 +35,7 @@ interface Block {
   type: string;
   orderIndex: number;
   layoutZone: string;
+  alignment: "left" | "center" | "right";
   settings: any;
   content: any;
   isLocked: boolean;
@@ -42,7 +43,7 @@ interface Block {
 
 interface BlockEditorProps {
   block: Block;
-  onUpdate: (blockId: string, settings: any, content: any) => void;
+  onUpdate: (blockId: string, settings: any, content: any, alignment?: "left" | "center" | "right") => void;
   isPending: boolean;
   allowedVariables: string[];
 }
@@ -102,6 +103,44 @@ function VariableValidationAlert({ invalidVariables }: { invalidVariables: strin
           Please use only the allowed variables shown above.
         </p>
       </div>
+    </div>
+  );
+}
+
+// Block Alignment Control Component
+function BlockAlignmentControl({ 
+  block, 
+  onUpdate, 
+  isPending 
+}: { 
+  block: Block; 
+  onUpdate: (blockId: string, settings: any, content: any, alignment?: "left" | "center" | "right") => void;
+  isPending: boolean;
+}) {
+  const handleAlignmentChange = (newAlignment: "left" | "center" | "right") => {
+    onUpdate(block.id, block.settings, block.content, newAlignment);
+  };
+
+  return (
+    <div className="space-y-2">
+      <Label>Block Alignment</Label>
+      <Select 
+        value={block.alignment || "left"} 
+        onValueChange={handleAlignmentChange}
+        disabled={isPending}
+      >
+        <SelectTrigger data-testid="select-block-alignment">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="left">Left</SelectItem>
+          <SelectItem value="center">Center</SelectItem>
+          <SelectItem value="right">Right</SelectItem>
+        </SelectContent>
+      </Select>
+      <p className="text-xs text-muted-foreground">
+        Controls horizontal positioning within the zone
+      </p>
     </div>
   );
 }
@@ -258,6 +297,10 @@ export function LogoBlockEditor({ block, onUpdate, isPending }: BlockEditorProps
           )}
         />
 
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
+
         <Button type="submit" disabled={isPending} data-testid="button-save-logo">
           Save Changes
         </Button>
@@ -409,6 +452,10 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
           )}
         />
 
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
+
         <Button 
           type="submit" 
           disabled={isPending || !validation.isValid} 
@@ -534,6 +581,10 @@ export function ReportHeaderBlockEditor({ block, onUpdate, isPending, allowedVar
             )}
           />
         </div>
+
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
 
         <Button 
           type="submit" 
@@ -666,6 +717,10 @@ export function CompanyInfoBlockEditor({ block, onUpdate, isPending, allowedVari
         />
 
         <VariableValidationAlert invalidVariables={validation.invalidVariables} />
+
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
 
         <Button 
           type="submit" 
@@ -803,6 +858,10 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
           )}
         />
 
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
+
         <Button type="submit" disabled={isPending} data-testid="button-save-siteimage">
           Save Changes
         </Button>
@@ -928,6 +987,10 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
           />
         </div>
 
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
+
         <Button type="submit" disabled={isPending} data-testid="button-save-contacts">
           Save Changes
         </Button>
@@ -1029,6 +1092,10 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
           )}
         />
 
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
+
         <Button type="submit" disabled={isPending} data-testid="button-save-reportdata">
           Save Changes
         </Button>
@@ -1040,7 +1107,7 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
 // Main Block Editor Component
 interface BlockEditorWrapperProps {
   block: Block | null;
-  onUpdate: (blockId: string, settings: any, content: any) => void;
+  onUpdate: (blockId: string, settings: any, content: any, alignment?: "left" | "center" | "right") => void;
   isPending: boolean;
   allowedVariables: string[];
 }

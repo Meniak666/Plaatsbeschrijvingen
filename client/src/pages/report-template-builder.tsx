@@ -54,8 +54,7 @@ const BLOCK_TYPES: Array<{
 ];
 
 const ZONES = [
-  { id: "topHeader", label: "Top Header", description: "Main header area" },
-  { id: "rightHeader", label: "Right Header", description: "Secondary header area" },
+  { id: "header", label: "Header", description: "Top header area (use alignment for left/center/right positioning)" },
   { id: "body", label: "Body", description: "Main content area" },
   { id: "footer", label: "Footer", description: "Bottom section" },
 ];
@@ -65,6 +64,7 @@ interface Block {
   type: string;
   orderIndex: number;
   layoutZone: string;
+  alignment: "left" | "center" | "right";
   settings: any;
   content: any;
   isLocked: boolean;
@@ -99,6 +99,7 @@ export default function ReportTemplateBuilder() {
       const response = await apiRequest("POST", `/api/report-templates/${id}/blocks`, {
         type: data.type,
         layoutZone: data.layoutZone,
+        alignment: "left", // Default alignment
         orderIndex: getNextOrderIndex(data.layoutZone),
         settings: {},
         content: {},
@@ -117,10 +118,11 @@ export default function ReportTemplateBuilder() {
 
   // Update block mutation
   const updateBlockMutation = useMutation({
-    mutationFn: async (data: { blockId: string; settings?: any; content?: any }) => {
+    mutationFn: async (data: { blockId: string; alignment?: "left" | "center" | "right"; settings?: any; content?: any }) => {
       const response = await apiRequest("PATCH", `/api/report-template-blocks/${data.blockId}`, {
-        settings: data.settings,
-        content: data.content,
+        ...(data.alignment !== undefined && { alignment: data.alignment }),
+        ...(data.settings !== undefined && { settings: data.settings }),
+        ...(data.content !== undefined && { content: data.content }),
       });
       return response.json();
     },
@@ -201,8 +203,8 @@ export default function ReportTemplateBuilder() {
   };
 
   // Update block settings/content
-  const handleUpdateBlock = (blockId: string, settings: any, content: any) => {
-    updateBlockMutation.mutate({ blockId, settings, content });
+  const handleUpdateBlock = (blockId: string, settings: any, content: any, alignment?: "left" | "center" | "right") => {
+    updateBlockMutation.mutate({ blockId, settings, content, alignment });
   };
 
   // Get selected block object

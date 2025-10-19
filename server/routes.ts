@@ -1564,6 +1564,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Preview a report template with sample data
+  app.post("/api/report-templates/:id/preview", async (req, res) => {
+    try {
+      const template = await storage.getReportTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      const blocks = await storage.getReportTemplateBlocks(req.params.id);
+      
+      const { generateReport, generateSampleData } = await import('./report-generator.js');
+      const sampleData = generateSampleData();
+      const generatedReport = generateReport(template, blocks, sampleData);
+      
+      res.json(generatedReport);
+    } catch (error) {
+      console.error("Error generating preview:", error);
+      res.status(500).json({ error: "Failed to generate preview" });
+    }
+  });
+
+  // Generate a report with provided data
+  const generateReportSchema = z.object({
+    data: z.record(z.any()),
+  });
+
+  app.post("/api/report-templates/:id/generate", async (req, res) => {
+    try {
+      const { data } = generateReportSchema.parse(req.body);
+      
+      const template = await storage.getReportTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      const blocks = await storage.getReportTemplateBlocks(req.params.id);
+      
+      const { generateReport } = await import('./report-generator.js');
+      const generatedReport = generateReport(template, blocks, data);
+      
+      res.json(generatedReport);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error generating report:", error);
+      res.status(500).json({ error: "Failed to generate report" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

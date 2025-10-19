@@ -1,10 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Calendar, Building2, TrendingUp, Filter } from "lucide-react";
+import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -12,9 +19,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Survey, Client, SurveyTemplate } from "@shared/schema";
+import type { Survey, Client, SurveyTemplate, ReportTemplate } from "@shared/schema";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "wouter";
 
 type SurveyWithRelations = Survey & {
   client?: Client;
@@ -23,8 +31,11 @@ type SurveyWithRelations = Survey & {
 
 export default function Surveys() {
   const { t } = useTranslation();
+  const [, setLocation] = useLocation();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [clientFilter, setClientFilter] = useState<string>("all");
+  const [selectedSurvey, setSelectedSurvey] = useState<Survey | null>(null);
+  const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
 
   const { data: surveys, isLoading } = useQuery<SurveyWithRelations[]>({
     queryKey: ["/api/surveys"],
@@ -33,6 +44,21 @@ export default function Surveys() {
   const { data: clients } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
   });
+
+  const { data: reportTemplates } = useQuery<ReportTemplate[]>({
+    queryKey: ["/api/report-templates"],
+  });
+
+  const handleGenerateReport = (survey: Survey) => {
+    setSelectedSurvey(survey);
+    setTemplateDialogOpen(true);
+  };
+
+  const handleTemplateSelect = (templateId: string) => {
+    if (selectedSurvey) {
+      setLocation(`/surveys/${selectedSurvey.id}/report/${templateId}`);
+    }
+  };
 
   const filteredSurveys = surveys?.filter((survey) => {
     if (statusFilter !== "all" && survey.status !== statusFilter) return false;
@@ -180,22 +206,32 @@ export default function Surveys() {
                         </span>
                       </CardDescription>
                     </div>
-                    {survey.score !== null && (
-                      <div className="text-right">
-                        <div className="flex items-center gap-2 mb-1">
-                          <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm text-muted-foreground">Score</span>
+                    <div className="flex items-center gap-4">
+                      {survey.score !== null && (
+                        <div className="text-right">
+                          <div className="flex items-center gap-2 mb-1">
+                            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm text-muted-foreground">Score</span>
+                          </div>
+                          <div
+                            className={`text-3xl font-semibold font-mono ${getScoreColor(
+                              Number(survey.score)
+                            )}`}
+                            data-testid={`score-${survey.id}`}
+                          >
+                            {Number(survey.score).toFixed(1)}%
+                          </div>
                         </div>
-                        <div
-                          className={`text-3xl font-semibold font-mono ${getScoreColor(
-                            Number(survey.score)
-                          )}`}
-                          data-testid={`score-${survey.id}`}
-                        >
-                          {Number(survey.score).toFixed(1)}%
-                        </div>
-                      </div>
-                    )}
+                      )}
+                      <Button
+                        variant="default"
+                        onClick={() => handleGenerateReport(survey)}
+                        data-testid={`button-generate-report-${survey.id}`}
+                      >
+                        <FileDown className="h-4 w-4 mr-2" />
+                        Generate Report
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 {survey.notes && (
@@ -207,6 +243,44 @@ export default function Surveys() {
             ))}
           </div>
         )}
+
+        <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
+          <DialogContent data-testid="dialog-select-template">
+            <DialogHeader>
+              <DialogTitle>Select Report Template</DialogTitle>
+              <DialogDescription>
+                Choose a report template to generate a PDF report for this survey.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 max-h-[400px] overflow-y-auto">
+              {reportTemplates && reportTemplates.length > 0 ? (
+                reportTemplates.map((template) => (
+                  <Card
+                    key={template.id}
+                    className="hover-elevate cursor-pointer"
+                    onClick={() => handleTemplateSelect(template.id)}
+                    data-testid={`template-option-${template.id}`}
+                  >
+                    <CardHeader className="p-4">
+                      <CardTitle className="text-base">{template.name}</CardTitle>
+                      {template.description && (
+                        <CardDescription className="text-sm">
+                          {template.description}
+                        </CardDescription>
+                      )}
+                    </CardHeader>
+                  </Card>
+                ))
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <FileText className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                  <p>No report templates available.</p>
+                  <p className="text-sm mt-1">Create a template first.</p>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

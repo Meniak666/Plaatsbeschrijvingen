@@ -1,0 +1,198 @@
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import "leaflet-routing-machine";
+import "leaflet-routing-machine/dist/leaflet-routing-machine.css";
+
+// Fix for default marker icons
+import icon from "leaflet/dist/images/marker-icon.png";
+import iconShadow from "leaflet/dist/images/marker-shadow.png";
+
+const DefaultIcon = L.icon({
+  iconUrl: icon,
+  shadowUrl: iconShadow,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+});
+
+L.Marker.prototype.options.icon = DefaultIcon;
+
+type Survey = {
+  id: string;
+  scheduledDate: Date | string;
+  project?: {
+    id: string;
+    name: string;
+    address: string | null;
+    latitude: string | null;
+    longitude: string | null;
+  };
+};
+
+type RouteMapViewProps = {
+  surveys: Survey[];
+  startAddress?: string | null;
+  onRouteCalculated?: (distance: number, duration: number) => void;
+};
+
+export default function RouteMapView({ surveys, startAddress, onRouteCalculated }: RouteMapViewProps) {
+  const mapRef = useRef<L.Map | null>(null);
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const routingControlRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+
+    // Initialize map - always create a fresh instance if it doesn't exist or was destroyed
+    if (!mapRef.current || !mapRef.current.getContainer()) {
+      if (mapRef.current) {
+        try {
+          mapRef.current.remove();
+        } catch (e) {
+          // Map already removed
+        }
+      }
+      
+      mapRef.current = L.map(mapContainerRef.current).setView([50.8503, 4.3517], 8);
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(mapRef.current);
+    }
+
+    const map = mapRef.current;
+
+    // Filter surveys with valid coordinates
+    const validSurveys = surveys.filter(
+      (s) => s.project?.latitude && s.project?.longitude
+    );
+
+    if (validSurveys.length === 0) {
+      return;
+    }
+
+    // Create waypoints array
+    const waypoints: L.LatLng[] = [];
+
+    // If there's a start address, we'd need to geocode it first
+    // For now, start from the first survey location
+    
+    validSurveys.forEach((survey) => {
+      if (survey.project?.latitude && survey.project?.longitude) {
+        waypoints.push(
+          L.latLng(
+            parseFloat(survey.project.latitude),
+            parseFloat(survey.project.longitude)
+          )
+        );
+      }
+    });
+
+    // Remove existing routing control if any
+    if (routingControlRef.current) {
+      map.removeControl(routingControlRef.current);
+    }
+
+    // Create routing control
+    if (waypoints.length >= 2) {
+      const routingControl = (L as any).Routing.control({
+        waypoints: waypoints,
+        routeWhileDragging: true,
+        showAlternatives: false,
+        addWaypoints: false,
+        lineOptions: {
+          styles: [{ color: "#3b82f6", weight: 4, opacity: 0.7 }],
+        },
+        createMarker: (i: number, waypoint: any, n: number) => {
+          const survey = validSurveys[i];
+          const marker = L.marker(waypoint.latLng, {
+            draggable: false,
+            icon: L.divIcon({
+              className: "custom-marker",
+              html: `<div class="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold text-sm border-2 border-white shadow-md">${i + 1}</div>`,
+              iconSize: [32, 32],
+              iconAnchor: [16, 16],
+            }),
+          });
+
+          if (survey.project?.address) {
+            marker.bindPopup(`
+              <div class="font-semibold">${survey.project.name || 'Project'}</div>
+              <div class="text-sm text-gray-600">${survey.project.address}</div>
+            `);
+          }
+
+          return marker;
+        },
+      }).addTo(map);
+
+      routingControlRef.current = routingControl;
+
+      // Listen for route found event
+      routingControl.on("routesfound", (e: any) => {
+        const routes = e.routes;
+        if (routes && routes.length > 0) {
+          const route = routes[0];
+          const distance = route.summary.totalDistance; // in meters
+          const duration = route.summary.totalTime; // in seconds
+
+          if (onRouteCalculated) {
+            onRouteCalculated(distance, duration);
+          }
+        }
+      });
+
+      // Fit map to show all waypoints
+      const group = L.featureGroup(
+        waypoints.map((wp) => L.marker(wp))
+      );
+      map.fitBounds(group.getBounds().pad(0.1));
+    } else if (waypoints.length === 1) {
+      // Single location - just show a marker
+      const marker = L.marker(waypoints[0], {
+        icon: DefaultIcon,
+      });
+
+      const survey = validSurveys[0];
+      if (survey.project?.address) {
+        marker.bindPopup(`
+          <div class="font-semibold">${survey.project.name || 'Project'}</div>
+          <div class="text-sm text-gray-600">${survey.project.address}</div>
+        `);
+      }
+
+      marker.addTo(map);
+      map.setView(waypoints[0], 13);
+    }
+
+    return () => {
+      // Cleanup routing control
+      if (routingControlRef.current && mapRef.current) {
+        try {
+          mapRef.current.removeControl(routingControlRef.current);
+        } catch (e) {
+          // Control already removed
+        }
+        routingControlRef.current = null;
+      }
+      
+      // Cleanup map instance on unmount
+      if (mapRef.current) {
+        try {
+          mapRef.current.remove();
+        } catch (e) {
+          // Map already removed
+        }
+        mapRef.current = null;
+      }
+    };
+  }, [surveys, startAddress, onRouteCalculated]);
+
+  return (
+    <div 
+      ref={mapContainerRef} 
+      className="w-full h-[600px] rounded-md border"
+      data-testid="route-map"
+    />
+  );
+}

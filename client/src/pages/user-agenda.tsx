@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { 
@@ -6,13 +6,16 @@ import {
   MapPin,
   Navigation,
   GripVertical,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import RouteMapView from "@/components/RouteMapView";
 import type { ScheduledSurvey, Client, SurveyTemplate } from "@shared/schema";
 
 type Project = {
@@ -42,7 +45,9 @@ export default function UserAgenda() {
   const { toast } = useToast();
   const [editMode, setEditMode] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
-  const [orderedSurveys, setOrderedSurveys] = useState<ScheduledSurveyWithRelations[]>([]);
+  const [manualOrder, setManualOrder] = useState<string[]>([]); // Store only IDs for order
+  const [showRouteMap, setShowRouteMap] = useState(false);
+  const [routeInfo, setRouteInfo] = useState<{ distance: number; duration: number } | null>(null);
 
   const { data: user } = useQuery<User>({
     queryKey: ["/api/users", userId],
@@ -56,14 +61,49 @@ export default function UserAgenda() {
   // Filter surveys assigned to this user
   const userSurveys = allSurveys.filter(survey => survey.assignedUserId === userId);
 
-  // Use ordered surveys if in edit mode, otherwise use fetched surveys
-  const displaySurveys = editMode && orderedSurveys.length > 0 ? orderedSurveys : userSurveys;
-
-  // Initialize ordered surveys when entering edit mode
-  const handleEditMode = () => {
-    if (!editMode) {
-      setOrderedSurveys([...userSurveys]);
+  // Sync manual order with user surveys changes
+  useEffect(() => {
+    if (userSurveys.length === 0) {
+      setManualOrder([]);
+      return;
     }
+
+    // If no manual order exists, initialize it
+    if (manualOrder.length === 0) {
+      setManualOrder(userSurveys.map(s => s.id));
+      return;
+    }
+
+    // Create a map of surveys by ID for quick lookup
+    const surveysMap = new Map(userSurveys.map(s => [s.id, s]));
+    
+    // Filter out IDs that no longer exist (surveys that were deleted)
+    const validOrderIds = manualOrder.filter(id => surveysMap.has(id));
+    
+    // Find new surveys not in the order yet
+    const newSurveyIds = userSurveys
+      .map(s => s.id)
+      .filter(id => !manualOrder.includes(id));
+    
+    // Update manual order if needed (remove deleted, add new at end)
+    if (validOrderIds.length !== manualOrder.length || newSurveyIds.length > 0) {
+      setManualOrder([...validOrderIds, ...newSurveyIds]);
+    }
+  }, [userSurveys.map(s => s.id).join(',')]);
+
+  // Build display surveys from fresh data + manual order
+  const displaySurveys = (() => {
+    if (userSurveys.length === 0 || manualOrder.length === 0) return userSurveys;
+    
+    // Create a map of surveys by ID for quick lookup
+    const surveysMap = new Map(userSurveys.map(s => [s.id, s]));
+    
+    // Build ordered list using fresh data
+    return manualOrder.map(id => surveysMap.get(id)).filter(Boolean) as ScheduledSurveyWithRelations[];
+  })();
+
+  // Initialize ordered surveys when data changes or entering edit mode
+  const handleEditMode = () => {
     setEditMode(!editMode);
   };
 
@@ -77,32 +117,25 @@ export default function UserAgenda() {
     e.preventDefault();
     if (draggedIndex === null || draggedIndex === index) return;
 
-    const newSurveys = [...orderedSurveys];
-    const draggedItem = newSurveys[draggedIndex];
-    newSurveys.splice(draggedIndex, 1);
-    newSurveys.splice(index, 0, draggedItem);
+    // Reorder just the IDs
+    const newOrder = [...manualOrder];
+    const draggedId = newOrder[draggedIndex];
+    newOrder.splice(draggedIndex, 1);
+    newOrder.splice(index, 0, draggedId);
 
-    setOrderedSurveys(newSurveys);
+    setManualOrder(newOrder);
     setDraggedIndex(index);
   };
 
-  // Save order (for future implementation - could add order field to schema)
+  // Save order - keeps the current order persisted in state
   const handleSaveOrder = () => {
     setEditMode(false);
+    // Order is persisted in orderedSurveys state
     toast({ title: "Order saved successfully" });
   };
 
   // Calculate route
   const handleCalculateRoute = () => {
-    if (!user?.address) {
-      toast({ 
-        title: "No user address set",
-        description: "Please set an address in user settings to calculate routes.",
-        variant: "destructive"
-      });
-      return;
-    }
-
     // Get surveys with valid coordinates
     const validSurveys = displaySurveys.filter(s => 
       s.project?.latitude && s.project?.longitude
@@ -117,10 +150,25 @@ export default function UserAgenda() {
       return;
     }
 
-    toast({ 
-      title: "Route calculation",
-      description: `Found ${validSurveys.length} locations with coordinates. Route optimization coming soon!`
-    });
+    setShowRouteMap(true);
+  };
+
+  const handleRouteCalculated = (distance: number, duration: number) => {
+    setRouteInfo({ distance, duration });
+  };
+
+  const formatDistance = (meters: number) => {
+    const km = meters / 1000;
+    return km.toFixed(2) + " km";
+  };
+
+  const formatDuration = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    }
+    return `${minutes}m`;
   };
 
   if (!userId) {
@@ -236,6 +284,34 @@ export default function UserAgenda() {
             )}
           </CardContent>
         </Card>
+
+        {/* Route Map Dialog */}
+        <Dialog open={showRouteMap} onOpenChange={setShowRouteMap}>
+          <DialogContent className="max-w-4xl max-h-[90vh]">
+            <DialogHeader>
+              <DialogTitle>Optimized Route</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              {routeInfo && (
+                <div className="flex gap-4 p-3 bg-muted rounded-md">
+                  <div>
+                    <span className="text-sm text-muted-foreground">Total Distance: </span>
+                    <span className="font-semibold">{formatDistance(routeInfo.distance)}</span>
+                  </div>
+                  <div>
+                    <span className="text-sm text-muted-foreground">Estimated Duration: </span>
+                    <span className="font-semibold">{formatDuration(routeInfo.duration)}</span>
+                  </div>
+                </div>
+              )}
+              <RouteMapView 
+                surveys={displaySurveys} 
+                startAddress={user?.address}
+                onRouteCalculated={handleRouteCalculated}
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

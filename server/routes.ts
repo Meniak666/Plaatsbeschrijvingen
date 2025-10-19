@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail } from "./email";
+import { geocodeAddress } from "./geocoding";
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
@@ -425,6 +426,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      // Automatically geocode address if provided and coordinates are missing
+      if (data.address && (!data.latitude || !data.longitude)) {
+        const coords = await geocodeAddress(data.address);
+        if (coords) {
+          data.latitude = coords.latitude;
+          data.longitude = coords.longitude;
+        }
+      }
+      
       const project = await storage.createProject(data);
       
       // Generate scheduled surveys if scheduling is configured
@@ -483,6 +493,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      // Automatically geocode address if it's being updated
+      if (data.address !== undefined) {
+        const coords = await geocodeAddress(data.address);
+        if (coords) {
+          data.latitude = coords.latitude;
+          data.longitude = coords.longitude;
+        } else {
+          // Clear coordinates if geocoding fails
+          data.latitude = undefined;
+          data.longitude = undefined;
+        }
+      }
+      
       const project = await storage.updateProject(req.params.id, data);
       if (!project) {
         return res.status(404).json({ error: "Project not found" });
@@ -502,6 +525,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete project" });
+    }
+  });
+
+  // Bulk geocode all projects with addresses but missing coordinates
+  app.post("/api/projects/geocode-all", async (req, res) => {
+    try {
+      const projects = await storage.getProjects();
+      const projectsToGeocode = projects.filter(
+        p => p.address && (!p.latitude || !p.longitude)
+      );
+      
+      let successCount = 0;
+      let failureCount = 0;
+      
+      for (const project of projectsToGeocode) {
+        const coords = await geocodeAddress(project.address!);
+        if (coords) {
+          await storage.updateProject(project.id, {
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+          });
+          successCount++;
+        } else {
+          failureCount++;
+        }
+      }
+      
+      res.json({
+        total: projectsToGeocode.length,
+        success: successCount,
+        failed: failureCount,
+        message: `Geocoded ${successCount} projects successfully${failureCount > 0 ? `, ${failureCount} failed` : ''}`
+      });
+    } catch (error) {
+      console.error("Bulk geocoding error:", error);
+      res.status(500).json({ error: "Failed to geocode projects" });
     }
   });
 

@@ -3,11 +3,19 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -48,6 +56,7 @@ const userFormSchema = z.object({
 type UserFormData = z.infer<typeof userFormSchema>;
 
 export default function Settings() {
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const [addUserOpen, setAddUserOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -209,13 +218,21 @@ export default function Settings() {
     { key: "canManageUsers" as const, label: "Manage Users", description: "Add and manage user accounts" },
   ];
 
+  const changeLanguage = (lng: string) => {
+    i18n.changeLanguage(lng);
+    toast({
+      title: t('settings.language.title'),
+      description: `Language changed to ${lng === 'en' ? 'English' : lng === 'fr' ? 'French' : 'Dutch'}`,
+    });
+  };
+
   return (
     <div className="h-full overflow-auto bg-background">
       <div className="container mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-semibold">Settings</h1>
-            <p className="text-muted-foreground mt-1">Manage users and permissions</p>
+            <h1 className="text-3xl font-semibold">{t('settings.title')}</h1>
+            <p className="text-muted-foreground mt-1">{t('settings.description')}</p>
           </div>
           <Dialog open={addUserOpen} onOpenChange={(open) => {
             if (!open) handleCloseDialog();
@@ -301,6 +318,36 @@ export default function Settings() {
             </DialogContent>
           </Dialog>
         </div>
+
+        <Card data-testid="card-language-settings">
+          <CardHeader>
+            <CardTitle>{t('settings.language.title')}</CardTitle>
+            <CardDescription>{t('settings.language.description')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center gap-4">
+              <Label htmlFor="language-select" className="min-w-24">
+                {t('settings.language.title')}
+              </Label>
+              <Select value={i18n.language} onValueChange={changeLanguage}>
+                <SelectTrigger id="language-select" className="w-64" data-testid="select-language">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="en" data-testid="option-english">
+                    {t('settings.language.english')}
+                  </SelectItem>
+                  <SelectItem value="fr" data-testid="option-french">
+                    {t('settings.language.french')}
+                  </SelectItem>
+                  <SelectItem value="nl" data-testid="option-dutch">
+                    {t('settings.language.dutch')}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>

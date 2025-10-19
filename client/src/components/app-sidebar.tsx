@@ -1,4 +1,5 @@
 import { useLocation } from "wouter";
+import { useTranslation } from "react-i18next";
 import {
   Building2,
   ClipboardList,
@@ -91,6 +92,7 @@ const templateItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const { t } = useTranslation();
 
   // Check if we're on any template page
   const isTemplateActive = templateItems.some((item) => location === item.url);
@@ -103,8 +105,8 @@ export function AppSidebar() {
             <ClipboardList className="h-5 w-5" />
           </div>
           <div className="flex flex-col">
-            <span className="text-base font-semibold">SafetyPro</span>
-            <span className="text-xs text-muted-foreground">Survey Management</span>
+            <span className="text-base font-semibold">{t('app.name')}</span>
+            <span className="text-xs text-muted-foreground">{t('app.tagline')}</span>
           </div>
         </div>
       </SidebarHeader>
@@ -122,7 +124,7 @@ export function AppSidebar() {
                   >
                     <a href={item.url}>
                       <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
+                      <span>{t(`nav.${item.title.toLowerCase().replace(/\s+/g, '')}`)}</span>
                     </a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -134,7 +136,7 @@ export function AppSidebar() {
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton data-testid="link-templates">
                       <FileStack className="h-4 w-4" />
-                      <span>Templates</span>
+                      <span>{t('nav.templates')}</span>
                       <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
                     </SidebarMenuButton>
                   </CollapsibleTrigger>
@@ -149,7 +151,7 @@ export function AppSidebar() {
                           >
                             <a href={subItem.url}>
                               <subItem.icon className="h-4 w-4" />
-                              <span>{subItem.title}</span>
+                              <span>{t(`nav.${subItem.title.toLowerCase().replace(/\s+/g, '')}`)}</span>
                             </a>
                           </SidebarMenuSubButton>
                         </SidebarMenuSubItem>
@@ -172,7 +174,7 @@ export function AppSidebar() {
             >
               <a href="/settings">
                 <Settings className="h-4 w-4" />
-                <span>Settings</span>
+                <span>{t('nav.settings')}</span>
               </a>
             </SidebarMenuButton>
           </SidebarMenuItem>

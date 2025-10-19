@@ -510,6 +510,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/projects/:id/request-document", async (req, res) => {
+    try {
+      const { templateId } = req.body;
+      
+      if (!templateId) {
+        return res.status(400).json({ error: "Template ID is required" });
+      }
+
+      // Fetch project details
+      const project = await storage.getProject(req.params.id);
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      // Fetch client details
+      const client = await storage.getClient(project.clientId);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      // Fetch document template
+      const template = await storage.getDocumentTemplate(templateId);
+      if (!template) {
+        return res.status(404).json({ error: "Document template not found" });
+      }
+
+      if (!template.isRequestable) {
+        return res.status(400).json({ error: "This template is not requestable" });
+      }
+
+      // Fetch project contacts
+      const allContacts = await storage.getContacts();
+      const projectContacts = allContacts.filter(c => c.projectId === req.params.id);
+      
+      // If no project contacts, use client email
+      const recipientEmail = projectContacts.length > 0 
+        ? projectContacts[0].email 
+        : client.email;
+
+      if (!recipientEmail) {
+        return res.status(400).json({ error: "No email address found for client or project contacts" });
+      }
+
+      // Send email using Resend
+      const { Resend } = await import("resend");
+      const resend = new Resend(process.env.RESEND_API_KEY);
+
+      const emailSubject = `Document Request: ${template.name}`;
+      const emailContent = `
+        <h2>Document Request</h2>
+        <p>Dear Client,</p>
+        <p>We kindly request that you provide the following document for project <strong>${project.name}</strong>:</p>
+        <p><strong>Document:</strong> ${template.name}</p>
+        ${template.content ? `<p>${template.content}</p>` : ''}
+        <p>Please submit this document at your earliest convenience.</p>
+        <p>Thank you for your cooperation.</p>
+      `;
+
+      await resend.emails.send({
+        from: process.env.FROM_EMAIL || "SafetyPro <onboarding@resend.dev>",
+        to: recipientEmail,
+        subject: emailSubject,
+        html: emailContent,
+      });
+
+      res.json({ message: "Document request sent successfully" });
+    } catch (error) {
+      console.error("Error sending document request:", error);
+      res.status(500).json({ error: "Failed to send document request" });
+    }
+  });
+
   // Survey Templates with checks
   app.get("/api/templates", async (_req, res) => {
     try {

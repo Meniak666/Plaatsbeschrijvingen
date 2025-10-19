@@ -733,6 +733,8 @@ function ProjectActionDialogs({
   const { toast } = useToast();
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [selectedContactId, setSelectedContactId] = useState<string>("");
+  const [requestDocumentOpen, setRequestDocumentOpen] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
 
   const { data: contacts } = useQuery<any[]>({
     queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`],
@@ -795,6 +797,41 @@ function ProjectActionDialogs({
     queryKey: [`/api/projects/${projectActionDialog.projectId}/documents`],
     enabled: projectActionDialog.type === 'documents' && !!projectActionDialog.projectId,
   });
+
+  const { data: documentTemplates } = useQuery<any[]>({
+    queryKey: ['/api/document-templates'],
+    enabled: requestDocumentOpen,
+  });
+
+  const requestableTemplates = documentTemplates?.filter((t: any) => t.isRequestable && t.type !== 'email') || [];
+
+  const requestDocumentMutation = useMutation({
+    mutationFn: async ({ templateId, projectId }: { templateId: string; projectId: string }) => {
+      return apiRequest("POST", `/api/projects/${projectId}/request-document`, {
+        templateId,
+      });
+    },
+    onSuccess: () => {
+      toast({ title: "Document request sent successfully" });
+      setRequestDocumentOpen(false);
+      setSelectedTemplateId("");
+    },
+    onError: () => {
+      toast({ 
+        title: "Failed to send document request", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleRequestDocument = () => {
+    if (selectedTemplateId && projectActionDialog.projectId) {
+      requestDocumentMutation.mutate({
+        templateId: selectedTemplateId,
+        projectId: projectActionDialog.projectId,
+      });
+    }
+  };
 
   const handleClose = () => setProjectActionDialog({ type: null, projectId: null });
 
@@ -965,10 +1002,69 @@ function ProjectActionDialogs({
       <Dialog open={projectActionDialog.type === 'documents'} onOpenChange={handleClose}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{t("nav.documents")}</DialogTitle>
-            <DialogDescription>
-              {t("projects.documentsDialogDesc")}
-            </DialogDescription>
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1">
+                <DialogTitle>{t("nav.documents")}</DialogTitle>
+                <DialogDescription>
+                  {t("projects.documentsDialogDesc")}
+                </DialogDescription>
+              </div>
+              <Dialog open={requestDocumentOpen} onOpenChange={setRequestDocumentOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm" data-testid="button-request-document">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Request Document
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Request Document from Client</DialogTitle>
+                    <DialogDescription>
+                      Select a document template to request from the client
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <Select value={selectedTemplateId} onValueChange={setSelectedTemplateId}>
+                      <SelectTrigger data-testid="select-document-template">
+                        <SelectValue placeholder="Select a document template" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {requestableTemplates.length === 0 ? (
+                          <div className="p-2 text-sm text-muted-foreground text-center">
+                            No requestable document templates available
+                          </div>
+                        ) : (
+                          requestableTemplates.map((template: any) => (
+                            <SelectItem key={template.id} value={template.id}>
+                              {template.name}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setRequestDocumentOpen(false);
+                        setSelectedTemplateId("");
+                      }}
+                      data-testid="button-cancel-request-document"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleRequestDocument}
+                      disabled={!selectedTemplateId || requestDocumentMutation.isPending}
+                      data-testid="button-confirm-request-document"
+                    >
+                      {requestDocumentMutation.isPending ? "Sending..." : "Send Request"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
           </DialogHeader>
           <div className="max-h-[400px] overflow-y-auto">
             {documents && documents.length > 0 ? (

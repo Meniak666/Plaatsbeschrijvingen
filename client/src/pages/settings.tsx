@@ -241,94 +241,9 @@ export default function Settings() {
   return (
     <div className="h-full overflow-auto bg-background">
       <div className="container mx-auto p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-semibold">{t('settings.title')}</h1>
-            <p className="text-muted-foreground mt-1">{t('settings.description')}</p>
-          </div>
-          <Dialog open={addUserOpen} onOpenChange={(open) => {
-            if (!open) handleCloseDialog();
-            else setAddUserOpen(true);
-          }}>
-            <DialogTrigger asChild>
-              <Button data-testid="button-add-user">
-                <UserPlus className="h-4 w-4 mr-2" />
-                {t('settings.users.addUser')}
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>{editingUser ? t('settings.users.editUser') : t('settings.users.addNewUser')}</DialogTitle>
-                <DialogDescription>
-                  {editingUser ? t('settings.users.editUserDescription') : t('settings.users.addUserDescription')}
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="email">{t('common.email')}</Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="user@example.com"
-                      data-testid="input-email"
-                      disabled={!!editingUser}
-                      {...form.register("email")}
-                    />
-                    {form.formState.errors.email && (
-                      <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>
-                    )}
-                  </div>
-                  <div>
-                    <Label htmlFor="name">{t('common.name')}</Label>
-                    <Input
-                      id="name"
-                      placeholder="John Doe"
-                      data-testid="input-name"
-                      {...form.register("name")}
-                    />
-                    {form.formState.errors.name && (
-                      <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Shield className="h-4 w-4 text-muted-foreground" />
-                    <Label className="text-base font-semibold">{t('settings.permissions.title')}</Label>
-                  </div>
-                  <div className="space-y-4 pl-6">
-                    {permissionLabels.map((permission) => (
-                      <div key={permission.key} className="flex items-start justify-between gap-4">
-                        <div className="flex-1">
-                          <Label htmlFor={permission.key} className="font-medium cursor-pointer">
-                            {t(permission.labelKey)}
-                          </Label>
-                          <p className="text-sm text-muted-foreground">{t(permission.descriptionKey)}</p>
-                        </div>
-                        <Switch
-                          id={permission.key}
-                          checked={form.watch(permission.key)}
-                          onCheckedChange={(checked) => form.setValue(permission.key, checked)}
-                          data-testid={`switch-${permission.key}`}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={handleCloseDialog} data-testid="button-cancel">
-                    {t('common.cancel')}
-                  </Button>
-                  <Button type="submit" disabled={createUserMutation.isPending || updateUserMutation.isPending} data-testid="button-submit">
-                    {(createUserMutation.isPending || updateUserMutation.isPending) ? t('common.saving') : (editingUser ? t('settings.users.updateUserButton') : t('settings.users.addUserButton'))}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
+        <div>
+          <h1 className="text-3xl font-semibold">{t('settings.title')}</h1>
+          <p className="text-muted-foreground mt-1">{t('settings.description')}</p>
         </div>
 
         <Card data-testid="card-language-settings">
@@ -361,11 +276,23 @@ export default function Settings() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('settings.users.title')}</CardTitle>
-            <CardDescription>{t('settings.users.description')}</CardDescription>
-          </CardHeader>
+        <Dialog open={addUserOpen} onOpenChange={(open) => {
+          if (!open) handleCloseDialog();
+          else setAddUserOpen(true);
+        }}>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-2">
+              <div className="space-y-1.5">
+                <CardTitle>{t('settings.users.title')}</CardTitle>
+                <CardDescription>{t('settings.users.description')}</CardDescription>
+              </div>
+              <DialogTrigger asChild>
+                <Button data-testid="button-add-user">
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  {t('settings.users.addUser')}
+                </Button>
+              </DialogTrigger>
+            </CardHeader>
           <CardContent>
             {isLoading ? (
               <div className="text-center py-8 text-muted-foreground">{t('settings.users.loading')}</div>
@@ -441,6 +368,79 @@ export default function Settings() {
           </CardContent>
         </Card>
 
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingUser ? t('settings.users.editUser') : t('settings.users.addNewUser')}</DialogTitle>
+            <DialogDescription>
+              {editingUser ? t('settings.users.editUserDescription') : t('settings.users.addUserDescription')}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="email">{t('common.email')}</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="user@example.com"
+                  data-testid="input-email"
+                  disabled={!!editingUser}
+                  {...form.register("email")}
+                />
+                {form.formState.errors.email && (
+                  <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>
+                )}
+              </div>
+              <div>
+                <Label htmlFor="name">{t('common.name')}</Label>
+                <Input
+                  id="name"
+                  placeholder="John Doe"
+                  data-testid="input-name"
+                  {...form.register("name")}
+                />
+                {form.formState.errors.name && (
+                  <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Shield className="h-4 w-4 text-muted-foreground" />
+                <Label className="text-base font-semibold">{t('settings.permissions.title')}</Label>
+              </div>
+              <div className="space-y-4 pl-6">
+                {permissionLabels.map((permission) => (
+                  <div key={permission.key} className="flex items-start justify-between gap-4">
+                    <div className="flex-1">
+                      <Label htmlFor={permission.key} className="font-medium cursor-pointer">
+                        {t(permission.labelKey)}
+                      </Label>
+                      <p className="text-sm text-muted-foreground">{t(permission.descriptionKey)}</p>
+                    </div>
+                    <Switch
+                      id={permission.key}
+                      checked={form.watch(permission.key)}
+                      onCheckedChange={(checked) => form.setValue(permission.key, checked)}
+                      data-testid={`switch-${permission.key}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={handleCloseDialog} data-testid="button-cancel">
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" disabled={createUserMutation.isPending || updateUserMutation.isPending} data-testid="button-submit">
+                {(createUserMutation.isPending || updateUserMutation.isPending) ? t('common.saving') : (editingUser ? t('settings.users.updateUserButton') : t('settings.users.addUserButton'))}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+
         <AlertDialog open={!!deleteUserId} onOpenChange={(open) => !open && setDeleteUserId(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -461,6 +461,7 @@ export default function Settings() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+      </Dialog>
       </div>
     </div>
   );

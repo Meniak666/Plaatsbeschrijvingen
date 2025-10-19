@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { Plus, FileText, Edit, Trash2, Code, Image, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -83,6 +84,7 @@ export default function DocumentTemplates() {
       content: "",
       placeholders: null,
       settings: null,
+      isRequestable: false,
     },
   });
 
@@ -136,6 +138,7 @@ export default function DocumentTemplates() {
       content: template.content,
       placeholders: template.placeholders || null,
       settings: template.settings || null,
+      isRequestable: template.isRequestable || false,
     });
     setOpen(true);
   };
@@ -267,6 +270,31 @@ export default function DocumentTemplates() {
                       </FormItem>
                     )}
                   />
+                  {!isEmailTemplates && (
+                    <FormField
+                      control={form.control}
+                      name="isRequestable"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              data-testid="checkbox-is-requestable"
+                            />
+                          </FormControl>
+                          <div className="space-y-1 leading-none">
+                            <FormLabel>
+                              Can be requested from clients
+                            </FormLabel>
+                            <FormDescription>
+                              Mark this template as requestable so it can be sent to clients for document submission
+                            </FormDescription>
+                          </div>
+                        </FormItem>
+                      )}
+                    />
+                  )}
                   <DialogFooter>
                     <Button
                       type="button"

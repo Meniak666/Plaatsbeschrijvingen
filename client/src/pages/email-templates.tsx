@@ -149,17 +149,23 @@ export default function DocumentTemplates() {
   return (
     <div className="flex-1 overflow-auto">
       <div className="max-w-7xl mx-auto p-6 space-y-6">
-        <div>
-          <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-            {pageTitle}
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            {pageDescription}
-          </p>
-        </div>
-
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogContent className="max-w-3xl">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight" data-testid="text-page-title">
+              {pageTitle}
+            </h1>
+            <p className="text-muted-foreground mt-1">
+              {pageDescription}
+            </p>
+          </div>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={handleNew} data-testid="button-new-template">
+                <Plus className="h-4 w-4 mr-2" />
+                New Template
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl">
               <DialogHeader>
                 <DialogTitle>
                   {editingTemplate ? `Edit ${pageTitle.slice(0, -1)}` : `Create ${pageTitle.slice(0, -1)}`}
@@ -289,7 +295,8 @@ export default function DocumentTemplates() {
                 </form>
               </Form>
             </DialogContent>
-        </Dialog>
+          </Dialog>
+        </div>
 
         {isLoading ? (
           <div className="grid gap-6 md:grid-cols-2">
@@ -309,13 +316,9 @@ export default function DocumentTemplates() {
           <Card className="p-12 text-center">
             <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-xl font-semibold mb-2">No {templateType} templates yet</h3>
-            <p className="text-muted-foreground mb-6">
-              {pageDescription}
+            <p className="text-muted-foreground">
+              Get started by creating your first template using the button above.
             </p>
-            <Button onClick={handleNew} data-testid="button-new-template">
-              <Plus className="h-4 w-4 mr-2" />
-              New Template
-            </Button>
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-2">

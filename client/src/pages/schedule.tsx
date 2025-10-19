@@ -268,21 +268,45 @@ export default function Schedule() {
                   <FormField
                     control={form.control}
                     name="scheduledDate"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("schedule.scheduledDateTime")}</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="datetime-local"
-                            {...field}
-                            value={field.value ? new Date(field.value).toISOString().slice(0, 16) : ""}
-                            onChange={(e) => field.onChange(new Date(e.target.value).toISOString())}
-                            data-testid="input-scheduled-date"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    render={({ field }) => {
+                      // Convert ISO string to datetime-local format (YYYY-MM-DDTHH:mm)
+                      const getDatetimeLocalValue = (value: string | undefined) => {
+                        if (!value) return "";
+                        try {
+                          const date = new Date(value);
+                          if (isNaN(date.getTime())) return "";
+                          // Convert to local timezone and format for datetime-local input
+                          const offset = date.getTimezoneOffset();
+                          const localDate = new Date(date.getTime() - offset * 60 * 1000);
+                          return localDate.toISOString().slice(0, 16);
+                        } catch {
+                          return "";
+                        }
+                      };
+
+                      return (
+                        <FormItem>
+                          <FormLabel>{t("schedule.scheduledDateTime")}</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="datetime-local"
+                              value={getDatetimeLocalValue(field.value)}
+                              onChange={(e) => {
+                                const value = e.target.value;
+                                if (value) {
+                                  // Convert from datetime-local to ISO string
+                                  field.onChange(new Date(value).toISOString());
+                                } else {
+                                  field.onChange("");
+                                }
+                              }}
+                              data-testid="input-scheduled-date"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
                   />
                   <FormField
                     control={form.control}

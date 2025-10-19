@@ -20,6 +20,7 @@ import {
   scheduledSurveys,
   users,
   reportTemplates,
+  reportTemplateZones,
   reportTemplateBlocks,
   reportAssets,
   type Client,
@@ -58,6 +59,8 @@ import {
   type InsertUser,
   type ReportTemplate,
   type InsertReportTemplate,
+  type ReportTemplateZone,
+  type InsertReportTemplateZone,
   type ReportTemplateBlock,
   type InsertReportTemplateBlock,
   type ReportAsset,
@@ -176,6 +179,13 @@ export interface IStorage {
   createReportTemplate(template: InsertReportTemplate): Promise<ReportTemplate>;
   updateReportTemplate(id: string, template: Partial<InsertReportTemplate>): Promise<ReportTemplate | undefined>;
   deleteReportTemplate(id: string): Promise<void>;
+
+  // Report Template Zones
+  getReportTemplateZones(templateId: string): Promise<ReportTemplateZone[]>;
+  getReportTemplateZone(id: string): Promise<ReportTemplateZone | undefined>;
+  createReportTemplateZone(zone: InsertReportTemplateZone): Promise<ReportTemplateZone>;
+  updateReportTemplateZone(id: string, zone: Partial<InsertReportTemplateZone>): Promise<ReportTemplateZone | undefined>;
+  deleteReportTemplateZone(id: string): Promise<void>;
 
   // Report Template Blocks
   getReportTemplateBlocks(templateId: string): Promise<ReportTemplateBlock[]>;
@@ -729,6 +739,30 @@ export class DatabaseStorage implements IStorage {
 
   async deleteReportTemplate(id: string): Promise<void> {
     await db.delete(reportTemplates).where(eq(reportTemplates.id, id));
+  }
+
+  // Report Template Zones
+  async getReportTemplateZones(templateId: string): Promise<ReportTemplateZone[]> {
+    return await db.select().from(reportTemplateZones).where(eq(reportTemplateZones.templateId, templateId)).orderBy(reportTemplateZones.orderIndex);
+  }
+
+  async getReportTemplateZone(id: string): Promise<ReportTemplateZone | undefined> {
+    const [zone] = await db.select().from(reportTemplateZones).where(eq(reportTemplateZones.id, id));
+    return zone || undefined;
+  }
+
+  async createReportTemplateZone(insertZone: InsertReportTemplateZone): Promise<ReportTemplateZone> {
+    const [zone] = await db.insert(reportTemplateZones).values(insertZone).returning();
+    return zone;
+  }
+
+  async updateReportTemplateZone(id: string, updateData: Partial<InsertReportTemplateZone>): Promise<ReportTemplateZone | undefined> {
+    const [zone] = await db.update(reportTemplateZones).set(updateData).where(eq(reportTemplateZones.id, id)).returning();
+    return zone || undefined;
+  }
+
+  async deleteReportTemplateZone(id: string): Promise<void> {
+    await db.delete(reportTemplateZones).where(eq(reportTemplateZones.id, id));
   }
 
   // Report Template Blocks

@@ -386,6 +386,25 @@ export const reportTemplates = pgTable("report_templates", {
 export const reportTemplatesRelations = relations(reportTemplates, ({ many }) => ({
   blocks: many(reportTemplateBlocks),
   assets: many(reportAssets),
+  zones: many(reportTemplateZones),
+}));
+
+// Report Template Zones (Custom sections in report templates)
+export const reportTemplateZones = pgTable("report_template_zones", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").references(() => reportTemplates.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(), // Display name (e.g., "Header", "Executive Summary", "Findings")
+  zoneKey: text("zone_key").notNull(), // Unique key for this template (e.g., "header", "executiveSummary")
+  orderIndex: integer("order_index").notNull(), // Display order
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const reportTemplateZonesRelations = relations(reportTemplateZones, ({ one, many }) => ({
+  template: one(reportTemplates, {
+    fields: [reportTemplateZones.templateId],
+    references: [reportTemplates.id],
+  }),
+  blocks: many(reportTemplateBlocks),
 }));
 
 // Report Template Blocks (Individual building blocks in a report template)
@@ -394,7 +413,8 @@ export const reportTemplateBlocks = pgTable("report_template_blocks", {
   templateId: varchar("template_id").references(() => reportTemplates.id, { onDelete: "cascade" }).notNull(),
   type: text("type").notNull(), // logo, companyInfo, reportHeader, siteImage, contacts, text, reportData
   orderIndex: integer("order_index").notNull(),
-  layoutZone: text("layout_zone").notNull(), // topHeader, rightHeader, body, footer
+  layoutZone: text("layout_zone").notNull(), // References reportTemplateZones.zoneKey
+  alignment: text("alignment").default("left").notNull(), // left, center, right (for horizontal positioning)
   settings: jsonb("settings"), // Block-specific settings (e.g., image size, text formatting)
   content: jsonb("content"), // Block content (text, variable bindings, etc.)
   isLocked: boolean("is_locked").default(false).notNull(), // Prevent deletion/reordering
@@ -405,6 +425,10 @@ export const reportTemplateBlocksRelations = relations(reportTemplateBlocks, ({ 
   template: one(reportTemplates, {
     fields: [reportTemplateBlocks.templateId],
     references: [reportTemplates.id],
+  }),
+  zone: one(reportTemplateZones, {
+    fields: [reportTemplateBlocks.layoutZone],
+    references: [reportTemplateZones.zoneKey],
   }),
 }));
 
@@ -448,6 +472,7 @@ export const insertProjectSchema = createInsertSchema(projects).omit({ id: true,
   endDate: z.coerce.date().optional().nullable(),
 });
 export const insertReportTemplateSchema = createInsertSchema(reportTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZones).omit({ id: true, createdAt: true });
 export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true });
 export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });
 
@@ -488,6 +513,8 @@ export type Project = typeof projects.$inferSelect;
 export type InsertProject = z.infer<typeof insertProjectSchema>;
 export type ReportTemplate = typeof reportTemplates.$inferSelect;
 export type InsertReportTemplate = z.infer<typeof insertReportTemplateSchema>;
+export type ReportTemplateZone = typeof reportTemplateZones.$inferSelect;
+export type InsertReportTemplateZone = z.infer<typeof insertReportTemplateZoneSchema>;
 export type ReportTemplateBlock = typeof reportTemplateBlocks.$inferSelect;
 export type InsertReportTemplateBlock = z.infer<typeof insertReportTemplateBlockSchema>;
 export type ReportAsset = typeof reportAssets.$inferSelect;

@@ -27,6 +27,7 @@ import {
   insertScheduledSurveySchema,
   insertUserSchema,
   insertReportTemplateSchema,
+  insertReportTemplateZoneSchema,
   insertReportTemplateBlockSchema,
   insertReportAssetSchema,
 } from "@shared/schema";
@@ -70,7 +71,7 @@ const reportAssetUpload = multer({
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Only image files are allowed'), false);
+      cb(new Error('Only image files are allowed') as any, false);
     }
   },
 });
@@ -1445,6 +1446,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting report template:", error);
       res.status(500).json({ error: "Failed to delete report template" });
+    }
+  });
+
+  // Get zones for a template
+  app.get("/api/report-templates/:id/zones", async (req, res) => {
+    try {
+      const zones = await storage.getReportTemplateZones(req.params.id);
+      res.json(zones);
+    } catch (error) {
+      console.error("Error fetching template zones:", error);
+      res.status(500).json({ error: "Failed to fetch template zones" });
+    }
+  });
+
+  // Create a new zone for a template
+  app.post("/api/report-templates/:id/zones", async (req, res) => {
+    try {
+      const validatedData = insertReportTemplateZoneSchema.parse({
+        ...req.body,
+        templateId: req.params.id,
+      });
+      const zone = await storage.createReportTemplateZone(validatedData);
+      res.status(201).json(zone);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating template zone:", error);
+      res.status(500).json({ error: "Failed to create template zone" });
+    }
+  });
+
+  // Update a template zone
+  app.patch("/api/report-templates/:templateId/zones/:zoneId", async (req, res) => {
+    try {
+      const validatedData = insertReportTemplateZoneSchema.partial().parse(req.body);
+      const zone = await storage.updateReportTemplateZone(req.params.zoneId, validatedData);
+      if (!zone) {
+        return res.status(404).json({ error: "Template zone not found" });
+      }
+      res.json(zone);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating template zone:", error);
+      res.status(500).json({ error: "Failed to update template zone" });
+    }
+  });
+
+  // Delete a template zone
+  app.delete("/api/report-templates/:templateId/zones/:zoneId", async (req, res) => {
+    try {
+      await storage.deleteReportTemplateZone(req.params.zoneId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting template zone:", error);
+      res.status(500).json({ error: "Failed to delete template zone" });
     }
   });
 

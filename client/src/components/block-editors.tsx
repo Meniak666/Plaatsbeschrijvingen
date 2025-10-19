@@ -26,7 +26,9 @@ import {
 } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
 import { validateVariables } from "@/lib/utils";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ImageIcon } from "lucide-react";
+import { AssetLibrary } from "@/components/asset-library";
+import { useParams } from "wouter";
 
 interface Block {
   id: string;
@@ -117,6 +119,12 @@ const logoContentSchema = z.object({
 });
 
 export function LogoBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
+  const { id: templateId } = useParams<{ id: string }>();
+  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
+  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
+    block.content?.logoUrl || null
+  );
+
   const form = useForm({
     resolver: zodResolver(logoSettingsSchema),
     defaultValues: {
@@ -126,16 +134,70 @@ export function LogoBlockEditor({ block, onUpdate, isPending }: BlockEditorProps
     },
   });
 
+  const handleSelectAsset = (asset: any) => {
+    const imageUrl = `/${asset.filePath}`;
+    setSelectedImageUrl(imageUrl);
+    onUpdate(block.id, block.settings || {}, { logoUrl: imageUrl });
+    setAssetLibraryOpen(false);
+  };
+
   const onSubmit = (data: z.infer<typeof logoSettingsSchema>) => {
-    onUpdate(block.id, data, block.content || {});
+    onUpdate(block.id, data, { logoUrl: selectedImageUrl || "" });
   };
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="p-3 bg-muted rounded-md text-sm text-muted-foreground">
-          Note: Image upload functionality will be available once asset management is implemented.
+        {/* Image Selection */}
+        <div className="space-y-2">
+          <Label>Logo Image</Label>
+          {selectedImageUrl ? (
+            <div className="border rounded-md p-4 bg-muted/30">
+              <img 
+                src={selectedImageUrl} 
+                alt="Selected logo" 
+                className="max-h-32 mx-auto mb-3 object-contain"
+              />
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => setAssetLibraryOpen(true)}
+                  data-testid="button-change-logo"
+                >
+                  Change Image
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedImageUrl(null);
+                    onUpdate(block.id, block.settings || {}, { logoUrl: "" });
+                  }}
+                  data-testid="button-remove-logo"
+                >
+                  Remove
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => setAssetLibraryOpen(true)}
+              data-testid="button-browse-logo"
+            >
+              <ImageIcon className="h-4 w-4 mr-2" />
+              Browse Images
+            </Button>
+          )}
         </div>
+        
+        <Separator />
         <FormField
           control={form.control}
           name="size"
@@ -201,6 +263,16 @@ export function LogoBlockEditor({ block, onUpdate, isPending }: BlockEditorProps
           Save Changes
         </Button>
       </form>
+
+      {/* Asset Library Dialog */}
+      {templateId && (
+        <AssetLibrary
+          templateId={templateId}
+          onSelectAsset={handleSelectAsset}
+          open={assetLibraryOpen}
+          onOpenChange={setAssetLibraryOpen}
+        />
+      )}
     </Form>
   );
 }
@@ -615,6 +687,12 @@ const siteImageSettingsSchema = z.object({
 });
 
 export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
+  const { id: templateId } = useParams<{ id: string }>();
+  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
+  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(
+    block.content?.imageUrl || null
+  );
+
   const form = useForm({
     resolver: zodResolver(siteImageSettingsSchema),
     defaultValues: {
@@ -623,16 +701,70 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
     },
   });
 
+  const handleSelectAsset = (asset: any) => {
+    const imageUrl = `/${asset.filePath}`;
+    setSelectedImageUrl(imageUrl);
+    onUpdate(block.id, block.settings || {}, { imageUrl });
+    setAssetLibraryOpen(false);
+  };
+
   const onSubmit = (data: z.infer<typeof siteImageSettingsSchema>) => {
-    onUpdate(block.id, data, block.content || {});
+    onUpdate(block.id, data, { imageUrl: selectedImageUrl || "" });
   };
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="p-3 bg-muted rounded-md text-sm text-muted-foreground">
-          Site images will be automatically pulled from survey subsection photos when generating reports
+        {/* Image Selection */}
+        <div className="space-y-2">
+          <Label>Site Image</Label>
+          {selectedImageUrl ? (
+            <div className="border rounded-md p-4 bg-muted/30">
+              <img 
+                src={selectedImageUrl} 
+                alt="Selected site image" 
+                className="max-h-48 w-full object-cover rounded mb-3"
+              />
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => setAssetLibraryOpen(true)}
+                  data-testid="button-change-siteimage"
+                >
+                  Change Image
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedImageUrl(null);
+                    onUpdate(block.id, block.settings || {}, { imageUrl: "" });
+                  }}
+                  data-testid="button-remove-siteimage"
+                >
+                  Remove
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => setAssetLibraryOpen(true)}
+              data-testid="button-browse-siteimage"
+            >
+              <ImageIcon className="h-4 w-4 mr-2" />
+              Browse Images
+            </Button>
+          )}
         </div>
+
+        <Separator />
 
         <FormField
           control={form.control}
@@ -677,6 +809,16 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
           Save Changes
         </Button>
       </form>
+
+      {/* Asset Library Dialog */}
+      {templateId && (
+        <AssetLibrary
+          templateId={templateId}
+          onSelectAsset={handleSelectAsset}
+          open={assetLibraryOpen}
+          onOpenChange={setAssetLibraryOpen}
+        />
+      )}
     </Form>
   );
 }

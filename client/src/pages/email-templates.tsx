@@ -261,7 +261,7 @@ export default function DocumentTemplates() {
                           />
                         </FormControl>
                         <FormDescription>
-                          Available placeholders: {"{{client_name}}"}, {"{{contact_name}}"}, {"{{survey_date}}"}, {"{{survey_score}}"}, {"{{company_logo}}"}, {"{{company_address}}"}
+                          Available placeholders: {"{{client_name}}"}, {"{{contact_name}}"}, {"{{project_name}}"}, {"{{report_number}}"}, {"{{user_name}}"}, {"{{survey_date}}"}, {"{{survey_score}}"}, {"{{company_logo}}"}, {"{{company_address}}"}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

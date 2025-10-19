@@ -48,7 +48,7 @@
   "dashboard": {
     "title": "Tableau de bord",
     "subtitle": "Aperçu de votre système de gestion des rapports de sécurité",
-    "totalClients": "Total des clients",
+    "totalClients": "Total des projets",
     "surveyTemplates": "Modèles de rapportage",
     "completedSurveys": "Rapports terminés",
     "scheduledSurveys": "Rapports planifiés",

@@ -48,7 +48,7 @@
   "dashboard": {
     "title": "Dashboard",
     "subtitle": "Overview of your safety report management system",
-    "totalClients": "Total Clients",
+    "totalClients": "Total Projects",
     "surveyTemplates": "Reports Templates",
     "completedSurveys": "Completed Reports",
     "scheduledSurveys": "Scheduled Reports",

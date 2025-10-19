@@ -182,7 +182,15 @@
     "projectUpdated": "Project succesvol bijgewerkt",
     "projectDeleted": "Project succesvol verwijderd",
     "createProject": "Project aanmaken",
-    "updateProject": "Project bijwerken"
+    "updateProject": "Project bijwerken",
+    "scheduleType": "Schema type",
+    "selectScheduleType": "Selecteer schema type",
+    "scheduleNone": "Geen planning",
+    "scheduleWeekly": "Wekelijks",
+    "scheduleBiweekly": "Tweewekelijks",
+    "scheduleMonthly": "Maandelijks",
+    "scheduleFixed": "Vast aantal rapporten",
+    "scheduleCount": "Aantal rapporten"
   },
   "contacts": {
     "title": "Contacten",

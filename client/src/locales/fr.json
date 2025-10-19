@@ -182,7 +182,15 @@
     "projectUpdated": "Projet mis à jour avec succès",
     "projectDeleted": "Projet supprimé avec succès",
     "createProject": "Créer un projet",
-    "updateProject": "Mettre à jour le projet"
+    "updateProject": "Mettre à jour le projet",
+    "scheduleType": "Type de planification",
+    "selectScheduleType": "Sélectionner un type de planification",
+    "scheduleNone": "Aucune planification",
+    "scheduleWeekly": "Hebdomadaire",
+    "scheduleBiweekly": "Bihebdomadaire",
+    "scheduleMonthly": "Mensuel",
+    "scheduleFixed": "Nombre fixe de rapports",
+    "scheduleCount": "Nombre de rapports"
   },
   "contacts": {
     "title": "Contacts",

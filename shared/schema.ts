@@ -56,6 +56,8 @@ export const projects = pgTable("projects", {
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
+  scheduleType: text("schedule_type").default("none"),
+  scheduleCount: integer("schedule_count"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

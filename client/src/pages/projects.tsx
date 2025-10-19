@@ -61,6 +61,8 @@ type Project = {
   endDate: Date | null;
   clientId: string;
   templateId: string | null;
+  scheduleType: string | null;
+  scheduleCount: number | null;
   createdAt: Date;
   client?: Client;
   template?: SurveyTemplate;
@@ -96,8 +98,12 @@ export default function Projects() {
       endDate: undefined,
       clientId: "",
       templateId: "",
+      scheduleType: "none",
+      scheduleCount: undefined,
     },
   });
+
+  const scheduleType = form.watch("scheduleType");
 
   const createMutation = useMutation({
     mutationFn: (data: InsertProject) => apiRequest("POST", "/api/projects", data),
@@ -164,6 +170,8 @@ export default function Projects() {
       startDate: data.startDate || null,
       endDate: data.endDate || null,
       templateId: data.templateId || null,
+      scheduleType: data.scheduleType || "none",
+      scheduleCount: data.scheduleType === "fixed" ? data.scheduleCount || null : null,
     };
 
     if (editingProject) {
@@ -184,6 +192,8 @@ export default function Projects() {
       endDate: project.endDate ? new Date(project.endDate) : undefined,
       clientId: project.clientId,
       templateId: project.templateId || "",
+      scheduleType: project.scheduleType || "none",
+      scheduleCount: project.scheduleCount || undefined,
     });
     setOpen(true);
   };
@@ -396,6 +406,57 @@ export default function Projects() {
                         </FormItem>
                       )}
                     />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="scheduleType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>{t("projects.scheduleType")}</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value || "none"}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-schedule-type">
+                                <SelectValue placeholder={t("projects.selectScheduleType")} />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="none" data-testid="option-schedule-none">{t("projects.scheduleNone")}</SelectItem>
+                              <SelectItem value="weekly" data-testid="option-schedule-weekly">{t("projects.scheduleWeekly")}</SelectItem>
+                              <SelectItem value="biweekly" data-testid="option-schedule-biweekly">{t("projects.scheduleBiweekly")}</SelectItem>
+                              <SelectItem value="monthly" data-testid="option-schedule-monthly">{t("projects.scheduleMonthly")}</SelectItem>
+                              <SelectItem value="fixed" data-testid="option-schedule-fixed">{t("projects.scheduleFixed")}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    {scheduleType === "fixed" && (
+                      <FormField
+                        control={form.control}
+                        name="scheduleCount"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>{t("projects.scheduleCount")}</FormLabel>
+                            <FormControl>
+                              <Input 
+                                type="number" 
+                                min="1"
+                                placeholder="5" 
+                                {...field}
+                                value={field.value ?? ""}
+                                onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : undefined)}
+                                data-testid="input-schedule-count" 
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
                   </div>
 
                   <FormField

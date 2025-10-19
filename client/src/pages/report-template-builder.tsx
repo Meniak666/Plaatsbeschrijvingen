@@ -470,17 +470,49 @@ export default function ReportTemplateBuilder() {
                   
                   if (zoneBlocks.length === 0) return null;
                   
+                  // Group blocks by alignment (matching PDF generator logic)
+                  const leftBlocks = zoneBlocks.filter((b: any) => b.alignment === "left" || !b.alignment);
+                  const centerBlocks = zoneBlocks.filter((b: any) => b.alignment === "center");
+                  const rightBlocks = zoneBlocks.filter((b: any) => b.alignment === "right");
+                  
                   return (
                     <div key={zone.id} className="space-y-3">
                       <div className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
                         {zone.label}
                       </div>
-                      <div className="space-y-4">
-                        {zoneBlocks.map((block: any) => (
-                          <div key={block.id} className="p-4 border rounded-md">
-                            <BlockPreview block={block} reportData={previewData.data} />
+                      <div className="flex gap-6 items-start">
+                        {/* Left Column */}
+                        {leftBlocks.length > 0 && (
+                          <div className="flex-1 space-y-4">
+                            {leftBlocks.map((block: any) => (
+                              <div key={block.id} className="p-4 border rounded-md">
+                                <BlockPreview block={block} reportData={previewData.data} />
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
+                        
+                        {/* Center Column */}
+                        {centerBlocks.length > 0 && (
+                          <div className="flex-1 space-y-4">
+                            {centerBlocks.map((block: any) => (
+                              <div key={block.id} className="p-4 border rounded-md text-center">
+                                <BlockPreview block={block} reportData={previewData.data} />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        
+                        {/* Right Column */}
+                        {rightBlocks.length > 0 && (
+                          <div className="flex-1 space-y-4">
+                            {rightBlocks.map((block: any) => (
+                              <div key={block.id} className="p-4 border rounded-md text-right">
+                                <BlockPreview block={block} reportData={previewData.data} />
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

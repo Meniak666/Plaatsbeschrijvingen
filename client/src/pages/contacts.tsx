@@ -181,10 +181,19 @@ export default function Contacts() {
   });
 
   const onSubmit = (data: InsertContact) => {
+    // Convert empty strings to undefined for optional fields
+    const cleanedData = {
+      ...data,
+      clientId: data.clientId || undefined,
+      email: data.email || undefined,
+      phone: data.phone || undefined,
+      role: data.role || undefined,
+    };
+    
     if (editingContact) {
-      updateMutation.mutate({ id: editingContact.id, data });
+      updateMutation.mutate({ id: editingContact.id, data: cleanedData });
     } else {
-      createMutation.mutate(data);
+      createMutation.mutate(cleanedData);
     }
   };
 

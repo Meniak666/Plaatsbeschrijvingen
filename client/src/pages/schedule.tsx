@@ -521,11 +521,9 @@ export default function Schedule() {
                         />
                         
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2 items-center text-sm">
-                          <div className="flex items-center gap-2">
-                            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                            <span className="font-medium">
-                              {format(new Date(survey.scheduledDate), "MMM d, yyyy")}
-                            </span>
+                          <div className="truncate">
+                            <span className="text-muted-foreground">Address: </span>
+                            {survey.project?.address || 'N/A'}
                           </div>
                           
                           <div className="truncate">
@@ -538,9 +536,11 @@ export default function Schedule() {
                             {survey.project?.number || survey.project?.name || 'N/A'}
                           </div>
                           
-                          <div className="truncate">
-                            <span className="text-muted-foreground">Address: </span>
-                            {survey.project?.address || 'N/A'}
+                          <div className="flex items-center gap-2">
+                            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+                            <span className="font-medium">
+                              {format(new Date(survey.scheduledDate), "MMM d, yyyy")}
+                            </span>
                           </div>
                         </div>
 

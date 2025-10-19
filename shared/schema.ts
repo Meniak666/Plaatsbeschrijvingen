@@ -363,6 +363,7 @@ export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
+  address: text("address"),
   passwordHash: text("password_hash"),
   invitationStatus: text("invitation_status").default("pending").notNull(),
   invitedAt: timestamp("invited_at").defaultNow().notNull(),

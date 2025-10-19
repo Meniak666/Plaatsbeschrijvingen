@@ -1899,8 +1899,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Download PDF preview with sample data
-  app.post("/api/report-templates/:id/download-preview", async (req, res) => {
+  // Download PDF preview with sample data (shared handler)
+  const downloadPDFPreview = async (req: any, res: any) => {
     try {
       const template = await storage.getReportTemplate(req.params.id);
       if (!template) {
@@ -1928,7 +1928,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error generating PDF preview:", error);
       res.status(500).json({ error: "Failed to generate PDF preview" });
     }
-  });
+  };
+
+  // Support both GET and POST for PDF download
+  app.get("/api/report-templates/:id/download-preview", downloadPDFPreview);
+  app.post("/api/report-templates/:id/download-preview", downloadPDFPreview);
 
   // Generate a report with provided data
   const generateReportSchema = z.object({

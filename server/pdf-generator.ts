@@ -1,5 +1,9 @@
 import puppeteer from 'puppeteer';
+import { exec } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { GeneratedReport } from './report-generator.js';
+
+const execAsync = promisify(exec);
 
 /**
  * Converts report blocks to HTML for PDF rendering
@@ -21,10 +25,12 @@ function generateReportHTML(report: GeneratedReport): string {
   });
   
   // Group blocks by alignment within each zone
+  // Check both block.alignment and block.settings.alignment
   const groupByAlignment = (zoneBlocks: any[]) => {
-    const left = zoneBlocks.filter(b => (b as any).alignment === "left" || !(b as any).alignment);
-    const center = zoneBlocks.filter(b => (b as any).alignment === "center");
-    const right = zoneBlocks.filter(b => (b as any).alignment === "right");
+    const getAlignment = (b: any) => b.alignment || b.settings?.alignment || "left";
+    const left = zoneBlocks.filter(b => getAlignment(b) === "left");
+    const center = zoneBlocks.filter(b => getAlignment(b) === "center");
+    const right = zoneBlocks.filter(b => getAlignment(b) === "right");
     return { left, center, right };
   };
   
@@ -265,9 +271,19 @@ function generateReportHTML(report: GeneratedReport): string {
 export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   const html = generateReportHTML(report);
   
-  // Launch Puppeteer browser
+  // Find the Chromium binary path installed by Nix
+  let chromiumPath: string | undefined;
+  try {
+    const { stdout } = await execAsync('which chromium');
+    chromiumPath = stdout.trim();
+  } catch (error) {
+    console.warn('Could not find chromium via which command, falling back to default');
+  }
+  
+  // Launch Puppeteer browser with system Chromium
   const browser = await puppeteer.launch({
     headless: true,
+    executablePath: chromiumPath,
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',

@@ -471,9 +471,11 @@ export default function ReportTemplateBuilder() {
                   if (zoneBlocks.length === 0) return null;
                   
                   // Group blocks by alignment (matching PDF generator logic)
-                  const leftBlocks = zoneBlocks.filter((b: any) => b.alignment === "left" || !b.alignment);
-                  const centerBlocks = zoneBlocks.filter((b: any) => b.alignment === "center");
-                  const rightBlocks = zoneBlocks.filter((b: any) => b.alignment === "right");
+                  // Check both block.alignment and block.settings.alignment
+                  const getAlignment = (b: any) => b.alignment || b.settings?.alignment || "left";
+                  const leftBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "left");
+                  const centerBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "center");
+                  const rightBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "right");
                   
                   return (
                     <div key={zone.id} className="space-y-3">

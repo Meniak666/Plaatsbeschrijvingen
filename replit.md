@@ -23,6 +23,7 @@ SafetyPro follows a Linear/Productivity Tool design pattern with a professional 
 - **Survey Execution:** Supports text selection, photo uploads per subsection, and custom notes.
 - **Automated Scoring:** Weighted scoring based on selected texts.
 - **Document Templates:** Customizable templates for reports, emails, and PDFs with dynamic placeholders.
+- **Visual Report Template Builder:** NEW - Block-based PDF report builder with drag-and-drop interface, variable substitution ({{variable}} syntax), and server-side PDF generation. Supports 7 block types (logo, companyInfo, reportHeader, siteImage, contacts, text, reportData) organized in ordered zones (header, body, footer).
 - **Email Integration:** Transactional email system powered by Resend for user invitations and notifications, utilizing mobile-responsive HTML templates.
 - **User Management:** Granular role-based permissions and email invitations with temporary passwords.
 - **Contact Management:** CSV import functionality with validation.
@@ -42,10 +43,44 @@ SafetyPro follows a Linear/Productivity Tool design pattern with a professional 
 - **Dashboard:** Real-time statistics and analytics.
 
 **System Design Choices:**
-- **Database Schema:** Designed to support clients, projects, contacts, hierarchical survey templates (`survey_templates`, `template_subjects`, `template_subsections`, `template_texts`), surveys (`surveys`, `survey_subsection_responses`), document templates, documents, upload links, scheduled surveys, and users.
-- **API Endpoints:** Comprehensive RESTful API for all core functionalities, including specialized endpoints for bulk operations (e.g., contact import) and email sending.
+- **Database Schema:** Designed to support clients, projects, contacts, hierarchical survey templates (`survey_templates`, `template_subjects`, `template_subsections`, `template_texts`), surveys (`surveys`, `survey_subsection_responses`), document templates, documents, upload links, scheduled surveys, users, and visual report templates (`report_templates`, `report_template_blocks`, `report_assets`).
+- **API Endpoints:** Comprehensive RESTful API for all core functionalities, including specialized endpoints for bulk operations (e.g., contact import), email sending, and report template management.
 - **Project Structure:** Clear separation of concerns with `client/`, `server/`, and `shared/` directories.
 - **Development Environment:** Vite for frontend development with HMR, Express for backend.
+
+## Recent Changes (October 19, 2025)
+
+### Visual Report Template Builder - Phase 1-3 Complete
+**Feature:** Block-based visual PDF report template builder with variable substitution and server-side generation.
+
+**Completed:**
+1. **Database Schema** (Phase 1):
+   - `report_templates`: Stores report template metadata (name, description, defaultLocale, allowedVariables)
+   - `report_template_blocks`: Stores individual blocks with type, zone, order, and configuration
+   - `report_assets`: Stores uploaded images and logos for use in templates
+   - 7 block types: logo, companyInfo, reportHeader, siteImage, contacts, text, reportData
+   - 3 zones: header, body, footer
+
+2. **Backend API** (Phase 2):
+   - Storage interface methods: getAllReportTemplates, getReportTemplateById, createReportTemplate, updateReportTemplate, deleteReportTemplate, getBlocksByTemplateId, createBlock, updateBlock, deleteBlock, getReportAssetsByTemplateId, createReportAsset
+   - RESTful API routes: GET/POST /api/report-templates, GET/PATCH/DELETE /api/report-templates/:id, GET/POST /api/report-templates/:templateId/blocks, PATCH/DELETE /api/report-templates/:templateId/blocks/:blockId, GET/POST /api/report-templates/:templateId/assets
+
+3. **Report Templates Management Page** (Phase 3 - Task 4):
+   - List view showing all report templates with cards
+   - Create/Edit dialog with form validation
+   - Delete confirmation dialog
+   - Multi-language support (EN, FR, NL)
+   - "Open Builder" button on each template (navigates to builder - to be implemented)
+   - Proper mutation handling with JSON response parsing
+   - End-to-end tested and verified (create, edit, delete flows)
+
+**In Progress:**
+- Phase 3 Tasks 5-6: Visual template builder UI with drag-and-drop blocks and block-specific editors
+
+**Pending:**
+- Phase 4: Dynamic data integration and variable substitution
+- Phase 5: Server-side PDF generation using Playwright/Puppeteer
+- Phase 6: Integration with survey completion workflow
 
 ## External Dependencies
 - **PostgreSQL (Neon):** Primary database for all application data.

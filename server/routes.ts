@@ -1451,9 +1451,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Validate variables in content if content is being updated
       if (validatedData.content) {
         const { validateBlockContent } = await import('./utils.js');
+        const allowedVars = Array.isArray(template.allowedVariables) 
+          ? template.allowedVariables 
+          : [];
         const validation = validateBlockContent(
           validatedData.content,
-          template.allowedVariables || []
+          allowedVars
         );
         
         if (!validation.isValid) {

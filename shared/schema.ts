@@ -371,6 +371,61 @@ export const users = pgTable("users", {
   canScheduleSurveys: boolean("can_schedule_surveys").default(false).notNull(),
 });
 
+// Report Templates (Visual PDF report builder)
+export const reportTemplates = pgTable("report_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  defaultLocale: text("default_locale").default("en").notNull(),
+  thumbnailUrl: text("thumbnail_url"),
+  allowedVariables: jsonb("allowed_variables"), // Array of allowed variable keys
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const reportTemplatesRelations = relations(reportTemplates, ({ many }) => ({
+  blocks: many(reportTemplateBlocks),
+  assets: many(reportAssets),
+}));
+
+// Report Template Blocks (Individual building blocks in a report template)
+export const reportTemplateBlocks = pgTable("report_template_blocks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").references(() => reportTemplates.id, { onDelete: "cascade" }).notNull(),
+  type: text("type").notNull(), // logo, companyInfo, reportHeader, siteImage, contacts, text, reportData
+  orderIndex: integer("order_index").notNull(),
+  layoutZone: text("layout_zone").notNull(), // topHeader, rightHeader, body, footer
+  settings: jsonb("settings"), // Block-specific settings (e.g., image size, text formatting)
+  content: jsonb("content"), // Block content (text, variable bindings, etc.)
+  isLocked: boolean("is_locked").default(false).notNull(), // Prevent deletion/reordering
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const reportTemplateBlocksRelations = relations(reportTemplateBlocks, ({ one }) => ({
+  template: one(reportTemplates, {
+    fields: [reportTemplateBlocks.templateId],
+    references: [reportTemplates.id],
+  }),
+}));
+
+// Report Assets (Uploaded images and resources for report templates)
+export const reportAssets = pgTable("report_assets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").references(() => reportTemplates.id, { onDelete: "cascade" }).notNull(),
+  type: text("type").notNull(), // image, logo
+  url: text("url").notNull(),
+  filename: text("filename").notNull(),
+  metadata: jsonb("metadata"), // Width, height, file size, etc.
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const reportAssetsRelations = relations(reportAssets, ({ one }) => ({
+  template: one(reportTemplates, {
+    fields: [reportAssets.templateId],
+    references: [reportTemplates.id],
+  }),
+}));
+
 // Insert schemas
 export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true });
 export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true });
@@ -392,6 +447,9 @@ export const insertProjectSchema = createInsertSchema(projects).omit({ id: true,
   startDate: z.coerce.date().optional().nullable(),
   endDate: z.coerce.date().optional().nullable(),
 });
+export const insertReportTemplateSchema = createInsertSchema(reportTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true });
+export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -428,3 +486,9 @@ export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type Project = typeof projects.$inferSelect;
 export type InsertProject = z.infer<typeof insertProjectSchema>;
+export type ReportTemplate = typeof reportTemplates.$inferSelect;
+export type InsertReportTemplate = z.infer<typeof insertReportTemplateSchema>;
+export type ReportTemplateBlock = typeof reportTemplateBlocks.$inferSelect;
+export type InsertReportTemplateBlock = z.infer<typeof insertReportTemplateBlockSchema>;
+export type ReportAsset = typeof reportAssets.$inferSelect;
+export type InsertReportAsset = z.infer<typeof insertReportAssetSchema>;

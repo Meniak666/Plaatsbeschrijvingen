@@ -40,6 +40,133 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
 });
 
+// Helper function to check if a date is a weekday
+function isWeekday(date: Date): boolean {
+  const day = date.getDay();
+  return day !== 0 && day !== 6; // 0 = Sunday, 6 = Saturday
+}
+
+// Helper function to get next weekday
+function getNextWeekday(date: Date): Date {
+  const nextDate = new Date(date);
+  do {
+    nextDate.setDate(nextDate.getDate() + 1);
+  } while (!isWeekday(nextDate));
+  return nextDate;
+}
+
+// Helper function to generate scheduled survey dates
+function generateScheduledDates(
+  startDate: Date,
+  endDate: Date,
+  scheduleType: string,
+  scheduleCount?: number | null
+): Date[] {
+  const dates: Date[] = [];
+  
+  if (!startDate || !endDate || scheduleType === "none") {
+    return dates;
+  }
+
+  // Ensure start date is a weekday
+  let currentDate = new Date(startDate);
+  if (!isWeekday(currentDate)) {
+    currentDate = getNextWeekday(currentDate);
+  }
+
+  const end = new Date(endDate);
+
+  if (scheduleType === "fixed" && scheduleCount && scheduleCount > 0) {
+    // For a single report, just use the start date
+    if (scheduleCount === 1) {
+      dates.push(new Date(currentDate));
+    } else {
+      // Calculate total weekdays between start and end
+      let weekdaysCount = 0;
+      let tempDate = new Date(currentDate);
+      while (tempDate <= end) {
+        if (isWeekday(tempDate)) {
+          weekdaysCount++;
+        }
+        tempDate.setDate(tempDate.getDate() + 1);
+      }
+      
+      // If we don't have enough weekdays, use all available weekdays
+      if (weekdaysCount <= scheduleCount) {
+        let tempDate = new Date(currentDate);
+        while (tempDate <= end && dates.length < scheduleCount) {
+          if (isWeekday(tempDate)) {
+            dates.push(new Date(tempDate));
+          }
+          tempDate.setDate(tempDate.getDate() + 1);
+        }
+      } else {
+        // Distribute evenly across weekdays
+        const interval = Math.floor((weekdaysCount - 1) / (scheduleCount - 1));
+        let weekdayCounter = 0;
+        
+        dates.push(new Date(currentDate)); // Add first date
+        let tempDate = new Date(currentDate);
+        
+        for (let i = 1; i < scheduleCount - 1; i++) {
+          // Skip to next scheduled weekday
+          let targetWeekday = (i * interval);
+          weekdayCounter = 0;
+          tempDate = new Date(currentDate);
+          
+          while (weekdayCounter < targetWeekday && tempDate <= end) {
+            tempDate.setDate(tempDate.getDate() + 1);
+            if (isWeekday(tempDate)) {
+              weekdayCounter++;
+            }
+          }
+          
+          if (tempDate <= end) {
+            dates.push(new Date(tempDate));
+          }
+        }
+        
+        // Add the last date at the end (or closest weekday before end)
+        let lastDate = new Date(end);
+        if (!isWeekday(lastDate)) {
+          // Go back to find previous weekday
+          while (!isWeekday(lastDate) && lastDate > currentDate) {
+            lastDate.setDate(lastDate.getDate() - 1);
+          }
+        }
+        if (lastDate > currentDate && dates.length < scheduleCount) {
+          dates.push(new Date(lastDate));
+        }
+      }
+    }
+  } else {
+    // For weekly, biweekly, monthly schedules
+    let daysToAdd = 7; // Default to weekly
+    if (scheduleType === "biweekly") {
+      daysToAdd = 14;
+    } else if (scheduleType === "monthly") {
+      daysToAdd = 30; // Approximate month
+    }
+
+    while (currentDate <= end) {
+      dates.push(new Date(currentDate));
+      
+      // Add the interval
+      let nextDate = new Date(currentDate);
+      nextDate.setDate(nextDate.getDate() + daysToAdd);
+      
+      // Ensure next date is a weekday
+      if (!isWeekday(nextDate)) {
+        nextDate = getNextWeekday(nextDate);
+      }
+      
+      currentDate = nextDate;
+    }
+  }
+
+  return dates;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Statistics
   app.get("/api/stats", async (_req, res) => {
@@ -263,6 +390,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const project = await storage.createProject(data);
+      
+      // Generate scheduled surveys if scheduling is configured
+      if (
+        data.scheduleType && 
+        data.scheduleType !== "none" && 
+        data.startDate && 
+        data.endDate && 
+        data.templateId
+      ) {
+        const scheduledDates = generateScheduledDates(
+          new Date(data.startDate),
+          new Date(data.endDate),
+          data.scheduleType,
+          data.scheduleCount
+        );
+        
+        // Create scheduled surveys for each date
+        for (const scheduledDate of scheduledDates) {
+          await storage.createScheduledSurvey({
+            templateId: data.templateId,
+            clientId: data.clientId,
+            scheduledDate,
+            status: "pending",
+          });
+        }
+      }
+      
       res.status(201).json(project);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1021,8 +1175,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await sendSurveyNotificationEmail(
         recipientEmail,
         client.name,
-        survey.date,
-        survey.score || 0,
+        survey.date.toISOString(),
+        Number(survey.score) || 0,
         survey.id
       );
       

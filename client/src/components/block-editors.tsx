@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -24,6 +25,8 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
+import { validateVariables } from "@/lib/utils";
+import { AlertCircle } from "lucide-react";
 
 interface Block {
   id: string;
@@ -75,6 +78,28 @@ function VariablePicker({ variables, onInsert }: { variables: string[]; onInsert
       <p className="text-xs text-muted-foreground mt-2">
         Click to copy to clipboard
       </p>
+    </div>
+  );
+}
+
+// Variable Validation Alert Component
+function VariableValidationAlert({ invalidVariables }: { invalidVariables: string[] }) {
+  if (!invalidVariables || invalidVariables.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="flex gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-md" data-testid="alert-invalid-variables">
+      <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
+      <div className="flex-1">
+        <p className="text-sm font-semibold text-destructive">Invalid Variables Detected</p>
+        <p className="text-xs text-destructive/80 mt-1">
+          The following variables are not allowed: {invalidVariables.map(v => `{{${v}}}`).join(", ")}
+        </p>
+        <p className="text-xs text-destructive/70 mt-1">
+          Please use only the allowed variables shown above.
+        </p>
+      </div>
     </div>
   );
 }
@@ -202,7 +227,13 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
     },
   });
 
+  const textValue = form.watch("text");
+  const validation = validateVariables(textValue || "", allowedVariables);
+
   const onSubmit = (data: z.infer<typeof textSettingsSchema & typeof textContentSchema>) => {
+    if (!validation.isValid) {
+      return;
+    }
     const { text, ...settings } = data;
     onUpdate(block.id, settings, { text });
   };
@@ -233,6 +264,8 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
             </FormItem>
           )}
         />
+
+        <VariableValidationAlert invalidVariables={validation.invalidVariables} />
 
         <Separator />
 
@@ -305,7 +338,11 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
           )}
         />
 
-        <Button type="submit" disabled={isPending} data-testid="button-save-text">
+        <Button 
+          type="submit" 
+          disabled={isPending || !validation.isValid} 
+          data-testid="button-save-text"
+        >
           Save Changes
         </Button>
       </form>
@@ -332,7 +369,22 @@ export function ReportHeaderBlockEditor({ block, onUpdate, isPending, allowedVar
     },
   });
 
+  const titleValue = form.watch("title");
+  const subtitleValue = form.watch("subtitle");
+  
+  const titleValidation = validateVariables(titleValue || "", allowedVariables);
+  const subtitleValidation = validateVariables(subtitleValue || "", allowedVariables);
+  
+  const allInvalidVariables = [
+    ...titleValidation.invalidVariables,
+    ...subtitleValidation.invalidVariables
+  ];
+  const hasInvalidVariables = allInvalidVariables.length > 0;
+
   const onSubmit = (data: z.infer<typeof reportHeaderContentSchema>) => {
+    if (hasInvalidVariables) {
+      return;
+    }
     onUpdate(block.id, block.settings || {}, data);
   };
 
@@ -372,6 +424,8 @@ export function ReportHeaderBlockEditor({ block, onUpdate, isPending, allowedVar
           )}
         />
 
+        <VariableValidationAlert invalidVariables={allInvalidVariables} />
+
         <div className="space-y-3">
           <FormField
             control={form.control}
@@ -410,7 +464,11 @@ export function ReportHeaderBlockEditor({ block, onUpdate, isPending, allowedVar
           />
         </div>
 
-        <Button type="submit" disabled={isPending} data-testid="button-save-header">
+        <Button 
+          type="submit" 
+          disabled={isPending || hasInvalidVariables} 
+          data-testid="button-save-header"
+        >
           Save Changes
         </Button>
       </form>
@@ -439,7 +497,21 @@ export function CompanyInfoBlockEditor({ block, onUpdate, isPending, allowedVari
     },
   });
 
+  const companyNameValue = form.watch("companyName");
+  const addressValue = form.watch("address");
+  const phoneValue = form.watch("phone");
+  const emailValue = form.watch("email");
+  const websiteValue = form.watch("website");
+  
+  const allFieldsText = [companyNameValue, addressValue, phoneValue, emailValue, websiteValue]
+    .filter(Boolean)
+    .join(" ");
+  const validation = validateVariables(allFieldsText, allowedVariables);
+
   const onSubmit = (data: z.infer<typeof companyInfoContentSchema>) => {
+    if (!validation.isValid) {
+      return;
+    }
     onUpdate(block.id, block.settings || {}, data);
   };
 
@@ -522,7 +594,13 @@ export function CompanyInfoBlockEditor({ block, onUpdate, isPending, allowedVari
           )}
         />
 
-        <Button type="submit" disabled={isPending} data-testid="button-save-company">
+        <VariableValidationAlert invalidVariables={validation.invalidVariables} />
+
+        <Button 
+          type="submit" 
+          disabled={isPending || !validation.isValid} 
+          data-testid="button-save-company"
+        >
           Save Changes
         </Button>
       </form>

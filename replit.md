@@ -105,12 +105,24 @@ SafetyPro follows a Linear/Productivity Tool design pattern with a professional 
    - **Regex Pattern**: /\{\{([^}]+)\}\}/g extracts variable names from {{variable}} syntax
    - End-to-end tested with valid, invalid, and mixed variable scenarios
 
+7. **Image Upload Infrastructure** (Phase 3 - Task 11):
+   - **Asset Storage**: Template-specific directory structure (`uploads/report-templates/{templateId}/`)
+   - **Multer Configuration**: 10MB file size limit, image-only uploads (PNG, JPG, GIF, WEBP)
+   - **Error Handling**: Explicit multer error handling returning 400-level responses with descriptive messages
+   - **Asset Library Component**: Grid display of uploaded images with file size metadata
+   - **Upload Dialog**: Drag-and-drop file upload with instant preview
+   - **Logo Editor Integration**: Browse button opens asset library, selected image displays with alignment controls
+   - **SiteImage Editor Integration**: Browse button opens asset library, selected image displays with caption/width controls
+   - **Path Normalization**: Windows path compatibility with forward slash conversion
+   - **Preview & PDF**: Uploaded images render in report preview and generated PDFs via `/uploads/*` static route
+   - End-to-end tested: upload → select → display → save → preview flow verified
+
 **Current Status & Planned Enhancements:**
 - ✅ **Working**: All 7 block editors functional with save/load
 - ✅ **Working**: Variable picker displays and copies variables
 - ✅ **Working**: Shadcn components throughout
 - ✅ **Working**: Variable validation enforced frontend + backend
-- 🔜 **Task 11**: Image upload infrastructure for Logo/SiteImage blocks
+- ✅ **Working**: Image upload infrastructure for Logo/SiteImage blocks
 
 **In Progress:**
 - None - Ready for next phase

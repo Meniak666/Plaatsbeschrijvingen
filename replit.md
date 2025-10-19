@@ -32,6 +32,8 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme. 
 - **Schedule Management:** Compact list view prioritizing Address → Client → Project → Date format (dates without hours). Shows only unassigned surveys. Multi-select checkbox functionality with bulk user assignment for 2+ surveys.
 - **User-Specific Agenda Management:** Individual user agenda pages accessed via collapsible Schedule submenu in sidebar. Each user agenda displays their assigned surveys with drag-and-drop reordering capability. Manual order persists while fresh server data (status changes, additions/deletions) flows through automatically.
 - **Route Planning:** Integrated address-based route calculation using leaflet-routing-machine (OpenStreetMap). Users can add their address in settings and view optimized routes from their location to all assigned survey sites on an interactive map with distance/duration metrics.
+- **Survey Status Tracking:** Color-coded status system for surveys with three states: "ok" (green), "need_to_call" (yellow), "no_activity" (red). Status changes apply visual color coding to entire survey rows for quick status identification. Status persists across schedule and user agenda views.
+- **Survey Reassignment:** Surveys can be reassigned between users or moved back to unassigned state via dropdown menus. Reassignments update in real-time across all views using predicate-based query invalidation for immediate UI synchronization.
 
 **Feature Specifications:**
 - **Client Management:** CRUD operations.

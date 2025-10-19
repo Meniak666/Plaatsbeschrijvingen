@@ -1,0 +1,394 @@
+import { useState } from "react";
+import { useParams, useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { 
+  ArrowLeft, 
+  Plus, 
+  Trash2, 
+  GripVertical,
+  Image,
+  Building2,
+  FileText,
+  MapPin,
+  Users,
+  Type,
+  BarChart3
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
+import type { ReportTemplate } from "@shared/schema";
+import type { LucideIcon } from "lucide-react";
+
+// Block type icons and metadata
+const BLOCK_TYPES: Array<{
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  description: string;
+}> = [
+  { id: "logo", label: "Logo", icon: Image, description: "Company or site logo" },
+  { id: "companyInfo", label: "Company Info", icon: Building2, description: "Company details and contact" },
+  { id: "reportHeader", label: "Report Header", icon: FileText, description: "Report title and metadata" },
+  { id: "siteImage", label: "Site Image", icon: MapPin, description: "Project site photographs" },
+  { id: "contacts", label: "Contact List", icon: Users, description: "Project contact information" },
+  { id: "text", label: "Text Block", icon: Type, description: "Custom text content" },
+  { id: "reportData", label: "Report Data", icon: BarChart3, description: "Survey results and scores" },
+];
+
+const ZONES = [
+  { id: "topHeader", label: "Top Header", description: "Main header area" },
+  { id: "rightHeader", label: "Right Header", description: "Secondary header area" },
+  { id: "body", label: "Body", description: "Main content area" },
+  { id: "footer", label: "Footer", description: "Bottom section" },
+];
+
+interface Block {
+  id: string;
+  type: string;
+  orderIndex: number;
+  layoutZone: string;
+  settings: any;
+  content: any;
+  isLocked: boolean;
+}
+
+export default function ReportTemplateBuilder() {
+  const { id } = useParams();
+  const [, navigate] = useLocation();
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
+  const [zoneDialogOpen, setZoneDialogOpen] = useState(false);
+  const [selectedBlockType, setSelectedBlockType] = useState<string | null>(null);
+
+  // Fetch template details
+  const { data: template, isLoading: templateLoading } = useQuery<ReportTemplate>({
+    queryKey: ["/api/report-templates", id],
+    enabled: !!id,
+  });
+
+  // Fetch blocks for this template
+  const { data: blocks = [], isLoading: blocksLoading } = useQuery<Block[]>({
+    queryKey: ["/api/report-templates", id, "blocks"],
+    enabled: !!id,
+  });
+
+  // Create block mutation
+  const createBlockMutation = useMutation({
+    mutationFn: async (data: { type: string; layoutZone: string }) => {
+      const response = await apiRequest("POST", `/api/report-templates/${id}/blocks`, {
+        type: data.type,
+        layoutZone: data.layoutZone,
+        orderIndex: getNextOrderIndex(data.layoutZone),
+        settings: {},
+        content: {},
+        isLocked: false,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates", id, "blocks"] });
+      toast({
+        title: "Block Added",
+        description: "Block has been added to the template",
+      });
+    },
+  });
+
+  // Delete block mutation
+  const deleteBlockMutation = useMutation({
+    mutationFn: async (blockId: string) => {
+      await apiRequest("DELETE", `/api/report-templates/${id}/blocks/${blockId}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates", id, "blocks"] });
+      toast({
+        title: "Block Removed",
+        description: "Block has been removed from the template",
+      });
+      setSelectedBlock(null);
+    },
+  });
+
+  // Get next order index for a zone
+  const getNextOrderIndex = (zone: string): number => {
+    const zoneBlocks = blocks.filter((b) => b.layoutZone === zone);
+    return zoneBlocks.length > 0 ? Math.max(...zoneBlocks.map((b) => b.orderIndex)) + 1 : 0;
+  };
+
+  // Get blocks for a specific zone
+  const getBlocksForZone = (zone: string): Block[] => {
+    return blocks
+      .filter((b) => b.layoutZone === zone)
+      .sort((a, b) => a.orderIndex - b.orderIndex);
+  };
+
+  // Add block to zone
+  const handleAddBlock = (blockType: string, zone: string) => {
+    createBlockMutation.mutate({ type: blockType, layoutZone: zone });
+    setZoneDialogOpen(false);
+    setSelectedBlockType(null);
+  };
+
+  // Open zone selector dialog
+  const handlePaletteCardClick = (blockType: string) => {
+    setSelectedBlockType(blockType);
+    setZoneDialogOpen(true);
+  };
+
+  // Delete block
+  const handleDeleteBlock = (blockId: string) => {
+    if (window.confirm("Are you sure you want to delete this block?")) {
+      deleteBlockMutation.mutate(blockId);
+    }
+  };
+
+  if (templateLoading || blocksLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <p className="text-muted-foreground">{t("common.loading")}</p>
+      </div>
+    );
+  }
+
+  if (!template) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen gap-4">
+        <p className="text-muted-foreground">Template not found</p>
+        <Button onClick={() => navigate("/report-templates")} data-testid="button-back">
+          <ArrowLeft className="w-4 h-4 mr-2" />
+          {t("common.cancel")}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden">
+      {/* Left Sidebar - Block Palette */}
+      <div className="w-80 border-r bg-muted/30 overflow-y-auto">
+        <div className="p-6 space-y-6">
+          {/* Header */}
+          <div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate("/report-templates")}
+              className="mb-4"
+              data-testid="button-back-to-list"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Templates
+            </Button>
+            <h2 className="text-lg font-semibold">{template.name}</h2>
+            {template.description && (
+              <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
+            )}
+          </div>
+
+          <Separator />
+
+          {/* Block Palette */}
+          <div>
+            <h3 className="text-sm font-semibold mb-4">{t("reportTemplates.builder.blockPalette")}</h3>
+            <p className="text-xs text-muted-foreground mb-3">
+              Click a block to add it to a zone
+            </p>
+            <div className="space-y-2">
+              {BLOCK_TYPES.map((blockType) => {
+                const Icon = blockType.icon;
+                return (
+                  <Card 
+                    key={blockType.id} 
+                    className="hover-elevate cursor-pointer active-elevate-2" 
+                    onClick={() => handlePaletteCardClick(blockType.id)}
+                    data-testid={`palette-block-${blockType.id}`}
+                  >
+                    <CardHeader className="p-4">
+                      <div className="flex items-start gap-3">
+                        <Icon className="w-5 h-5 text-primary" />
+                        <div className="flex-1 min-w-0">
+                          <CardTitle className="text-sm">
+                            {t(`reportTemplates.builder.blocks.${blockType.id}`)}
+                          </CardTitle>
+                          <CardDescription className="text-xs mt-1">
+                            {blockType.description}
+                          </CardDescription>
+                        </div>
+                      </div>
+                    </CardHeader>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Canvas */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="p-6 max-w-5xl mx-auto space-y-6">
+          {/* Canvas Header */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold">{t("reportTemplates.builder.canvas")}</h1>
+              <p className="text-sm text-muted-foreground mt-1">
+                Click blocks from the palette or use quick-add buttons to build your template
+              </p>
+            </div>
+            <Button variant="outline" data-testid="button-preview">
+              {t("reportTemplates.builder.preview")}
+            </Button>
+          </div>
+
+          {/* Zones */}
+          {ZONES.map((zone) => {
+            const zoneBlocks = getBlocksForZone(zone.id);
+            return (
+              <Card key={zone.id} data-testid={`zone-${zone.id}`}>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-lg">{zone.label}</CardTitle>
+                      <CardDescription className="text-sm">
+                        {zone.description} • {zoneBlocks.length} block{zoneBlocks.length !== 1 ? "s" : ""}
+                      </CardDescription>
+                    </div>
+                    <div className="flex gap-2">
+                      {BLOCK_TYPES.map((blockType) => {
+                        const Icon = blockType.icon;
+                        return (
+                          <Button
+                            key={blockType.id}
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleAddBlock(blockType.id, zone.id)}
+                            title={`Add ${blockType.label}`}
+                            data-testid={`button-add-${blockType.id}-${zone.id}`}
+                          >
+                            <Plus className="w-3 h-3 mr-1" />
+                            <Icon className="w-3 h-3" />
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {zoneBlocks.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground text-sm border-2 border-dashed rounded-md">
+                      No blocks in this zone. Click a block type above to add one.
+                    </div>
+                  ) : (
+                    zoneBlocks.map((block) => {
+                      const blockMeta = BLOCK_TYPES.find((bt) => bt.id === block.type);
+                      const BlockIcon = blockMeta?.icon;
+                      return (
+                        <Card
+                          key={block.id}
+                          className={`hover-elevate cursor-pointer ${
+                            selectedBlock === block.id ? "ring-2 ring-primary" : ""
+                          }`}
+                          onClick={() => setSelectedBlock(block.id)}
+                          data-testid={`block-${block.id}`}
+                        >
+                          <CardContent className="p-4">
+                            <div className="flex items-center gap-3">
+                              <GripVertical className="w-4 h-4 text-muted-foreground" />
+                              {BlockIcon && <BlockIcon className="w-4 h-4 text-primary" />}
+                              <div className="flex-1">
+                                <div className="font-medium text-sm">
+                                  {t(`reportTemplates.builder.blocks.${block.type}`)}
+                                </div>
+                                <div className="text-xs text-muted-foreground">
+                                  Position: {block.orderIndex}
+                                </div>
+                              </div>
+                              {block.isLocked && (
+                                <Badge variant="secondary" className="text-xs">
+                                  Locked
+                                </Badge>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteBlock(block.id);
+                                }}
+                                disabled={block.isLocked}
+                                data-testid={`button-delete-block-${block.id}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Right Sidebar - Block Properties (Task 6) */}
+      {selectedBlock && (
+        <div className="w-96 border-l bg-muted/30 overflow-y-auto">
+          <div className="p-6">
+            <h3 className="text-lg font-semibold mb-4">{t("reportTemplates.builder.properties")}</h3>
+            <p className="text-sm text-muted-foreground">
+              Block editor will be implemented in the next task.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Zone Selector Dialog */}
+      <Dialog open={zoneDialogOpen} onOpenChange={setZoneDialogOpen}>
+        <DialogContent data-testid="dialog-zone-selector">
+          <DialogHeader>
+            <DialogTitle>Select Zone</DialogTitle>
+            <DialogDescription>
+              Choose where to add the {selectedBlockType && t(`reportTemplates.builder.blocks.${selectedBlockType}`)} block
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3 mt-4">
+            {ZONES.map((zone) => (
+              <Button
+                key={zone.id}
+                variant="outline"
+                className="h-auto p-4 flex flex-col items-start gap-2"
+                onClick={() => selectedBlockType && handleAddBlock(selectedBlockType, zone.id)}
+                data-testid={`button-zone-${zone.id}`}
+              >
+                <div className="font-semibold text-sm">{zone.label}</div>
+                <div className="text-xs text-muted-foreground text-left">
+                  {zone.description}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {getBlocksForZone(zone.id).length} blocks
+                </div>
+              </Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

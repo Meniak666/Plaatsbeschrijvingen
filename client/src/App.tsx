@@ -21,6 +21,7 @@ import EmailTemplates from "@/pages/email-templates";
 import Documents from "@/pages/documents";
 import Settings from "@/pages/settings";
 import ReportTemplates from "@/pages/report-templates";
+import ReportTemplateBuilder from "@/pages/report-template-builder";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -37,6 +38,7 @@ function Router() {
       <Route path="/schedule" component={Schedule} />
       <Route path="/email-templates" component={EmailTemplates} />
       <Route path="/document-templates" component={EmailTemplates} />
+      <Route path="/report-templates/:id/builder" component={ReportTemplateBuilder} />
       <Route path="/report-templates" component={ReportTemplates} />
       <Route path="/documents" component={Documents} />
       <Route path="/settings" component={Settings} />

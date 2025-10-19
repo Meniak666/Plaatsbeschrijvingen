@@ -62,7 +62,6 @@ type Project = {
   startDate: Date | null;
   endDate: Date | null;
   clientId: string;
-  templateId: string | null;
   scheduleType: string | null;
   scheduleCount: number | null;
   createdAt: Date;
@@ -89,10 +88,6 @@ export default function Projects() {
     queryKey: ["/api/clients"],
   });
 
-  const { data: templates } = useQuery<SurveyTemplate[]>({
-    queryKey: ["/api/templates"],
-  });
-
   const form = useForm<InsertProject>({
     resolver: zodResolver(insertProjectSchema),
     defaultValues: {
@@ -103,7 +98,6 @@ export default function Projects() {
       startDate: undefined,
       endDate: undefined,
       clientId: "",
-      templateId: "",
       scheduleType: "none",
       scheduleCount: undefined,
     },
@@ -209,7 +203,6 @@ export default function Projects() {
       address: data.address || null,
       startDate: data.startDate || null,
       endDate: data.endDate || null,
-      templateId: data.templateId || null,
       scheduleType: data.scheduleType || "none",
       scheduleCount: data.scheduleType === "fixed" ? data.scheduleCount || null : null,
     };
@@ -231,7 +224,6 @@ export default function Projects() {
       startDate: project.startDate ? new Date(project.startDate) : undefined,
       endDate: project.endDate ? new Date(project.endDate) : undefined,
       clientId: project.clientId,
-      templateId: project.templateId || "",
       scheduleType: project.scheduleType || "none",
       scheduleCount: project.scheduleCount || undefined,
     });
@@ -328,31 +320,6 @@ export default function Projects() {
                             {clients?.map((client) => (
                               <SelectItem key={client.id} value={client.id} data-testid={`option-client-${client.id}`}>
                                 {client.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="templateId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("projects.template")}</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || undefined}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-project-template">
-                              <SelectValue placeholder={t("projects.selectTemplate")} />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {templates?.map((template) => (
-                              <SelectItem key={template.id} value={template.id} data-testid={`option-template-${template.id}`}>
-                                {template.name}
                               </SelectItem>
                             ))}
                           </SelectContent>

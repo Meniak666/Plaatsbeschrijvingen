@@ -9,11 +9,11 @@
     "clients": "Clients",
     "projects": "Projects",
     "contacts": "Contacts",
-    "surveys": "Surveys",
+    "surveys": "Reports",
     "schedule": "Schedule",
     "documents": "Documents",
     "templates": "Templates",
-    "surveyTemplates": "Survey Templates",
+    "surveyTemplates": "Reports Templates",
     "emailTemplates": "Email Templates",
     "documentTemplates": "Document Templates",
     "settings": "Settings"

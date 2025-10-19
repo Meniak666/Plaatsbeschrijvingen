@@ -181,6 +181,13 @@ export default function Schedule() {
       });
       toast({ title: "Survey deleted successfully" });
     },
+    onError: (error) => {
+      console.error("Delete error:", error);
+      toast({ 
+        title: "Failed to delete survey",
+        variant: "destructive"
+      });
+    },
   });
 
   const assignUserMutation = useMutation({

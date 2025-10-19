@@ -246,6 +246,22 @@
     "noReportsDesc": "Commencez par effectuer votre premier rapport",
     "conductedBy": "Effectué par"
   },
+  "schedule": {
+    "title": "Calendrier des rapports",
+    "description": "Planifier et gérer les rapports de sécurité quotidiens",
+    "scheduleReport": "Planifier un rapport",
+    "scheduleReportDialog": "Planifier un rapport",
+    "createScheduledReport": "Créer une nouvelle affectation de rapport planifié",
+    "reportTemplate": "Modèle de rapport",
+    "selectTemplate": "Sélectionner un modèle",
+    "scheduledDateTime": "Date et heure planifiées",
+    "assignedTo": "Assigné à",
+    "assignedUserPlaceholder": "ID utilisateur ou e-mail",
+    "scheduling": "Planification...",
+    "reportScheduled": "Rapport planifié avec succès",
+    "noReportsScheduled": "Aucun rapport planifié pour cette date",
+    "calendar": "Calendrier"
+  },
   "templates": {
     "survey": {
       "title": "Modèles d'enquête",

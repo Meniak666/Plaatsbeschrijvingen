@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Calendar as CalendarIcon, Plus, Building2, ClipboardList, User } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
@@ -43,6 +44,7 @@ type ScheduledSurveyWithRelations = ScheduledSurvey & {
 };
 
 export default function Schedule() {
+  const { t } = useTranslation();
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
@@ -76,7 +78,7 @@ export default function Schedule() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/scheduled-surveys"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
-      toast({ title: "Survey scheduled successfully" });
+      toast({ title: t("schedule.reportScheduled") });
       setOpen(false);
       form.reset();
     },
@@ -111,24 +113,24 @@ export default function Schedule() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-              Survey Schedule
+              {t("schedule.title")}
             </h1>
             <p className="text-muted-foreground mt-2">
-              Schedule and manage daily safety surveys
+              {t("schedule.description")}
             </p>
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-schedule-survey">
                 <Plus className="h-4 w-4 mr-2" />
-                Schedule Survey
+                {t("schedule.scheduleReport")}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Schedule Survey</DialogTitle>
+                <DialogTitle>{t("schedule.scheduleReportDialog")}</DialogTitle>
                 <DialogDescription>
-                  Create a new scheduled survey assignment
+                  {t("schedule.createScheduledReport")}
                 </DialogDescription>
               </DialogHeader>
               <Form {...form}>
@@ -138,11 +140,11 @@ export default function Schedule() {
                     name="templateId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Survey Template</FormLabel>
+                        <FormLabel>{t("schedule.reportTemplate")}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-template">
-                              <SelectValue placeholder="Select a template" />
+                              <SelectValue placeholder={t("schedule.selectTemplate")} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -162,11 +164,11 @@ export default function Schedule() {
                     name="clientId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Client</FormLabel>
+                        <FormLabel>{t("common.client")}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-client">
-                              <SelectValue placeholder="Select a client" />
+                              <SelectValue placeholder={t("projects.selectClient")} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -186,7 +188,7 @@ export default function Schedule() {
                     name="scheduledDate"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Scheduled Date & Time</FormLabel>
+                        <FormLabel>{t("schedule.scheduledDateTime")}</FormLabel>
                         <FormControl>
                           <Input
                             type="datetime-local"
@@ -205,10 +207,10 @@ export default function Schedule() {
                     name="assignedUserId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Assigned To</FormLabel>
+                        <FormLabel>{t("schedule.assignedTo")}</FormLabel>
                         <FormControl>
                           <Input
-                            placeholder="User ID or email"
+                            placeholder={t("schedule.assignedUserPlaceholder")}
                             {...field}
                             data-testid="input-assigned-user"
                           />
@@ -227,14 +229,14 @@ export default function Schedule() {
                       }}
                       data-testid="button-cancel"
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button
                       type="submit"
                       disabled={createMutation.isPending}
                       data-testid="button-save-schedule"
                     >
-                      {createMutation.isPending ? "Scheduling..." : "Schedule Survey"}
+                      {createMutation.isPending ? t("schedule.scheduling") : t("schedule.scheduleReport")}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -246,7 +248,7 @@ export default function Schedule() {
         <div className="grid gap-6 md:grid-cols-3">
           <Card className="md:col-span-2">
             <CardHeader>
-              <CardTitle>Calendar</CardTitle>
+              <CardTitle>{t("schedule.calendar")}</CardTitle>
             </CardHeader>
             <CardContent>
               <Calendar
@@ -314,7 +316,7 @@ export default function Schedule() {
               ) : (
                 <div className="text-center py-8 text-muted-foreground">
                   <CalendarIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">No surveys scheduled for this date</p>
+                  <p className="text-sm">{t("schedule.noReportsScheduled")}</p>
                 </div>
               )}
             </CardContent>

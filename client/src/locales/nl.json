@@ -246,6 +246,22 @@
     "noReportsDesc": "Begin met het uitvoeren van uw eerste verslag",
     "conductedBy": "Uitgevoerd door"
   },
+  "schedule": {
+    "title": "Verslagenplanning",
+    "description": "Plan en beheer dagelijkse veiligheidsverslagen",
+    "scheduleReport": "Verslag plannen",
+    "scheduleReportDialog": "Verslag plannen",
+    "createScheduledReport": "Een nieuwe geplande verslagtoewijzing aanmaken",
+    "reportTemplate": "Verslagsjabloon",
+    "selectTemplate": "Selecteer een sjabloon",
+    "scheduledDateTime": "Geplande datum en tijd",
+    "assignedTo": "Toegewezen aan",
+    "assignedUserPlaceholder": "Gebruikers-ID of e-mail",
+    "scheduling": "Plannen...",
+    "reportScheduled": "Verslag succesvol gepland",
+    "noReportsScheduled": "Geen verslagen gepland voor deze datum",
+    "calendar": "Kalender"
+  },
   "templates": {
     "survey": {
       "title": "Enquêtesjablonen",

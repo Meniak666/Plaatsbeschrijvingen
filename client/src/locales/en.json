@@ -246,6 +246,22 @@
     "noReportsDesc": "Get started by conducting your first report",
     "conductedBy": "Conducted by"
   },
+  "schedule": {
+    "title": "Report Schedule",
+    "description": "Schedule and manage daily safety reports",
+    "scheduleReport": "Schedule Report",
+    "scheduleReportDialog": "Schedule Report",
+    "createScheduledReport": "Create a new scheduled report assignment",
+    "reportTemplate": "Report Template",
+    "selectTemplate": "Select a template",
+    "scheduledDateTime": "Scheduled Date & Time",
+    "assignedTo": "Assigned To",
+    "assignedUserPlaceholder": "User ID or email",
+    "scheduling": "Scheduling...",
+    "reportScheduled": "Report scheduled successfully",
+    "noReportsScheduled": "No reports scheduled for this date",
+    "calendar": "Calendar"
+  },
   "templates": {
     "survey": {
       "title": "Survey Templates",

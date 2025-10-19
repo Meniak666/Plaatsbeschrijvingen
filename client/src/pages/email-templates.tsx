@@ -361,16 +361,16 @@ export default function DocumentTemplates() {
                   <div className="text-sm text-muted-foreground bg-muted p-4 rounded-md font-mono max-h-32 overflow-y-auto">
                     {template.content}
                   </div>
-                  {template.placeholders && typeof template.placeholders === 'object' && (
+                  {template.placeholders && typeof template.placeholders === 'object' && Object.keys(template.placeholders).length > 0 ? (
                     <div className="flex flex-wrap gap-2">
-                      {Object.keys(template.placeholders as Record<string, any>).map((key, idx) => (
+                      {Object.keys(template.placeholders as Record<string, unknown>).map((key, idx) => (
                         <Badge key={idx} variant="secondary" className="font-mono text-xs">
                           <Code className="h-3 w-3 mr-1" />
                           {key}
                         </Badge>
                       ))}
                     </div>
-                  )}
+                  ) : null}
                 </CardContent>
               </Card>
             ))}

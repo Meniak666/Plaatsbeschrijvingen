@@ -284,6 +284,7 @@ export const documentTemplates = pgTable("document_templates", {
   content: text("content").notNull(), // Template content with placeholders
   placeholders: jsonb("placeholders"), // {field: description} for dynamic fields
   settings: jsonb("settings"), // Template-specific settings (logo URL, address, etc.)
+  isRequestable: boolean("is_requestable").default(false).notNull(), // Can be requested from clients
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

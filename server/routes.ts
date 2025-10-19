@@ -384,11 +384,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const templateMap = new Map(templates.map(t => [t.id, t]));
       
-      const projectsWithRelations = projects.map(project => ({
-        ...project,
-        client: project.clientId ? clientMap.get(project.clientId) : undefined,
-        template: project.templateId ? templateMap.get(project.templateId) : undefined,
-      }));
+      const projectsWithRelations = projects.map(project => {
+        const client = project.clientId ? clientMap.get(project.clientId) : undefined;
+        return {
+          ...project,
+          client,
+          template: client?.templateId ? templateMap.get(client.templateId) : undefined,
+        };
+      });
       
       res.json(projectsWithRelations);
     } catch (error) {
@@ -418,14 +421,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid client ID" });
       }
       
-      // Verify template exists if provided
-      if (data.templateId) {
-        const template = await storage.getTemplate(data.templateId);
-        if (!template) {
-          return res.status(400).json({ error: "Invalid template ID" });
-        }
-      }
-      
       // Automatically geocode address if provided and coordinates are missing
       if (data.address && (!data.latitude || !data.longitude)) {
         const coords = await geocodeAddress(data.address);
@@ -437,13 +432,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const project = await storage.createProject(data);
       
-      // Generate scheduled surveys if scheduling is configured
+      // Generate scheduled surveys if scheduling is configured and client has a template
       if (
         data.scheduleType && 
         data.scheduleType !== "none" && 
         data.startDate && 
         data.endDate && 
-        data.templateId
+        client.templateId
       ) {
         const scheduledDates = generateScheduledDates(
           new Date(data.startDate),
@@ -455,7 +450,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Create scheduled surveys for each date
         for (const scheduledDate of scheduledDates) {
           await storage.createScheduledSurvey({
-            templateId: data.templateId,
+            templateId: client.templateId,
             clientId: data.clientId,
             projectId: project.id,
             scheduledDate,
@@ -491,14 +486,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      // Verify template exists if being updated
-      if (data.templateId) {
-        const template = await storage.getTemplate(data.templateId);
-        if (!template) {
-          return res.status(400).json({ error: "Invalid template ID" });
-        }
-      }
-      
       // Automatically geocode address if it's being updated
       if (data.address !== undefined && data.address !== null) {
         const coords = await geocodeAddress(data.address);
@@ -529,9 +516,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Delete all scheduled surveys for this project in one operation
         await storage.deleteScheduledSurveysByProject(req.params.id);
         
+        // Get the client to access its template
+        const client = await storage.getClient(project.clientId);
+        
         // Regenerate scheduled surveys only if new schedule configuration is valid
         if (project.scheduleType && project.scheduleType !== "none" && 
-            project.startDate && project.endDate && project.templateId && project.clientId) {
+            project.startDate && project.endDate && client?.templateId) {
           
           const scheduledDates = generateScheduledDates(
             new Date(project.startDate),
@@ -543,7 +533,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Create all scheduled surveys
           for (const scheduledDate of scheduledDates) {
             await storage.createScheduledSurvey({
-              templateId: project.templateId,
+              templateId: client.templateId,
               clientId: project.clientId,
               projectId: project.id,
               scheduledDate,

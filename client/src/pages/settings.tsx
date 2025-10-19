@@ -43,6 +43,7 @@ import type { User, InsertUser } from "@shared/schema";
 type UserFormData = {
   email: string;
   name: string;
+  address?: string;
   canManageClients: boolean;
   canManageContacts: boolean;
   canManageTemplates: boolean;
@@ -401,6 +402,18 @@ export default function Settings() {
                 />
                 {form.formState.errors.name && (
                   <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>
+                )}
+              </div>
+              <div>
+                <Label htmlFor="address">Address</Label>
+                <Input
+                  id="address"
+                  placeholder="123 Main St, City, Country"
+                  data-testid="input-address"
+                  {...form.register("address")}
+                />
+                {form.formState.errors.address && (
+                  <p className="text-sm text-destructive mt-1">{form.formState.errors.address.message}</p>
                 )}
               </div>
             </div>

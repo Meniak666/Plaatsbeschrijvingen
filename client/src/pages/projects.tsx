@@ -804,7 +804,7 @@ function ProjectActionDialogs({
     enabled: requestDocumentOpen,
   });
 
-  const requestableTemplates = documentTemplates?.filter((t: any) => t.isRequestable && t.type !== 'email') || [];
+  const requestableTemplates = documentTemplates?.filter((t: any) => t.isRequestable) || [];
 
   const requestDocumentMutation = useMutation({
     mutationFn: async ({ templateId, projectId }: { templateId: string; projectId: string }) => {

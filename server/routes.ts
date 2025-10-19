@@ -411,6 +411,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await storage.createScheduledSurvey({
             templateId: data.templateId,
             clientId: data.clientId,
+            projectId: project.id,
             scheduledDate,
             status: "pending",
           });
@@ -465,6 +466,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete project" });
+    }
+  });
+
+  // Project-specific routes
+  app.get("/api/projects/:id/contacts", async (req, res) => {
+    try {
+      const contacts = await storage.getContacts();
+      const projectContacts = contacts.filter(c => c.projectId === req.params.id);
+      res.json(projectContacts);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch project contacts" });
+    }
+  });
+
+  app.get("/api/projects/:id/surveys", async (req, res) => {
+    try {
+      const surveys = await storage.getSurveys();
+      const projectSurveys = surveys.filter(s => s.projectId === req.params.id);
+      res.json(projectSurveys);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch project surveys" });
+    }
+  });
+
+  app.get("/api/projects/:id/scheduled-surveys", async (req, res) => {
+    try {
+      const scheduled = await storage.getScheduledSurveys();
+      const projectScheduled = scheduled.filter(s => s.projectId === req.params.id);
+      res.json(projectScheduled);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch project scheduled surveys" });
+    }
+  });
+
+  app.get("/api/projects/:id/documents", async (req, res) => {
+    try {
+      const documents = await storage.getDocuments();
+      const projectDocs = documents.filter(d => d.projectId === req.params.id);
+      res.json(projectDocs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch project documents" });
     }
   });
 

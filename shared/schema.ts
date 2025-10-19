@@ -29,6 +29,7 @@ export const clientsRelations = relations(clients, ({ many }) => ({
 export const contacts = pgTable("contacts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   email: text("email"),
   phone: text("phone"),
@@ -40,6 +41,10 @@ export const contactsRelations = relations(contacts, ({ one, many }) => ({
   client: one(clients, {
     fields: [contacts.clientId],
     references: [clients.id],
+  }),
+  project: one(projects, {
+    fields: [contacts.projectId],
+    references: [projects.id],
   }),
   surveyResponses: many(surveyResponses),
   surveyParties: many(surveyParties),
@@ -61,7 +66,7 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const projectsRelations = relations(projects, ({ one }) => ({
+export const projectsRelations = relations(projects, ({ one, many }) => ({
   client: one(clients, {
     fields: [projects.clientId],
     references: [clients.id],
@@ -70,6 +75,10 @@ export const projectsRelations = relations(projects, ({ one }) => ({
     fields: [projects.templateId],
     references: [surveyTemplates.id],
   }),
+  contacts: many(contacts),
+  surveys: many(surveys),
+  documents: many(documents),
+  scheduledSurveys: many(scheduledSurveys),
 }));
 
 // Survey Templates table
@@ -193,6 +202,7 @@ export const surveys = pgTable("surveys", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "restrict" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }),
   conductedBy: text("conducted_by").notNull(),
   date: timestamp("date").defaultNow().notNull(),
   score: numeric("score"),
@@ -209,6 +219,10 @@ export const surveysRelations = relations(surveys, ({ one, many }) => ({
   client: one(clients, {
     fields: [surveys.clientId],
     references: [clients.id],
+  }),
+  project: one(projects, {
+    fields: [surveys.projectId],
+    references: [projects.id],
   }),
   responses: many(surveyResponses),
   subsectionResponses: many(surveySubsectionResponses),
@@ -277,8 +291,10 @@ export const documentTemplates = pgTable("document_templates", {
 export const documents = pgTable("documents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   url: text("url").notNull(),
+  status: text("status").default("received").notNull(), // received, ok, nok
   uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
 });
 
@@ -286,6 +302,10 @@ export const documentsRelations = relations(documents, ({ one }) => ({
   client: one(clients, {
     fields: [documents.clientId],
     references: [clients.id],
+  }),
+  project: one(projects, {
+    fields: [documents.projectId],
+    references: [projects.id],
   }),
 }));
 
@@ -310,6 +330,7 @@ export const scheduledSurveys = pgTable("scheduled_surveys", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }),
   scheduledDate: timestamp("scheduled_date").notNull(),
   assignedUserId: text("assigned_user_id"),
   status: text("status").default("pending").notNull(),
@@ -324,6 +345,10 @@ export const scheduledSurveysRelations = relations(scheduledSurveys, ({ one }) =
   client: one(clients, {
     fields: [scheduledSurveys.clientId],
     references: [clients.id],
+  }),
+  project: one(projects, {
+    fields: [scheduledSurveys.projectId],
+    references: [projects.id],
   }),
 }));
 

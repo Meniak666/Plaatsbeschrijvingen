@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar } from "lucide-react";
+import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar, Users, CalendarClock, FolderOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -622,6 +622,46 @@ export default function Projects() {
                         {project.description}
                       </p>
                     )}
+                  </div>
+                  
+                  {/* Project Action Buttons */}
+                  <div className="grid grid-cols-2 gap-2 mt-4 pt-4 border-t">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      data-testid={`button-project-contacts-${project.id}`}
+                    >
+                      <Users className="h-4 w-4 mr-2" />
+                      {t("nav.contacts")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      data-testid={`button-project-reports-${project.id}`}
+                    >
+                      <FileText className="h-4 w-4 mr-2" />
+                      {t("nav.surveys")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      data-testid={`button-project-schedule-${project.id}`}
+                    >
+                      <CalendarClock className="h-4 w-4 mr-2" />
+                      {t("nav.schedule")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      data-testid={`button-project-documents-${project.id}`}
+                    >
+                      <FolderOpen className="h-4 w-4 mr-2" />
+                      {t("nav.documents")}
+                    </Button>
                   </div>
                 </CardContent>
               </Card>

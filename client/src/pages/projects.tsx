@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -66,6 +67,7 @@ type Project = {
 };
 
 export default function Projects() {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
@@ -102,15 +104,15 @@ export default function Projects() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
-      toast({ title: "Project created successfully" });
+      toast({ title: t("projects.projectCreated") });
       setOpen(false);
       setEditingProject(null);
       form.reset();
     },
     onError: (error: any) => {
       toast({ 
-        title: "Failed to create project", 
-        description: error.message || "An error occurred",
+        title: t("errors.failedToSave"), 
+        description: error.message || t("errors.general"),
         variant: "destructive"
       });
     },
@@ -121,15 +123,15 @@ export default function Projects() {
       apiRequest("PATCH", `/api/projects/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
-      toast({ title: "Project updated successfully" });
+      toast({ title: t("projects.projectUpdated") });
       setOpen(false);
       setEditingProject(null);
       form.reset();
     },
     onError: (error: any) => {
       toast({ 
-        title: "Failed to update project", 
-        description: error.message || "An error occurred",
+        title: t("errors.failedToSave"), 
+        description: error.message || t("errors.general"),
         variant: "destructive"
       });
     },
@@ -140,13 +142,13 @@ export default function Projects() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
-      toast({ title: "Project deleted successfully" });
+      toast({ title: t("projects.projectDeleted") });
       setDeleteProject(null);
     },
     onError: (error: any) => {
       toast({ 
-        title: "Failed to delete project", 
-        description: error.message || "An error occurred",
+        title: t("errors.failedToDelete"), 
+        description: error.message || t("errors.general"),
         variant: "destructive"
       });
     },
@@ -197,27 +199,27 @@ export default function Projects() {
       <div className="max-w-7xl mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
+            <h1 className="text-3xl font-bold tracking-tight">{t("projects.title")}</h1>
             <p className="text-muted-foreground mt-1">
-              Manage project locations and survey assignments
+              {t("projects.description")}
             </p>
           </div>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button onClick={handleNew} data-testid="button-add-project">
                 <Plus className="h-4 w-4 mr-2" />
-                Add Project
+                {t("projects.addProject")}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle data-testid="text-dialog-title">
-                  {editingProject ? "Edit Project" : "New Project"}
+                  {editingProject ? t("projects.editProject") : t("projects.newProject")}
                 </DialogTitle>
                 <DialogDescription>
                   {editingProject
-                    ? "Update the project information below."
-                    : "Create a new project with location and survey details."}
+                    ? t("projects.updateDesc")
+                    : t("projects.createDesc")}
                 </DialogDescription>
               </DialogHeader>
               <Form {...form}>
@@ -227,7 +229,7 @@ export default function Projects() {
                     name="name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Project Name *</FormLabel>
+                        <FormLabel>{t("projects.projectName")} *</FormLabel>
                         <FormControl>
                           <Input placeholder="Main Office Renovation" {...field} data-testid="input-project-name" />
                         </FormControl>
@@ -241,7 +243,7 @@ export default function Projects() {
                     name="number"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Project Number</FormLabel>
+                        <FormLabel>{t("projects.projectNumber")}</FormLabel>
                         <FormControl>
                           <Input placeholder="PRJ-2025-001" {...field} value={field.value ?? ""} data-testid="input-project-number" />
                         </FormControl>
@@ -255,11 +257,11 @@ export default function Projects() {
                     name="clientId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Client *</FormLabel>
+                        <FormLabel>{t("projects.client")} *</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-project-client">
-                              <SelectValue placeholder="Select a client" />
+                              <SelectValue placeholder={t("projects.selectClient")} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -280,11 +282,11 @@ export default function Projects() {
                     name="templateId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Survey Template</FormLabel>
+                        <FormLabel>{t("projects.template")}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value || undefined}>
                           <FormControl>
                             <SelectTrigger data-testid="select-project-template">
-                              <SelectValue placeholder="Select a template (optional)" />
+                              <SelectValue placeholder={t("projects.selectTemplate")} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
@@ -305,7 +307,7 @@ export default function Projects() {
                     name="address"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Address</FormLabel>
+                        <FormLabel>{t("common.address")}</FormLabel>
                         <FormControl>
                           <Input placeholder="123 Main St, City, State 12345" {...field} value={field.value ?? ""} data-testid="input-project-address" />
                         </FormControl>
@@ -320,7 +322,7 @@ export default function Projects() {
                       name="startDate"
                       render={({ field }) => (
                         <FormItem className="flex flex-col">
-                          <FormLabel>Start Date</FormLabel>
+                          <FormLabel>{t("projects.startDate")}</FormLabel>
                           <Popover>
                             <PopoverTrigger asChild>
                               <FormControl>
@@ -335,7 +337,7 @@ export default function Projects() {
                                   {field.value ? (
                                     format(field.value, "PPP")
                                   ) : (
-                                    <span>Pick a date</span>
+                                    <span>{t("projects.selectDate")}</span>
                                   )}
                                   <Calendar className="ml-auto h-4 w-4 opacity-50" />
                                 </Button>
@@ -360,7 +362,7 @@ export default function Projects() {
                       name="endDate"
                       render={({ field }) => (
                         <FormItem className="flex flex-col">
-                          <FormLabel>End Date</FormLabel>
+                          <FormLabel>{t("projects.endDate")}</FormLabel>
                           <Popover>
                             <PopoverTrigger asChild>
                               <FormControl>
@@ -375,7 +377,7 @@ export default function Projects() {
                                   {field.value ? (
                                     format(field.value, "PPP")
                                   ) : (
-                                    <span>Pick a date</span>
+                                    <span>{t("projects.selectDate")}</span>
                                   )}
                                   <Calendar className="ml-auto h-4 w-4 opacity-50" />
                                 </Button>
@@ -401,7 +403,7 @@ export default function Projects() {
                     name="description"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Description</FormLabel>
+                        <FormLabel>{t("common.description")}</FormLabel>
                         <FormControl>
                           <Textarea 
                             placeholder="Project details and notes..." 
@@ -423,7 +425,7 @@ export default function Projects() {
                       onClick={() => setOpen(false)}
                       data-testid="button-cancel"
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button 
                       type="submit" 
@@ -431,10 +433,10 @@ export default function Projects() {
                       data-testid="button-save-project"
                     >
                       {createMutation.isPending || updateMutation.isPending
-                        ? "Saving..."
+                        ? t("common.saving")
                         : editingProject
-                        ? "Update Project"
-                        : "Create Project"}
+                        ? t("projects.updateProject")
+                        : t("projects.createProject")}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -495,7 +497,7 @@ export default function Projects() {
                     {project.client && project.client.number && (
                       <div className="flex items-center gap-2 text-sm">
                         <Building2 className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-muted-foreground">Client #:</span>
+                        <span className="text-muted-foreground">{t("projects.clientNumber")}:</span>
                         <span className="font-medium" data-testid={`text-project-client-number-${project.id}`}>
                           {project.client.number}
                         </span>
@@ -505,7 +507,7 @@ export default function Projects() {
                     {project.number && (
                       <div className="flex items-center gap-2 text-sm">
                         <FileText className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-muted-foreground">Project #:</span>
+                        <span className="text-muted-foreground">{t("projects.projectNum")}:</span>
                         <span className="font-medium" data-testid={`text-project-number-${project.id}`}>
                           {project.number}
                         </span>
@@ -515,7 +517,7 @@ export default function Projects() {
                     {project.client && (
                       <div className="flex items-center gap-2 text-sm">
                         <Building2 className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-muted-foreground">Client:</span>
+                        <span className="text-muted-foreground">{t("projects.client")}:</span>
                         <span className="font-medium truncate" data-testid={`text-project-client-${project.id}`}>
                           {project.client.name}
                         </span>
@@ -525,7 +527,7 @@ export default function Projects() {
                     {project.template && (
                       <div className="flex items-center gap-2 text-sm">
                         <ClipboardList className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-muted-foreground">Template:</span>
+                        <span className="text-muted-foreground">{t("projects.template")}:</span>
                         <span className="font-medium truncate" data-testid={`text-project-template-${project.id}`}>
                           {project.template.name}
                         </span>
@@ -535,7 +537,7 @@ export default function Projects() {
                     {(project.startDate || project.endDate) && (
                       <div className="flex items-center gap-2 text-sm">
                         <Calendar className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-muted-foreground">Duration:</span>
+                        <span className="text-muted-foreground">{t("projects.duration")}:</span>
                         <span className="font-medium" data-testid={`text-project-dates-${project.id}`}>
                           {project.startDate ? format(new Date(project.startDate), "MMM d, yyyy") : "TBD"}
                           {" - "}
@@ -547,7 +549,7 @@ export default function Projects() {
                     {project.address && (
                       <div className="flex items-start gap-2 text-sm">
                         <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
-                        <span className="text-muted-foreground flex-shrink-0">Address:</span>
+                        <span className="text-muted-foreground flex-shrink-0">{t("common.address")}:</span>
                         <span className="text-muted-foreground flex-1" data-testid={`text-project-address-${project.id}`}>
                           {project.address}
                         </span>
@@ -568,9 +570,9 @@ export default function Projects() {
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">
               <FolderKanban className="h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-semibold mb-2">No projects yet</h3>
+              <h3 className="text-lg font-semibold mb-2">{t("projects.noProjects")}</h3>
               <p className="text-muted-foreground text-center">
-                Get started by creating your first project
+                {t("projects.noProjectsDesc")}
               </p>
             </CardContent>
           </Card>
@@ -580,19 +582,19 @@ export default function Projects() {
         <AlertDialog open={!!deleteProject} onOpenChange={() => setDeleteProject(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Project</AlertDialogTitle>
+              <AlertDialogTitle>{t("projects.deleteProject")}</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete "{deleteProject?.name}"? This action cannot be undone.
+                {t("projects.deleteConfirm")} "{deleteProject?.name}"? {t("projects.deleteConfirmDesc")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+              <AlertDialogCancel data-testid="button-cancel-delete">{t("common.cancel")}</AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => deleteProject && deleteMutation.mutate(deleteProject.id)}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 data-testid="button-confirm-delete"
               >
-                Delete
+                {t("common.delete")}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

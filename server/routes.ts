@@ -884,6 +884,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get complete survey context for report generation
+  app.get("/api/surveys/:id/report-context", async (req, res) => {
+    try {
+      const context = await storage.getSurveyReportContext(req.params.id);
+      if (!context) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      res.json(context);
+    } catch (error) {
+      console.error("Error fetching survey report context:", error);
+      res.status(500).json({ error: "Failed to fetch survey report context" });
+    }
+  });
+
   app.post("/api/surveys", async (req, res) => {
     try {
       const data = insertSurveySchema.parse(req.body);

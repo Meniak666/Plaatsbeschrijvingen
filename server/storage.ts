@@ -1,6 +1,6 @@
 // Reference: javascript_database blueprint - adapted for comprehensive storage interface
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, inArray } from "drizzle-orm";
 import {
   clients,
   contacts,
@@ -122,6 +122,7 @@ export interface IStorage {
   // Surveys
   getSurveys(): Promise<Survey[]>;
   getSurvey(id: string): Promise<Survey | undefined>;
+  getSurveyReportContext(id: string): Promise<any>; // Returns complete survey context with all relations
   createSurvey(survey: InsertSurvey): Promise<Survey>;
   updateSurvey(id: string, survey: Partial<Survey>): Promise<Survey | undefined>;
   deleteSurvey(id: string): Promise<void>;
@@ -370,6 +371,131 @@ export class DatabaseStorage implements IStorage {
   async getSurvey(id: string): Promise<Survey | undefined> {
     const [survey] = await db.select().from(surveys).where(eq(surveys.id, id));
     return survey || undefined;
+  }
+
+  async getSurveyReportContext(id: string): Promise<any> {
+    // Fetch survey with all relations
+    const [survey] = await db.select().from(surveys).where(eq(surveys.id, id));
+    if (!survey) return null;
+
+    // Fetch related data and template structure
+    const [client, project, template, subsectionResponses, projectContacts, allSubjects] = await Promise.all([
+      db.select().from(clients).where(eq(clients.id, survey.clientId)).then(r => r[0]),
+      survey.projectId ? db.select().from(projects).where(eq(projects.id, survey.projectId)).then(r => r[0]) : Promise.resolve(null),
+      db.select().from(surveyTemplates).where(eq(surveyTemplates.id, survey.templateId)).then(r => r[0]),
+      db.select().from(surveySubsectionResponses).where(eq(surveySubsectionResponses.surveyId, id)),
+      survey.projectId ? db.select().from(contacts).where(eq(contacts.projectId, survey.projectId)) : Promise.resolve([]),
+      db.select().from(templateSubjects).where(eq(templateSubjects.templateId, survey.templateId)),
+    ]);
+
+    // Verify required relations exist
+    if (!client || !template) {
+      return null;
+    }
+
+    // Fetch subsections and texts (hierarchical - filter by subject IDs using safe inArray)
+    const subjectIds = allSubjects.map(s => s.id);
+    const allSubsections = subjectIds.length > 0
+      ? await db.select().from(templateSubsections).where(
+          inArray(templateSubsections.subjectId, subjectIds)
+        )
+      : [];
+    const subsectionIds = allSubsections.map(s => s.id);
+    const allTexts = subsectionIds.length > 0
+      ? await db.select().from(templateTexts).where(
+          inArray(templateTexts.subsectionId, subsectionIds)
+        )
+      : [];
+
+    // Group subsections and texts by subject/subsection for efficient lookup
+    const subsectionsBySubject = new Map<string, typeof allSubsections>();
+    allSubsections.forEach(subsection => {
+      if (!subsectionsBySubject.has(subsection.subjectId)) {
+        subsectionsBySubject.set(subsection.subjectId, []);
+      }
+      subsectionsBySubject.get(subsection.subjectId)!.push(subsection);
+    });
+
+    const textsBySubsection = new Map<string, typeof allTexts>();
+    allTexts.forEach(text => {
+      if (!textsBySubsection.has(text.subsectionId)) {
+        textsBySubsection.set(text.subsectionId, []);
+      }
+      textsBySubsection.get(text.subsectionId)!.push(text);
+    });
+
+    // Build hierarchical survey response data
+    const surveyResponsesData = {
+      subjects: allSubjects.map((subject) => {
+        const subsections = subsectionsBySubject.get(subject.id) || [];
+        
+        return {
+          id: subject.id,
+          name: subject.name,
+          subsections: subsections.map((subsection) => {
+            const response = subsectionResponses.find(r => r.subsectionId === subsection.id);
+            const allSubsectionTexts = textsBySubsection.get(subsection.id) || [];
+            const selectedTexts = response?.selectedTextIds 
+              ? allSubsectionTexts.filter(t => response.selectedTextIds?.includes(t.id))
+              : [];
+
+            return {
+              id: subsection.id,
+              name: subsection.name,
+              status: response?.status || null,
+              selectedTexts: selectedTexts.map(t => ({
+                id: t.id,
+                text: t.text,
+                weight: t.weight,
+              })),
+              notes: response?.notes || null,
+              photoUrls: response?.photoUrls || [],
+            };
+          }),
+        };
+      }),
+    };
+
+    // Transform to match ReportDataContext interface
+    return {
+      client: {
+        name: client.name,
+        number: client.number,
+        address: client.address,
+        email: client.email,
+        phone: client.phone,
+        notes: client.notes,
+      },
+      project: project ? {
+        name: project.name,
+        number: project.number,
+        description: project.description,
+        address: project.address,
+        startDate: project.startDate,
+        endDate: project.endDate,
+      } : null,
+      survey: {
+        conductedBy: survey.conductedBy,
+        date: survey.date,
+        score: survey.score,
+        status: survey.status,
+        notes: survey.notes,
+      },
+      template: {
+        name: template.name,
+        description: template.description,
+      },
+      contacts: projectContacts.map(c => ({
+        id: c.id,
+        name: c.name,
+        email: c.email,
+        phone: c.phone,
+        role: c.role,
+      })),
+      surveyResponses: surveyResponsesData,
+      generatedDate: new Date(),
+      generatedBy: "System", // TODO: Get from authenticated user when auth is implemented
+    };
   }
 
   async createSurvey(insertSurvey: InsertSurvey): Promise<Survey> {

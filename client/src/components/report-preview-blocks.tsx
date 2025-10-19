@@ -1,4 +1,6 @@
 import { Building2, Mail, Phone, Globe, MapPin } from 'lucide-react';
+import { substituteVariables } from '@shared/variable-substitution';
+import { ReportDataContext } from '@shared/report-variables';
 
 interface ProcessedBlock {
   id: string;
@@ -10,23 +12,9 @@ interface ProcessedBlock {
   processedContent?: any;
 }
 
-interface ReportData {
-  contacts?: Array<{
-    name: string;
-    role?: string;
-    email?: string;
-    phone?: string;
-  }>;
-  surveyData?: any;
-  overallScore?: number;
-  completedSubsections?: number;
-  totalSubsections?: number;
-  [key: string]: any;
-}
-
 interface BlockPreviewProps {
   block: ProcessedBlock;
-  reportData?: ReportData;
+  reportData?: Partial<ReportDataContext>;
 }
 
 export function LogoBlockPreview({ block }: BlockPreviewProps) {
@@ -62,7 +50,7 @@ export function LogoBlockPreview({ block }: BlockPreviewProps) {
   );
 }
 
-export function TextBlockPreview({ block }: BlockPreviewProps) {
+export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
   const content = block.processedContent || block.content;
   const settings = block.settings || {};
   
@@ -87,48 +75,68 @@ export function TextBlockPreview({ block }: BlockPreviewProps) {
     }
   };
   
+  const displayText = reportData 
+    ? substituteVariables(content.text, reportData)
+    : content.text;
+  
   return (
     <div 
       className={`${getFontSize()} ${getAlignment()} ${settings.bold ? 'font-bold' : ''}`}
       style={{ whiteSpace: 'pre-wrap' }}
     >
-      {content.text}
+      {displayText}
     </div>
   );
 }
 
-export function ReportHeaderBlockPreview({ block }: BlockPreviewProps) {
+export function ReportHeaderBlockPreview({ block, reportData }: BlockPreviewProps) {
   const content = block.processedContent || block.content;
   const settings = block.settings || {};
   
+  const title = reportData && content?.title 
+    ? substituteVariables(content.title, reportData)
+    : content?.title;
+  const reportNumber = reportData && content?.reportNumber
+    ? substituteVariables(content.reportNumber, reportData)
+    : content?.reportNumber;
+  const reportDate = reportData && content?.reportDate
+    ? substituteVariables(content.reportDate, reportData)
+    : content?.reportDate;
+  const projectName = reportData && content?.projectName
+    ? substituteVariables(content.projectName, reportData)
+    : content?.projectName;
+  const inspectorName = reportData && content?.inspectorName
+    ? substituteVariables(content.inspectorName, reportData)
+    : content?.inspectorName;
+  
   return (
     <div className="space-y-2 pb-4 border-b-2 border-border">
-      {content?.title && (
-        <h1 className="text-3xl font-bold">{content.title}</h1>
+      {title && (
+        <h1 className="text-3xl font-bold">{title}</h1>
       )}
       <div className="grid grid-cols-2 gap-2 text-sm">
-        {settings.showReportNumber && content?.reportNumber && (
+        {settings.showReportNumber && reportNumber && (
           <div>
             <span className="text-muted-foreground">Report #:</span>{' '}
-            <span className="font-medium">{content.reportNumber}</span>
+            <span className="font-medium">{reportNumber}</span>
           </div>
         )}
-        {settings.showDate && content?.reportDate && (
+        {settings.showDate && reportDate && (
           <div>
             <span className="text-muted-foreground">Date:</span>{' '}
-            <span className="font-medium">{content.reportDate}</span>
+            <span className="font-medium">{reportDate}</span>
           </div>
         )}
-        {settings.showProjectName && content?.projectName && (
+        {settings.showProjectName && projectName && (
           <div>
             <span className="text-muted-foreground">Project:</span>{' '}
-            <span className="font-medium">{content.projectName}</span>
+            <span className="font-medium">{projectName}</span>
           </div>
         )}
-        {settings.showInspector && content?.inspectorName && (
+        {settings.showInspector && inspectorName && (
           <div>
             <span className="text-muted-foreground">Inspector:</span>{' '}
-            <span className="font-medium">{content.inspectorName}</span>
+            <span className="font-medium">{inspectorName}</span>
           </div>
         )}
       </div>
@@ -136,37 +144,53 @@ export function ReportHeaderBlockPreview({ block }: BlockPreviewProps) {
   );
 }
 
-export function CompanyInfoBlockPreview({ block }: BlockPreviewProps) {
+export function CompanyInfoBlockPreview({ block, reportData }: BlockPreviewProps) {
   const content = block.processedContent || block.content;
   const settings = block.settings || {};
   
+  const companyName = reportData && content?.companyName
+    ? substituteVariables(content.companyName, reportData)
+    : content?.companyName;
+  const companyAddress = reportData && content?.companyAddress
+    ? substituteVariables(content.companyAddress, reportData)
+    : content?.companyAddress;
+  const companyPhone = reportData && content?.companyPhone
+    ? substituteVariables(content.companyPhone, reportData)
+    : content?.companyPhone;
+  const companyEmail = reportData && content?.companyEmail
+    ? substituteVariables(content.companyEmail, reportData)
+    : content?.companyEmail;
+  const companyWebsite = reportData && content?.companyWebsite
+    ? substituteVariables(content.companyWebsite, reportData)
+    : content?.companyWebsite;
+  
   return (
     <div className="space-y-2 text-sm">
-      {content?.companyName && (
-        <div className="font-bold text-base">{content.companyName}</div>
+      {companyName && (
+        <div className="font-bold text-base">{companyName}</div>
       )}
-      {settings.showAddress && content?.companyAddress && (
+      {settings.showAddress && companyAddress && (
         <div className="flex items-start gap-2">
           <MapPin className="w-4 h-4 mt-0.5 text-muted-foreground flex-shrink-0" />
-          <span>{content.companyAddress}</span>
+          <span>{companyAddress}</span>
         </div>
       )}
-      {settings.showPhone && content?.companyPhone && (
+      {settings.showPhone && companyPhone && (
         <div className="flex items-center gap-2">
           <Phone className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-          <span>{content.companyPhone}</span>
+          <span>{companyPhone}</span>
         </div>
       )}
-      {settings.showEmail && content?.companyEmail && (
+      {settings.showEmail && companyEmail && (
         <div className="flex items-center gap-2">
           <Mail className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-          <span>{content.companyEmail}</span>
+          <span>{companyEmail}</span>
         </div>
       )}
-      {settings.showWebsite && content?.companyWebsite && (
+      {settings.showWebsite && companyWebsite && (
         <div className="flex items-center gap-2">
           <Globe className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-          <span>{content.companyWebsite}</span>
+          <span>{companyWebsite}</span>
         </div>
       )}
     </div>
@@ -246,11 +270,34 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
 export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps) {
   const settings = block.settings || {};
   
-  const surveyData = reportData?.surveyData;
+  const surveyResponses = reportData?.surveyResponses;
   
-  if (!surveyData) {
+  if (!surveyResponses || !surveyResponses.subjects || surveyResponses.subjects.length === 0) {
     return <div className="text-muted-foreground italic">No survey data available</div>;
   }
+  
+  // Calculate metrics from survey data
+  const totalSubsections = surveyResponses.subjects.reduce(
+    (sum, subject) => sum + subject.subsections.length, 
+    0
+  );
+  const completedSubsections = surveyResponses.subjects.reduce(
+    (sum, subject) => sum + subject.subsections.filter(s => s.status && s.status !== 'neutral').length, 
+    0
+  );
+  
+  // Calculate overall score from selected texts weights (if available)
+  const totalWeight = surveyResponses.subjects.reduce(
+    (sum, subject) => sum + subject.subsections.reduce(
+      (subSum, subsection) => subSum + subsection.selectedTexts.reduce(
+        (textSum, text) => textSum + (parseFloat(text.weight) || 0),
+        0
+      ),
+      0
+    ),
+    0
+  );
+  const overallScore = totalSubsections > 0 ? Math.round((totalWeight / totalSubsections) * 10) / 10 : 0;
   
   return (
     <div className="space-y-4">
@@ -259,43 +306,46 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
       {settings.showSummary && (
         <div className="grid grid-cols-3 gap-4 p-4 bg-muted/30 rounded-md">
           <div className="text-center">
-            <div className="text-2xl font-bold">{reportData?.overallScore || 0}%</div>
+            <div className="text-2xl font-bold">{overallScore}</div>
             <div className="text-sm text-muted-foreground">Overall Score</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold">{reportData?.completedSubsections || 0}</div>
+            <div className="text-2xl font-bold">{completedSubsections}</div>
             <div className="text-sm text-muted-foreground">Completed</div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold">{reportData?.totalSubsections || 0}</div>
+            <div className="text-2xl font-bold">{totalSubsections}</div>
             <div className="text-sm text-muted-foreground">Total Sections</div>
           </div>
         </div>
       )}
       
-      {settings.includeDetails && surveyData.subjects && (
+      {settings.includeDetails && surveyResponses.subjects && (
         <div className="space-y-4">
-          {surveyData.subjects.map((subject: any, idx: number) => (
-            <div key={idx} className="space-y-2">
-              <div className="flex items-center justify-between font-bold">
-                <span>{subject.name}</span>
-                <span className="text-primary">{subject.score}%</span>
+          {surveyResponses.subjects.map((subject, idx) => (
+            <div key={subject.id || idx} className="space-y-2">
+              <div className="font-bold text-base">
+                {subject.name}
               </div>
-              {subject.subsections?.map((subsection: any, subIdx: number) => (
-                <div key={subIdx} className="ml-4 space-y-1 text-sm">
-                  <div className="flex items-center justify-between">
+              {subject.subsections?.map((subsection, subIdx) => (
+                <div key={subsection.id || subIdx} className="ml-4 space-y-1 text-sm">
+                  <div className="flex items-start justify-between gap-2">
                     <span className="font-medium">{subsection.name}</span>
-                    <span className="text-muted-foreground">{subsection.score}%</span>
+                    {subsection.status && (
+                      <span className="text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                        {subsection.status}
+                      </span>
+                    )}
                   </div>
                   {subsection.selectedTexts && subsection.selectedTexts.length > 0 && (
-                    <ul className="ml-4 list-disc text-muted-foreground">
-                      {subsection.selectedTexts.map((text: string, textIdx: number) => (
-                        <li key={textIdx}>{text}</li>
+                    <ul className="ml-4 list-disc text-muted-foreground space-y-0.5">
+                      {subsection.selectedTexts.map((text, textIdx) => (
+                        <li key={text.id || textIdx}>{text.text}</li>
                       ))}
                     </ul>
                   )}
                   {subsection.notes && (
-                    <div className="ml-4 text-muted-foreground italic">
+                    <div className="ml-4 text-muted-foreground italic text-xs">
                       Note: {subsection.notes}
                     </div>
                   )}

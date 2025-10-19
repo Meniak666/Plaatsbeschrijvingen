@@ -1398,18 +1398,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Bulk update assigned user for multiple scheduled surveys
   app.post("/api/scheduled-surveys/bulk-assign", async (req, res) => {
     try {
-      const { surveyIds, assignedUserId } = req.body;
+      const { surveyIds, assignedUserId, scheduledDate } = req.body;
       
       if (!Array.isArray(surveyIds) || surveyIds.length === 0) {
         return res.status(400).json({ error: "surveyIds must be a non-empty array" });
       }
       
+      const updates: any = {
+        assignedUserId: assignedUserId === "unassigned" ? null : assignedUserId
+      };
+      
+      // If a new scheduled date is provided, update it
+      if (scheduledDate) {
+        updates.scheduledDate = new Date(scheduledDate);
+      }
+      
       const updatedSurveys = await Promise.all(
-        surveyIds.map(id => 
-          storage.updateScheduledSurvey(id, { 
-            assignedUserId: assignedUserId === "unassigned" ? null : assignedUserId 
-          })
-        )
+        surveyIds.map(id => storage.updateScheduledSurvey(id, updates))
       );
       
       res.json(updatedSurveys);

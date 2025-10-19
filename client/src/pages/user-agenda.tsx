@@ -7,6 +7,8 @@ import {
   Navigation,
   GripVertical,
   X,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -55,6 +58,7 @@ export default function UserAgenda() {
   const [manualOrder, setManualOrder] = useState<string[]>([]); // Store only IDs for order
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [routeInfo, setRouteInfo] = useState<{ distance: number; duration: number } | null>(null);
+  const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set()); // Track expanded date sections
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, surveyStatus }: { id: string; surveyStatus: string | null }) =>
@@ -125,10 +129,52 @@ export default function UserAgenda() {
     return manualOrder.map(id => surveysMap.get(id)).filter(Boolean) as ScheduledSurveyWithRelations[];
   })();
 
+  // Group surveys by date
+  const surveysByDate = (() => {
+    const grouped = new Map<string, ScheduledSurveyWithRelations[]>();
+    
+    displaySurveys.forEach(survey => {
+      const dateKey = format(new Date(survey.scheduledDate), "yyyy-MM-dd");
+      if (!grouped.has(dateKey)) {
+        grouped.set(dateKey, []);
+      }
+      grouped.get(dateKey)!.push(survey);
+    });
+    
+    // Sort by date (newest first)
+    return Array.from(grouped.entries())
+      .sort(([dateA], [dateB]) => new Date(dateA).getTime() - new Date(dateB).getTime());
+  })();
+
   // Initialize ordered surveys when data changes or entering edit mode
   const handleEditMode = () => {
     setEditMode(!editMode);
   };
+
+  // Toggle date section expanded/collapsed
+  const toggleDateExpanded = (dateKey: string) => {
+    setExpandedDates(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(dateKey)) {
+        newSet.delete(dateKey);
+      } else {
+        newSet.add(dateKey);
+      }
+      return newSet;
+    });
+  };
+
+  // Expand all dates by default when surveys load or change
+  useEffect(() => {
+    if (surveysByDate.length > 0) {
+      const allDates = new Set(surveysByDate.map(([dateKey]) => dateKey));
+      // Only update if the set of dates has changed
+      if (allDates.size !== expandedDates.size || 
+          !Array.from(allDates).every(date => expandedDates.has(date))) {
+        setExpandedDates(allDates);
+      }
+    }
+  }, [surveysByDate.map(([key]) => key).join(',')]);
 
   // Handle drag start
   const handleDragStart = (index: number) => {
@@ -262,74 +308,107 @@ export default function UserAgenda() {
               <div className="text-center py-8 text-muted-foreground">
                 Loading...
               </div>
-            ) : displaySurveys.length > 0 ? (
-              <div className="space-y-2">
-                {displaySurveys.map((survey, index) => (
-                  <div
-                    key={survey.id}
-                    draggable={editMode}
-                    onDragStart={() => handleDragStart(index)}
-                    onDragOver={(e) => handleDragOver(e, index)}
-                    className={`flex items-center gap-3 p-3 rounded-md border hover-elevate ${
-                      editMode ? 'cursor-move' : 'cursor-default'
-                    } ${getStatusColor(survey.surveyStatus)}`}
-                    data-testid={`agenda-survey-${survey.id}`}
-                  >
-                    {editMode && (
-                      <GripVertical className="h-4 w-4 text-muted-foreground" />
-                    )}
-                    
-                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2 items-center text-sm">
-                      <div className="truncate">
-                        <span className="text-muted-foreground">Address: </span>
-                        {survey.project?.address || 'N/A'}
-                      </div>
-                      
-                      <div className="truncate">
-                        <span className="text-muted-foreground">Client: </span>
-                        {survey.client?.number || survey.client?.name || 'N/A'}
-                      </div>
-                      
-                      <div className="truncate">
-                        <span className="text-muted-foreground">Project: </span>
-                        {survey.project?.number || survey.project?.name || 'N/A'}
-                      </div>
-                      
-                      <div className="flex items-center gap-2">
-                        <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-medium">
-                          {format(new Date(survey.scheduledDate), "MMM d, yyyy")}
-                        </span>
-                      </div>
-                    </div>
+            ) : surveysByDate.length > 0 ? (
+              <div className="space-y-3">
+                {surveysByDate.map(([dateKey, dateSurveys]) => {
+                  const isExpanded = expandedDates.has(dateKey);
+                  const dateDisplay = format(new Date(dateKey), "EEEE, MMMM d, yyyy");
+                  
+                  return (
+                    <Collapsible
+                      key={dateKey}
+                      open={isExpanded}
+                      onOpenChange={() => toggleDateExpanded(dateKey)}
+                    >
+                      <Card>
+                        <CollapsibleTrigger asChild>
+                          <CardHeader className="cursor-pointer hover-elevate">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <CalendarIcon className="h-5 w-5 text-primary" />
+                                <CardTitle className="text-lg">{dateDisplay}</CardTitle>
+                                <Badge variant="secondary">{dateSurveys.length} survey{dateSurveys.length !== 1 ? 's' : ''}</Badge>
+                              </div>
+                              {isExpanded ? (
+                                <ChevronUp className="h-5 w-5 text-muted-foreground" />
+                              ) : (
+                                <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                              )}
+                            </div>
+                          </CardHeader>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <CardContent className="space-y-2 pt-0">
+                            {dateSurveys.map((survey, index) => {
+                              // Calculate global index for drag-and-drop
+                              const globalIndex = displaySurveys.findIndex(s => s.id === survey.id);
+                              
+                              return (
+                                <div
+                                  key={survey.id}
+                                  draggable={editMode}
+                                  onDragStart={() => handleDragStart(globalIndex)}
+                                  onDragOver={(e) => handleDragOver(e, globalIndex)}
+                                  className={`flex items-center gap-3 p-3 rounded-md border hover-elevate ${
+                                    editMode ? 'cursor-move' : 'cursor-default'
+                                  } ${getStatusColor(survey.surveyStatus)}`}
+                                  data-testid={`agenda-survey-${survey.id}`}
+                                >
+                                  {editMode && (
+                                    <GripVertical className="h-4 w-4 text-muted-foreground" />
+                                  )}
+                                  
+                                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
+                                    <div className="truncate">
+                                      <span className="text-muted-foreground">Address: </span>
+                                      {survey.project?.address || 'N/A'}
+                                    </div>
+                                    
+                                    <div className="truncate">
+                                      <span className="text-muted-foreground">Client: </span>
+                                      {survey.client?.number || survey.client?.name || 'N/A'}
+                                    </div>
+                                    
+                                    <div className="truncate">
+                                      <span className="text-muted-foreground">Project: </span>
+                                      {survey.project?.number || survey.project?.name || 'N/A'}
+                                    </div>
+                                  </div>
 
-                    <div className="flex items-center gap-2">
-                      <Select
-                        value={survey.surveyStatus || "none"}
-                        onValueChange={(value) => {
-                          const newStatus = value === "none" ? null : value;
-                          handleStatusChange(survey.id, newStatus);
-                        }}
-                      >
-                        <SelectTrigger 
-                          className="h-8 w-[130px]"
-                          data-testid={`select-status-${survey.id}`}
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">No Status</SelectItem>
-                          <SelectItem value="ok">OK</SelectItem>
-                          <SelectItem value="need_to_call">Need to Call</SelectItem>
-                          <SelectItem value="no_activity">No Activity</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {survey.project?.latitude && survey.project?.longitude && (
-                        <MapPin className="h-4 w-4 text-primary" />
-                      )}
-                    </div>
-                  </div>
-                ))}
+                                  <div className="flex items-center gap-2">
+                                    <Select
+                                      value={survey.surveyStatus || "none"}
+                                      onValueChange={(value) => {
+                                        const newStatus = value === "none" ? null : value;
+                                        handleStatusChange(survey.id, newStatus);
+                                      }}
+                                    >
+                                      <SelectTrigger 
+                                        className="h-8 w-[130px]"
+                                        data-testid={`select-status-${survey.id}`}
+                                      >
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="none">No Status</SelectItem>
+                                        <SelectItem value="ok">OK</SelectItem>
+                                        <SelectItem value="need_to_call">Need to Call</SelectItem>
+                                        <SelectItem value="no_activity">No Activity</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                    {survey.project?.latitude && survey.project?.longitude && (
+                                      <MapPin className="h-4 w-4 text-primary" />
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </CardContent>
+                        </CollapsibleContent>
+                      </Card>
+                    </Collapsible>
+                  );
+                })}
               </div>
             ) : (
               <div className="text-center py-12">

@@ -40,6 +40,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { 
@@ -56,6 +58,7 @@ import { format } from "date-fns";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import ScheduleMapView from "@/components/ScheduleMapView";
 
 type Project = {
@@ -84,6 +87,7 @@ export default function Schedule() {
   const [selectedSurveyIds, setSelectedSurveyIds] = useState<string[]>([]);
   const [assignUserOpen, setAssignUserOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string>("");
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const { toast } = useToast();
 
   const { data: scheduledSurveys, isLoading } = useQuery<ScheduledSurveyWithRelations[]>({
@@ -191,13 +195,13 @@ export default function Schedule() {
   });
 
   const assignUserMutation = useMutation({
-    mutationFn: async ({ surveyIds, userId }: { surveyIds: string[]; userId: string }) => {
-      // Assign user to each selected survey
-      for (const surveyId of surveyIds) {
-        await apiRequest("PATCH", `/api/scheduled-surveys/${surveyId}`, {
-          assignedUserId: userId
-        });
-      }
+    mutationFn: async ({ surveyIds, userId, scheduledDate }: { surveyIds: string[]; userId: string; scheduledDate?: string }) => {
+      // Use bulk assign endpoint
+      return apiRequest("POST", "/api/scheduled-surveys/bulk-assign", {
+        surveyIds,
+        assignedUserId: userId,
+        scheduledDate
+      });
     },
     onSuccess: () => {
       // Invalidate all scheduled surveys queries
@@ -212,6 +216,7 @@ export default function Schedule() {
       setSelectedSurveyIds([]);
       setAssignUserOpen(false);
       setSelectedUserId("");
+      setSelectedDate(undefined);
     },
     onError: () => {
       toast({ 
@@ -272,9 +277,17 @@ export default function Schedule() {
       });
       return;
     }
+    if (!selectedDate) {
+      toast({ 
+        title: "Please select a date",
+        variant: "destructive"
+      });
+      return;
+    }
     assignUserMutation.mutate({ 
       surveyIds: selectedSurveyIds, 
-      userId: selectedUserId 
+      userId: selectedUserId,
+      scheduledDate: selectedDate.toISOString()
     });
   };
 
@@ -502,18 +515,48 @@ export default function Schedule() {
                             </DialogDescription>
                           </DialogHeader>
                           <div className="space-y-4 py-4">
-                            <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                              <SelectTrigger data-testid="select-user">
-                                <SelectValue placeholder="Select a user" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {users?.map((user) => (
-                                  <SelectItem key={user.id} value={user.id}>
-                                    {user.name} ({user.email})
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                            <div className="space-y-2">
+                              <Label>Select User</Label>
+                              <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+                                <SelectTrigger data-testid="select-user">
+                                  <SelectValue placeholder="Select a user" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {users?.map((user) => (
+                                    <SelectItem key={user.id} value={user.id}>
+                                      {user.name} ({user.email})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            
+                            <div className="space-y-2">
+                              <Label>Select Date</Label>
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    className={cn(
+                                      "w-full justify-start text-left font-normal",
+                                      !selectedDate && "text-muted-foreground"
+                                    )}
+                                    data-testid="button-date-picker"
+                                  >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {selectedDate ? format(selectedDate, "PPP") : "Pick a date"}
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" data-testid="popover-calendar">
+                                  <Calendar
+                                    mode="single"
+                                    selected={selectedDate}
+                                    onSelect={setSelectedDate}
+                                    initialFocus
+                                  />
+                                </PopoverContent>
+                              </Popover>
+                            </div>
                           </div>
                           <DialogFooter>
                             <Button 

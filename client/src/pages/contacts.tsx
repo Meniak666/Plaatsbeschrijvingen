@@ -506,9 +506,7 @@ export default function Contacts() {
                     >
                       {createMutation.isPending || updateMutation.isPending
                         ? t("common.saving")
-                        : editingContact
-                        ? t("contacts.updateContact")
-                        : t("contacts.createContact")}
+                        : t("common.save")}
                     </Button>
                   </DialogFooter>
                 </form>

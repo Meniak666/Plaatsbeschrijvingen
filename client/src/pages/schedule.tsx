@@ -217,7 +217,8 @@ export default function Schedule() {
     return "bg-chart-3 text-white";
   };
 
-  const filteredSurveys = scheduledSurveys || [];
+  // Filter out surveys that are assigned to users - those appear in user agendas
+  const filteredSurveys = (scheduledSurveys || []).filter(survey => !survey.assignedUserId);
 
   return (
     <div className="flex-1 overflow-auto">

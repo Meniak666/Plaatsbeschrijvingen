@@ -1,5 +1,6 @@
 import { useLocation } from "wouter";
 import { useTranslation } from "react-i18next";
+import { useQuery } from "@tanstack/react-query";
 import {
   Building2,
   ClipboardList,
@@ -13,6 +14,7 @@ import {
   ChevronRight,
   FileStack,
   FilePlus2,
+  User,
 } from "lucide-react";
 import {
   Sidebar,
@@ -67,12 +69,6 @@ const menuItems = [
     testId: "surveys",
   },
   {
-    titleKey: "nav.schedule",
-    url: "/schedule",
-    icon: Calendar,
-    testId: "schedule",
-  },
-  {
     titleKey: "nav.documents",
     url: "/documents",
     icon: FolderOpen,
@@ -111,8 +107,16 @@ export function AppSidebar() {
   const [location] = useLocation();
   const { t } = useTranslation();
 
+  // Fetch users for schedule submenu
+  const { data: users = [] } = useQuery<any[]>({
+    queryKey: ["/api/users"],
+  });
+
   // Check if we're on any template page
   const isTemplateActive = templateItems.some((item) => location === item.url);
+  
+  // Check if we're on any schedule page
+  const isScheduleActive = location === "/schedule" || location.startsWith("/schedule/");
 
   return (
     <Sidebar>
@@ -146,6 +150,49 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              
+              {/* Schedule Collapsible Menu */}
+              <SidebarMenuItem>
+                <Collapsible defaultOpen={isScheduleActive} className="group/collapsible">
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="link-schedule">
+                      <Calendar className="h-4 w-4" />
+                      <span>{t('nav.schedule')}</span>
+                      <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton
+                          asChild
+                          isActive={location === "/schedule"}
+                          data-testid="link-schedule-unassigned"
+                        >
+                          <a href="/schedule">
+                            <Calendar className="h-4 w-4" />
+                            <span>Unassigned</span>
+                          </a>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      {users.map((user) => (
+                        <SidebarMenuSubItem key={user.id}>
+                          <SidebarMenuSubButton
+                            asChild
+                            isActive={location === `/schedule/user/${user.id}`}
+                            data-testid={`link-schedule-user-${user.id}`}
+                          >
+                            <a href={`/schedule/user/${user.id}`}>
+                              <User className="h-4 w-4" />
+                              <span>{user.name}</span>
+                            </a>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </Collapsible>
+              </SidebarMenuItem>
               
               {/* Templates Collapsible Menu */}
               <SidebarMenuItem>

@@ -190,7 +190,17 @@
     "scheduleBiweekly": "Bihebdomadaire",
     "scheduleMonthly": "Mensuel",
     "scheduleFixed": "Nombre fixe de rapports",
-    "scheduleCount": "Nombre de rapports"
+    "scheduleCount": "Nombre de rapports",
+    "contactsDialogDesc": "Contacts du projet et informations connexes",
+    "reportsDialogDesc": "Rapports du projet et inspections de sécurité",
+    "scheduleDialogDesc": "Rapports programmés pour ce projet",
+    "documentsDialogDesc": "Documents et fichiers du projet",
+    "noContactsForProject": "Aucun contact pour ce projet pour le moment",
+    "noReportsForProject": "Aucun rapport pour ce projet pour le moment",
+    "noScheduleForProject": "Aucun rapport programmé pour ce projet",
+    "noDocumentsForProject": "Aucun document pour ce projet pour le moment",
+    "statusCompleted": "Terminé",
+    "statusPending": "En attente"
   },
   "contacts": {
     "title": "Contacts",

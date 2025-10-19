@@ -73,6 +73,10 @@ export default function Projects() {
   const [open, setOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
+  const [projectActionDialog, setProjectActionDialog] = useState<{ 
+    type: 'contacts' | 'reports' | 'schedule' | 'documents' | null; 
+    projectId: string | null 
+  }>({ type: null, projectId: null });
   const { toast } = useToast();
 
   const { data: projects, isLoading } = useQuery<Project[]>({
@@ -630,6 +634,7 @@ export default function Projects() {
                       variant="outline"
                       size="sm"
                       className="w-full"
+                      onClick={() => setProjectActionDialog({ type: 'contacts', projectId: project.id })}
                       data-testid={`button-project-contacts-${project.id}`}
                     >
                       <Users className="h-4 w-4 mr-2" />
@@ -639,6 +644,7 @@ export default function Projects() {
                       variant="outline"
                       size="sm"
                       className="w-full"
+                      onClick={() => setProjectActionDialog({ type: 'reports', projectId: project.id })}
                       data-testid={`button-project-reports-${project.id}`}
                     >
                       <FileText className="h-4 w-4 mr-2" />
@@ -648,6 +654,7 @@ export default function Projects() {
                       variant="outline"
                       size="sm"
                       className="w-full"
+                      onClick={() => setProjectActionDialog({ type: 'schedule', projectId: project.id })}
                       data-testid={`button-project-schedule-${project.id}`}
                     >
                       <CalendarClock className="h-4 w-4 mr-2" />
@@ -657,6 +664,7 @@ export default function Projects() {
                       variant="outline"
                       size="sm"
                       className="w-full"
+                      onClick={() => setProjectActionDialog({ type: 'documents', projectId: project.id })}
                       data-testid={`button-project-documents-${project.id}`}
                     >
                       <FolderOpen className="h-4 w-4 mr-2" />
@@ -700,7 +708,194 @@ export default function Projects() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {/* Project Action Dialogs */}
+        <ProjectActionDialogs 
+          projectActionDialog={projectActionDialog}
+          setProjectActionDialog={setProjectActionDialog}
+          t={t}
+        />
       </div>
     </div>
+  );
+}
+
+// Project Action Dialogs Component
+function ProjectActionDialogs({ 
+  projectActionDialog, 
+  setProjectActionDialog, 
+  t 
+}: { 
+  projectActionDialog: { type: 'contacts' | 'reports' | 'schedule' | 'documents' | null; projectId: string | null };
+  setProjectActionDialog: (value: { type: 'contacts' | 'reports' | 'schedule' | 'documents' | null; projectId: string | null }) => void;
+  t: any;
+}) {
+  const { data: contacts } = useQuery<any[]>({
+    queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`],
+    enabled: projectActionDialog.type === 'contacts' && !!projectActionDialog.projectId,
+  });
+
+  const { data: reports } = useQuery<any[]>({
+    queryKey: [`/api/projects/${projectActionDialog.projectId}/surveys`],
+    enabled: projectActionDialog.type === 'reports' && !!projectActionDialog.projectId,
+  });
+
+  const { data: scheduled } = useQuery<any[]>({
+    queryKey: [`/api/projects/${projectActionDialog.projectId}/scheduled-surveys`],
+    enabled: projectActionDialog.type === 'schedule' && !!projectActionDialog.projectId,
+  });
+
+  const { data: documents } = useQuery<any[]>({
+    queryKey: [`/api/projects/${projectActionDialog.projectId}/documents`],
+    enabled: projectActionDialog.type === 'documents' && !!projectActionDialog.projectId,
+  });
+
+  const handleClose = () => setProjectActionDialog({ type: null, projectId: null });
+
+  return (
+    <>
+      {/* Contacts Dialog */}
+      <Dialog open={projectActionDialog.type === 'contacts'} onOpenChange={handleClose}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("nav.contacts")}</DialogTitle>
+            <DialogDescription>
+              {t("projects.contactsDialogDesc")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[400px] overflow-y-auto">
+            {contacts && contacts.length > 0 ? (
+              <div className="space-y-2">
+                {contacts.map((contact) => (
+                  <Card key={contact.id}>
+                    <CardContent className="p-4">
+                      <p className="font-semibold">{contact.name}</p>
+                      <p className="text-sm text-muted-foreground">{contact.email}</p>
+                      {contact.phone && <p className="text-sm text-muted-foreground">{contact.phone}</p>}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">{t("projects.noContactsForProject")}</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reports Dialog */}
+      <Dialog open={projectActionDialog.type === 'reports'} onOpenChange={handleClose}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("nav.surveys")}</DialogTitle>
+            <DialogDescription>
+              {t("projects.reportsDialogDesc")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[400px] overflow-y-auto">
+            {reports && reports.length > 0 ? (
+              <div className="space-y-2">
+                {reports.map((report) => (
+                  <Card key={report.id}>
+                    <CardContent className="p-4">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="font-semibold">Report #{report.id.substring(0, 8)}</p>
+                          {report.completedAt && (
+                            <p className="text-sm text-muted-foreground">
+                              {format(new Date(report.completedAt), "PPP")}
+                            </p>
+                          )}
+                          {report.score !== null && (
+                            <p className="text-sm">Score: {report.score}%</p>
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">{t("projects.noReportsForProject")}</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Schedule Dialog */}
+      <Dialog open={projectActionDialog.type === 'schedule'} onOpenChange={handleClose}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("nav.schedule")}</DialogTitle>
+            <DialogDescription>
+              {t("projects.scheduleDialogDesc")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[400px] overflow-y-auto">
+            {scheduled && scheduled.length > 0 ? (
+              <div className="space-y-2">
+                {scheduled.map((item) => (
+                  <Card key={item.id}>
+                    <CardContent className="p-4">
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-semibold">{format(new Date(item.scheduledDate), "PPP")}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {item.surveyId ? t("projects.statusCompleted") : t("projects.statusPending")}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">{t("projects.noScheduleForProject")}</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Documents Dialog */}
+      <Dialog open={projectActionDialog.type === 'documents'} onOpenChange={handleClose}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("nav.documents")}</DialogTitle>
+            <DialogDescription>
+              {t("projects.documentsDialogDesc")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[400px] overflow-y-auto">
+            {documents && documents.length > 0 ? (
+              <div className="space-y-2">
+                {documents.map((doc) => (
+                  <Card key={doc.id}>
+                    <CardContent className="p-4">
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <p className="font-semibold">{doc.filename}</p>
+                          {doc.uploadedAt && (
+                            <p className="text-sm text-muted-foreground">
+                              {format(new Date(doc.uploadedAt), "PPP")}
+                            </p>
+                          )}
+                        </div>
+                        {doc.status && (
+                          <span className="text-sm px-2 py-1 rounded bg-muted">
+                            {doc.status}
+                          </span>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">{t("projects.noDocumentsForProject")}</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

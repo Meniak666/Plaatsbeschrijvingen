@@ -190,7 +190,17 @@
     "scheduleBiweekly": "Tweewekelijks",
     "scheduleMonthly": "Maandelijks",
     "scheduleFixed": "Vast aantal rapporten",
-    "scheduleCount": "Aantal rapporten"
+    "scheduleCount": "Aantal rapporten",
+    "contactsDialogDesc": "Projectcontacten en gerelateerde informatie",
+    "reportsDialogDesc": "Projectrapporten en veiligheidsinspecties",
+    "scheduleDialogDesc": "Geplande rapporten voor dit project",
+    "documentsDialogDesc": "Projectdocumenten en bestanden",
+    "noContactsForProject": "Nog geen contacten voor dit project",
+    "noReportsForProject": "Nog geen rapporten voor dit project",
+    "noScheduleForProject": "Geen geplande rapporten voor dit project",
+    "noDocumentsForProject": "Nog geen documenten voor dit project",
+    "statusCompleted": "Voltooid",
+    "statusPending": "In behandeling"
   },
   "contacts": {
     "title": "Contacten",

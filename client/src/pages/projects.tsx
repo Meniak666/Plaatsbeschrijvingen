@@ -730,10 +730,56 @@ function ProjectActionDialogs({
   setProjectActionDialog: (value: { type: 'contacts' | 'reports' | 'schedule' | 'documents' | null; projectId: string | null }) => void;
   t: any;
 }) {
+  const { toast } = useToast();
+  const [addContactOpen, setAddContactOpen] = useState(false);
+  const [selectedContactId, setSelectedContactId] = useState<string>("");
+
   const { data: contacts } = useQuery<any[]>({
     queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`],
     enabled: projectActionDialog.type === 'contacts' && !!projectActionDialog.projectId,
   });
+
+  const { data: allContacts } = useQuery<any[]>({
+    queryKey: ['/api/contacts'],
+    enabled: addContactOpen,
+  });
+
+  const addContactMutation = useMutation({
+    mutationFn: async ({ contactId, projectId }: { contactId: string; projectId: string }) => {
+      const contact = allContacts?.find(c => c.id === contactId);
+      if (!contact) throw new Error("Contact not found");
+      return apiRequest("PATCH", `/api/contacts/${contactId}`, {
+        ...contact,
+        projectId,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`] });
+      toast({ title: "Contact added to project successfully" });
+      setAddContactOpen(false);
+      setSelectedContactId("");
+    },
+    onError: () => {
+      toast({ 
+        title: "Failed to add contact", 
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleAddContact = () => {
+    if (selectedContactId && projectActionDialog.projectId) {
+      addContactMutation.mutate({
+        contactId: selectedContactId,
+        projectId: projectActionDialog.projectId,
+      });
+    }
+  };
+
+  // Filter out contacts already in the project
+  const availableContacts = allContacts?.filter(
+    contact => !contacts?.some(pc => pc.id === contact.id)
+  ) || [];
 
   const { data: reports } = useQuery<any[]>({
     queryKey: [`/api/projects/${projectActionDialog.projectId}/surveys`],
@@ -758,10 +804,69 @@ function ProjectActionDialogs({
       <Dialog open={projectActionDialog.type === 'contacts'} onOpenChange={handleClose}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{t("nav.contacts")}</DialogTitle>
-            <DialogDescription>
-              {t("projects.contactsDialogDesc")}
-            </DialogDescription>
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1">
+                <DialogTitle>{t("nav.contacts")}</DialogTitle>
+                <DialogDescription>
+                  {t("projects.contactsDialogDesc")}
+                </DialogDescription>
+              </div>
+              <Dialog open={addContactOpen} onOpenChange={setAddContactOpen}>
+                <DialogTrigger asChild>
+                  <Button size="sm" data-testid="button-add-contact-to-project">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Contact
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Add Contact to Project</DialogTitle>
+                    <DialogDescription>
+                      Select a contact to associate with this project
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <Select value={selectedContactId} onValueChange={setSelectedContactId}>
+                      <SelectTrigger data-testid="select-contact">
+                        <SelectValue placeholder="Select a contact" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {availableContacts.length === 0 ? (
+                          <div className="p-2 text-sm text-muted-foreground text-center">
+                            No available contacts
+                          </div>
+                        ) : (
+                          availableContacts.map((contact: any) => (
+                            <SelectItem key={contact.id} value={contact.id}>
+                              {contact.name} ({contact.email})
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setAddContactOpen(false);
+                        setSelectedContactId("");
+                      }}
+                      data-testid="button-cancel-add-contact"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleAddContact}
+                      disabled={!selectedContactId || addContactMutation.isPending}
+                      data-testid="button-confirm-add-contact"
+                    >
+                      {addContactMutation.isPending ? "Adding..." : "Add Contact"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
           </DialogHeader>
           <div className="max-h-[400px] overflow-y-auto">
             {contacts && contacts.length > 0 ? (

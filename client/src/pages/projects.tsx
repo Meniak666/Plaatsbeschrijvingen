@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList } from "lucide-react";
+import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
 import {
   Dialog,
   DialogContent,
@@ -52,7 +56,8 @@ type Project = {
   number: string | null;
   description: string | null;
   address: string | null;
-  mapImageUrl: string | null;
+  startDate: Date | null;
+  endDate: Date | null;
   clientId: string;
   templateId: string | null;
   createdAt: Date;
@@ -85,7 +90,8 @@ export default function Projects() {
       number: "",
       description: "",
       address: "",
-      mapImageUrl: "",
+      startDate: undefined,
+      endDate: undefined,
       clientId: "",
       templateId: "",
     },
@@ -153,7 +159,8 @@ export default function Projects() {
       number: data.number || null,
       description: data.description || null,
       address: data.address || null,
-      mapImageUrl: data.mapImageUrl || null,
+      startDate: data.startDate || null,
+      endDate: data.endDate || null,
       templateId: data.templateId || null,
     };
 
@@ -171,7 +178,8 @@ export default function Projects() {
       number: project.number || "",
       description: project.description || "",
       address: project.address || "",
-      mapImageUrl: project.mapImageUrl || "",
+      startDate: project.startDate ? new Date(project.startDate) : undefined,
+      endDate: project.endDate ? new Date(project.endDate) : undefined,
       clientId: project.clientId,
       templateId: project.templateId || "",
     });
@@ -235,7 +243,7 @@ export default function Projects() {
                       <FormItem>
                         <FormLabel>Project Number</FormLabel>
                         <FormControl>
-                          <Input placeholder="PRJ-2025-001" {...field} data-testid="input-project-number" />
+                          <Input placeholder="PRJ-2025-001" {...field} value={field.value ?? ""} data-testid="input-project-number" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -299,26 +307,94 @@ export default function Projects() {
                       <FormItem>
                         <FormLabel>Address</FormLabel>
                         <FormControl>
-                          <Input placeholder="123 Main St, City, State 12345" {...field} data-testid="input-project-address" />
+                          <Input placeholder="123 Main St, City, State 12345" {...field} value={field.value ?? ""} data-testid="input-project-address" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="mapImageUrl"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Map Image URL</FormLabel>
-                        <FormControl>
-                          <Input placeholder="https://maps.googleapis.com/..." {...field} data-testid="input-project-map" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="startDate"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Start Date</FormLabel>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button
+                                  variant="outline"
+                                  className={cn(
+                                    "w-full pl-3 text-left font-normal",
+                                    !field.value && "text-muted-foreground"
+                                  )}
+                                  data-testid="input-project-start-date"
+                                >
+                                  {field.value ? (
+                                    format(field.value, "PPP")
+                                  ) : (
+                                    <span>Pick a date</span>
+                                  )}
+                                  <Calendar className="ml-auto h-4 w-4 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <CalendarComponent
+                                mode="single"
+                                selected={field.value ?? undefined}
+                                onSelect={field.onChange}
+                                initialFocus
+                              />
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="endDate"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>End Date</FormLabel>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button
+                                  variant="outline"
+                                  className={cn(
+                                    "w-full pl-3 text-left font-normal",
+                                    !field.value && "text-muted-foreground"
+                                  )}
+                                  data-testid="input-project-end-date"
+                                >
+                                  {field.value ? (
+                                    format(field.value, "PPP")
+                                  ) : (
+                                    <span>Pick a date</span>
+                                  )}
+                                  <Calendar className="ml-auto h-4 w-4 opacity-50" />
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                              <CalendarComponent
+                                mode="single"
+                                selected={field.value ?? undefined}
+                                onSelect={field.onChange}
+                                initialFocus
+                              />
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
 
                   <FormField
                     control={form.control}
@@ -331,6 +407,7 @@ export default function Projects() {
                             placeholder="Project details and notes..." 
                             className="min-h-[100px]" 
                             {...field}
+                            value={field.value ?? ""}
                             data-testid="input-project-description" 
                           />
                         </FormControl>
@@ -414,18 +491,17 @@ export default function Projects() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {project.mapImageUrl && (
-                    <div className="aspect-video rounded-md overflow-hidden bg-muted">
-                      <img
-                        src={project.mapImageUrl}
-                        alt={`Map of ${project.name}`}
-                        className="w-full h-full object-cover"
-                        data-testid={`img-project-map-${project.id}`}
-                      />
-                    </div>
-                  )}
-                  
                   <div className="space-y-3">
+                    {project.client && project.client.number && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Building2 className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-muted-foreground">Client #:</span>
+                        <span className="font-medium" data-testid={`text-project-client-number-${project.id}`}>
+                          {project.client.number}
+                        </span>
+                      </div>
+                    )}
+                    
                     {project.number && (
                       <div className="flex items-center gap-2 text-sm">
                         <FileText className="h-4 w-4 text-muted-foreground" />
@@ -452,6 +528,18 @@ export default function Projects() {
                         <span className="text-muted-foreground">Template:</span>
                         <span className="font-medium truncate" data-testid={`text-project-template-${project.id}`}>
                           {project.template.name}
+                        </span>
+                      </div>
+                    )}
+                    
+                    {(project.startDate || project.endDate) && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Calendar className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-muted-foreground">Duration:</span>
+                        <span className="font-medium" data-testid={`text-project-dates-${project.id}`}>
+                          {project.startDate ? format(new Date(project.startDate), "MMM d, yyyy") : "TBD"}
+                          {" - "}
+                          {project.endDate ? format(new Date(project.endDate), "MMM d, yyyy") : "TBD"}
                         </span>
                       </div>
                     )}

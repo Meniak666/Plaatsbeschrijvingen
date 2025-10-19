@@ -52,7 +52,8 @@ export const projects = pgTable("projects", {
   number: text("number"),
   description: text("description"),
   address: text("address"),
-  mapImageUrl: text("map_image_url"),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -359,7 +360,10 @@ export const insertDocumentSchema = createInsertSchema(documents).omit({ id: tru
 export const insertUploadLinkSchema = createInsertSchema(uploadLinks).omit({ id: true, createdAt: true });
 export const insertScheduledSurveySchema = createInsertSchema(scheduledSurveys).omit({ id: true, createdAt: true });
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, invitedAt: true, passwordHash: true });
-export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true });
+export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true }).extend({
+  startDate: z.coerce.date().optional().nullable(),
+  endDate: z.coerce.date().optional().nullable(),
+});
 
 // Types
 export type Client = typeof clients.$inferSelect;

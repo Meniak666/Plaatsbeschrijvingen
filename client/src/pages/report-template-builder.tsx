@@ -13,7 +13,8 @@ import {
   MapPin,
   Users,
   Type,
-  BarChart3
+  BarChart3,
+  Eye
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -26,12 +27,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
 import type { ReportTemplate } from "@shared/schema";
 import type { LucideIcon } from "lucide-react";
 import { BlockEditorWrapper } from "@/components/block-editors";
+import { BlockPreview } from "@/components/report-preview-blocks";
 
 // Block type icons and metadata
 const BLOCK_TYPES: Array<{
@@ -74,6 +77,8 @@ export default function ReportTemplateBuilder() {
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
   const [zoneDialogOpen, setZoneDialogOpen] = useState(false);
   const [selectedBlockType, setSelectedBlockType] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewData, setPreviewData] = useState<any>(null);
 
   // Fetch template details
   const { data: template, isLoading: templateLoading } = useQuery<ReportTemplate>({
@@ -112,7 +117,7 @@ export default function ReportTemplateBuilder() {
   // Update block mutation
   const updateBlockMutation = useMutation({
     mutationFn: async (data: { blockId: string; settings?: any; content?: any }) => {
-      const response = await apiRequest("PATCH", `/api/report-templates/${id}/blocks/${data.blockId}`, {
+      const response = await apiRequest("PATCH", `/api/report-template-blocks/${data.blockId}`, {
         settings: data.settings,
         content: data.content,
       });
@@ -130,7 +135,7 @@ export default function ReportTemplateBuilder() {
   // Delete block mutation
   const deleteBlockMutation = useMutation({
     mutationFn: async (blockId: string) => {
-      await apiRequest("DELETE", `/api/report-templates/${id}/blocks/${blockId}`, {});
+      await apiRequest("DELETE", `/api/report-template-blocks/${blockId}`, {});
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/report-templates", id, "blocks"] });
@@ -139,6 +144,25 @@ export default function ReportTemplateBuilder() {
         description: "Block has been removed from the template",
       });
       setSelectedBlock(null);
+    },
+  });
+
+  // Preview mutation
+  const previewMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", `/api/report-templates/${id}/preview`, {});
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setPreviewData(data);
+      setPreviewOpen(true);
+    },
+    onError: (error) => {
+      toast({
+        title: "Preview Error",
+        description: "Failed to generate preview",
+        variant: "destructive",
+      });
     },
   });
 
@@ -276,8 +300,14 @@ export default function ReportTemplateBuilder() {
                 Click blocks from the palette or use quick-add buttons to build your template
               </p>
             </div>
-            <Button variant="outline" data-testid="button-preview">
-              {t("reportTemplates.builder.preview")}
+            <Button 
+              variant="outline" 
+              onClick={() => previewMutation.mutate()}
+              disabled={previewMutation.isPending}
+              data-testid="button-preview"
+            >
+              <Eye className="w-4 h-4 mr-2" />
+              {previewMutation.isPending ? "Loading..." : t("reportTemplates.builder.preview")}
             </Button>
           </div>
 
@@ -399,6 +429,46 @@ export default function ReportTemplateBuilder() {
           </div>
         </div>
       )}
+
+      {/* Preview Dialog */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh]" data-testid="dialog-preview">
+          <DialogHeader>
+            <DialogTitle>Report Preview</DialogTitle>
+            <DialogDescription>
+              Preview of your report template with sample data
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="h-[70vh] pr-4">
+            {previewData && (
+              <div className="space-y-6">
+                {ZONES.map((zone) => {
+                  const zoneBlocks = previewData.blocks?.filter(
+                    (block: any) => block.layoutZone === zone.id
+                  ) || [];
+                  
+                  if (zoneBlocks.length === 0) return null;
+                  
+                  return (
+                    <div key={zone.id} className="space-y-3">
+                      <div className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                        {zone.label}
+                      </div>
+                      <div className="space-y-4">
+                        {zoneBlocks.map((block: any) => (
+                          <div key={block.id} className="p-4 border rounded-md">
+                            <BlockPreview block={block} reportData={previewData.data} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
 
       {/* Zone Selector Dialog */}
       <Dialog open={zoneDialogOpen} onOpenChange={setZoneDialogOpen}>

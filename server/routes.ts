@@ -1434,7 +1434,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update a template block
   app.patch("/api/report-template-blocks/:id", async (req, res) => {
     try {
+      console.log("PATCH block - Request body:", JSON.stringify(req.body, null, 2));
       const validatedData = insertReportTemplateBlockSchema.partial().parse(req.body);
+      console.log("PATCH block - Validated data:", JSON.stringify(validatedData, null, 2));
       
       // Get the existing block to find its template
       const existingBlock = await storage.getReportTemplateBlock(req.params.id);
@@ -1469,6 +1471,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const block = await storage.updateReportTemplateBlock(req.params.id, validatedData);
+      console.log("PATCH block - Updated block from DB:", JSON.stringify(block, null, 2));
       if (!block) {
         return res.status(404).json({ error: "Template block not found" });
       }
@@ -1573,10 +1576,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const blocks = await storage.getReportTemplateBlocks(req.params.id);
+      console.log("Preview - Fetched blocks:", JSON.stringify(blocks, null, 2));
       
       const { generateReport, generateSampleData } = await import('./report-generator.js');
       const sampleData = generateSampleData();
       const generatedReport = generateReport(template, blocks, sampleData);
+      
+      console.log("Preview - Generated report blocks:", JSON.stringify(generatedReport.blocks, null, 2));
       
       res.json(generatedReport);
     } catch (error) {

@@ -19,6 +19,9 @@ import {
   uploadLinks,
   scheduledSurveys,
   users,
+  reportTemplates,
+  reportTemplateBlocks,
+  reportAssets,
   type Client,
   type InsertClient,
   type Contact,
@@ -53,6 +56,12 @@ import {
   type InsertScheduledSurvey,
   type User,
   type InsertUser,
+  type ReportTemplate,
+  type InsertReportTemplate,
+  type ReportTemplateBlock,
+  type InsertReportTemplateBlock,
+  type ReportAsset,
+  type InsertReportAsset,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -159,6 +168,27 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined>;
   deleteUser(id: string): Promise<void>;
+
+  // Report Templates
+  getReportTemplates(): Promise<ReportTemplate[]>;
+  getReportTemplate(id: string): Promise<ReportTemplate | undefined>;
+  createReportTemplate(template: InsertReportTemplate): Promise<ReportTemplate>;
+  updateReportTemplate(id: string, template: Partial<InsertReportTemplate>): Promise<ReportTemplate | undefined>;
+  deleteReportTemplate(id: string): Promise<void>;
+
+  // Report Template Blocks
+  getReportTemplateBlocks(templateId: string): Promise<ReportTemplateBlock[]>;
+  getReportTemplateBlock(id: string): Promise<ReportTemplateBlock | undefined>;
+  createReportTemplateBlock(block: InsertReportTemplateBlock): Promise<ReportTemplateBlock>;
+  updateReportTemplateBlock(id: string, block: Partial<InsertReportTemplateBlock>): Promise<ReportTemplateBlock | undefined>;
+  deleteReportTemplateBlock(id: string): Promise<void>;
+  reorderReportTemplateBlocks(blocks: { id: string; orderIndex: number }[]): Promise<void>;
+
+  // Report Assets
+  getReportAssets(templateId: string): Promise<ReportAsset[]>;
+  getReportAsset(id: string): Promise<ReportAsset | undefined>;
+  createReportAsset(asset: InsertReportAsset): Promise<ReportAsset>;
+  deleteReportAsset(id: string): Promise<void>;
 
   // Statistics
   getStats(): Promise<{
@@ -549,6 +579,79 @@ export class DatabaseStorage implements IStorage {
 
   async deleteUser(id: string): Promise<void> {
     await db.delete(users).where(eq(users.id, id));
+  }
+
+  // Report Templates
+  async getReportTemplates(): Promise<ReportTemplate[]> {
+    return await db.select().from(reportTemplates).orderBy(desc(reportTemplates.createdAt));
+  }
+
+  async getReportTemplate(id: string): Promise<ReportTemplate | undefined> {
+    const [template] = await db.select().from(reportTemplates).where(eq(reportTemplates.id, id));
+    return template || undefined;
+  }
+
+  async createReportTemplate(insertTemplate: InsertReportTemplate): Promise<ReportTemplate> {
+    const [template] = await db.insert(reportTemplates).values(insertTemplate).returning();
+    return template;
+  }
+
+  async updateReportTemplate(id: string, updateData: Partial<InsertReportTemplate>): Promise<ReportTemplate | undefined> {
+    const [template] = await db.update(reportTemplates).set({ ...updateData, updatedAt: new Date() }).where(eq(reportTemplates.id, id)).returning();
+    return template || undefined;
+  }
+
+  async deleteReportTemplate(id: string): Promise<void> {
+    await db.delete(reportTemplates).where(eq(reportTemplates.id, id));
+  }
+
+  // Report Template Blocks
+  async getReportTemplateBlocks(templateId: string): Promise<ReportTemplateBlock[]> {
+    return await db.select().from(reportTemplateBlocks).where(eq(reportTemplateBlocks.templateId, templateId)).orderBy(reportTemplateBlocks.orderIndex);
+  }
+
+  async getReportTemplateBlock(id: string): Promise<ReportTemplateBlock | undefined> {
+    const [block] = await db.select().from(reportTemplateBlocks).where(eq(reportTemplateBlocks.id, id));
+    return block || undefined;
+  }
+
+  async createReportTemplateBlock(insertBlock: InsertReportTemplateBlock): Promise<ReportTemplateBlock> {
+    const [block] = await db.insert(reportTemplateBlocks).values(insertBlock).returning();
+    return block;
+  }
+
+  async updateReportTemplateBlock(id: string, updateData: Partial<InsertReportTemplateBlock>): Promise<ReportTemplateBlock | undefined> {
+    const [block] = await db.update(reportTemplateBlocks).set(updateData).where(eq(reportTemplateBlocks.id, id)).returning();
+    return block || undefined;
+  }
+
+  async deleteReportTemplateBlock(id: string): Promise<void> {
+    await db.delete(reportTemplateBlocks).where(eq(reportTemplateBlocks.id, id));
+  }
+
+  async reorderReportTemplateBlocks(blocks: { id: string; orderIndex: number }[]): Promise<void> {
+    for (const block of blocks) {
+      await db.update(reportTemplateBlocks).set({ orderIndex: block.orderIndex }).where(eq(reportTemplateBlocks.id, block.id));
+    }
+  }
+
+  // Report Assets
+  async getReportAssets(templateId: string): Promise<ReportAsset[]> {
+    return await db.select().from(reportAssets).where(eq(reportAssets.templateId, templateId)).orderBy(desc(reportAssets.createdAt));
+  }
+
+  async getReportAsset(id: string): Promise<ReportAsset | undefined> {
+    const [asset] = await db.select().from(reportAssets).where(eq(reportAssets.id, id));
+    return asset || undefined;
+  }
+
+  async createReportAsset(insertAsset: InsertReportAsset): Promise<ReportAsset> {
+    const [asset] = await db.insert(reportAssets).values(insertAsset).returning();
+    return asset;
+  }
+
+  async deleteReportAsset(id: string): Promise<void> {
+    await db.delete(reportAssets).where(eq(reportAssets.id, id));
   }
 
   // Statistics

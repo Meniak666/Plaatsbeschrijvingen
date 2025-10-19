@@ -45,6 +45,20 @@
     "subject": "Sujet",
     "content": "Contenu"
   },
+  "dashboard": {
+    "title": "Tableau de bord",
+    "subtitle": "Aperçu de votre système de gestion des enquêtes de sécurité",
+    "totalClients": "Total des clients",
+    "surveyTemplates": "Modèles d'enquête",
+    "completedSurveys": "Enquêtes terminées",
+    "scheduledSurveys": "Enquêtes planifiées",
+    "averageScore": "Score moyen des enquêtes",
+    "acrossAllSurveys": "Sur toutes les enquêtes terminées",
+    "quickActions": "Actions rapides",
+    "conductSurvey": "Effectuer une nouvelle enquête",
+    "createTemplate": "Créer un modèle",
+    "addClient": "Ajouter un client"
+  },
   "settings": {
     "title": "Paramètres",
     "description": "Gérer les utilisateurs et les autorisations",
@@ -109,16 +123,6 @@
       "scheduleSurveysDesc": "Planifier et attribuer des enquêtes",
       "manageUsers": "Gérer les utilisateurs",
       "manageUsersDesc": "Ajouter et gérer des comptes utilisateur"
-    }
-  },
-  "dashboard": {
-    "title": "Tableau de bord",
-    "description": "Aperçu de votre système de gestion de la sécurité",
-    "stats": {
-      "totalClients": "Total des clients",
-      "totalSurveys": "Total des enquêtes",
-      "totalTemplates": "Modèles d'enquête",
-      "activeSurveys": "Enquêtes actives"
     }
   },
   "clients": {

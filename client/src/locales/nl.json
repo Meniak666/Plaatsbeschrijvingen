@@ -45,6 +45,20 @@
     "subject": "Onderwerp",
     "content": "Inhoud"
   },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Overzicht van uw veiligheidsenquêtebeheersysteem",
+    "totalClients": "Totaal aantal klanten",
+    "surveyTemplates": "Enquêtesjablonen",
+    "completedSurveys": "Voltooide enquêtes",
+    "scheduledSurveys": "Geplande enquêtes",
+    "averageScore": "Gemiddelde enquêtescore",
+    "acrossAllSurveys": "Over alle voltooide enquêtes",
+    "quickActions": "Snelle acties",
+    "conductSurvey": "Nieuwe enquête uitvoeren",
+    "createTemplate": "Sjabloon maken",
+    "addClient": "Klant toevoegen"
+  },
   "settings": {
     "title": "Instellingen",
     "description": "Beheer gebruikers en machtigingen",
@@ -109,16 +123,6 @@
       "scheduleSurveysDesc": "Enquêtes plannen en toewijzen",
       "manageUsers": "Gebruikers beheren",
       "manageUsersDesc": "Gebruikersaccounts toevoegen en beheren"
-    }
-  },
-  "dashboard": {
-    "title": "Dashboard",
-    "description": "Overzicht van uw veiligheidsbeheersysteem",
-    "stats": {
-      "totalClients": "Totaal aantal klanten",
-      "totalSurveys": "Totaal aantal enquêtes",
-      "totalTemplates": "Enquêtesjablonen",
-      "activeSurveys": "Actieve enquêtes"
     }
   },
   "clients": {

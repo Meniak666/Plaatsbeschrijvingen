@@ -45,6 +45,20 @@
     "subject": "Subject",
     "content": "Content"
   },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Overview of your safety survey management system",
+    "totalClients": "Total Clients",
+    "surveyTemplates": "Survey Templates",
+    "completedSurveys": "Completed Surveys",
+    "scheduledSurveys": "Scheduled Surveys",
+    "averageScore": "Average Survey Score",
+    "acrossAllSurveys": "Across all completed surveys",
+    "quickActions": "Quick Actions",
+    "conductSurvey": "Conduct New Survey",
+    "createTemplate": "Create Template",
+    "addClient": "Add Client"
+  },
   "settings": {
     "title": "Settings",
     "description": "Manage users and permissions",
@@ -109,16 +123,6 @@
       "scheduleSurveysDesc": "Schedule and assign surveys",
       "manageUsers": "Manage Users",
       "manageUsersDesc": "Add and manage user accounts"
-    }
-  },
-  "dashboard": {
-    "title": "Dashboard",
-    "description": "Overview of your safety management system",
-    "stats": {
-      "totalClients": "Total Clients",
-      "totalSurveys": "Total Surveys",
-      "totalTemplates": "Survey Templates",
-      "activeSurveys": "Active Surveys"
     }
   },
   "clients": {

@@ -31,6 +31,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
 import type { ReportTemplate } from "@shared/schema";
 import type { LucideIcon } from "lucide-react";
+import { BlockEditorWrapper } from "@/components/block-editors";
 
 // Block type icons and metadata
 const BLOCK_TYPES: Array<{
@@ -108,6 +109,24 @@ export default function ReportTemplateBuilder() {
     },
   });
 
+  // Update block mutation
+  const updateBlockMutation = useMutation({
+    mutationFn: async (data: { blockId: string; settings?: any; content?: any }) => {
+      const response = await apiRequest("PATCH", `/api/report-templates/${id}/blocks/${data.blockId}`, {
+        settings: data.settings,
+        content: data.content,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates", id, "blocks"] });
+      toast({
+        title: "Block Updated",
+        description: "Block settings have been saved",
+      });
+    },
+  });
+
   // Delete block mutation
   const deleteBlockMutation = useMutation({
     mutationFn: async (blockId: string) => {
@@ -155,6 +174,14 @@ export default function ReportTemplateBuilder() {
       deleteBlockMutation.mutate(blockId);
     }
   };
+
+  // Update block settings/content
+  const handleUpdateBlock = (blockId: string, settings: any, content: any) => {
+    updateBlockMutation.mutate({ blockId, settings, content });
+  };
+
+  // Get selected block object
+  const selectedBlockObj = selectedBlock ? blocks.find((b) => b.id === selectedBlock) || null : null;
 
   if (templateLoading || blocksLoading) {
     return (
@@ -347,14 +374,28 @@ export default function ReportTemplateBuilder() {
         </div>
       </div>
 
-      {/* Right Sidebar - Block Properties (Task 6) */}
+      {/* Right Sidebar - Block Properties */}
       {selectedBlock && (
         <div className="w-96 border-l bg-muted/30 overflow-y-auto">
           <div className="p-6">
-            <h3 className="text-lg font-semibold mb-4">{t("reportTemplates.builder.properties")}</h3>
-            <p className="text-sm text-muted-foreground">
-              Block editor will be implemented in the next task.
-            </p>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">{t("reportTemplates.builder.properties")}</h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedBlock(null)}
+                data-testid="button-close-properties"
+              >
+                Close
+              </Button>
+            </div>
+            <Separator className="mb-6" />
+            <BlockEditorWrapper
+              block={selectedBlockObj}
+              onUpdate={handleUpdateBlock}
+              isPending={updateBlockMutation.isPending}
+              allowedVariables={template?.allowedVariables as string[] || []}
+            />
           </div>
         </div>
       )}

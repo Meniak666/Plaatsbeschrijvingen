@@ -1,0 +1,868 @@
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Separator } from "@/components/ui/separator";
+
+interface Block {
+  id: string;
+  type: string;
+  orderIndex: number;
+  layoutZone: string;
+  settings: any;
+  content: any;
+  isLocked: boolean;
+}
+
+interface BlockEditorProps {
+  block: Block;
+  onUpdate: (blockId: string, settings: any, content: any) => void;
+  isPending: boolean;
+  allowedVariables: string[];
+}
+
+// Variable Picker Component
+function VariablePicker({ variables, onInsert }: { variables: string[]; onInsert?: (variable: string) => void }) {
+  if (!variables || variables.length === 0) {
+    return null;
+  }
+
+  const handleClick = (variable: string) => {
+    const formatted = `{{${variable}}}`;
+    navigator.clipboard.writeText(formatted);
+    if (onInsert) {
+      onInsert(formatted);
+    }
+  };
+
+  return (
+    <div className="p-3 bg-muted rounded-md">
+      <Label className="text-xs font-semibold mb-2 block">Available Variables</Label>
+      <div className="flex flex-wrap gap-1">
+        {variables.map((variable) => (
+          <Badge 
+            key={variable} 
+            variant="outline" 
+            className="text-xs cursor-pointer hover-elevate active-elevate-2"
+            onClick={() => handleClick(variable)}
+            title="Click to copy to clipboard"
+          >
+            {"{{"}{variable}{"}}"}
+          </Badge>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground mt-2">
+        Click to copy to clipboard
+      </p>
+    </div>
+  );
+}
+
+// Logo Block Editor
+const logoSettingsSchema = z.object({
+  size: z.enum(["small", "medium", "large"]).default("medium"),
+  alignment: z.enum(["left", "center", "right"]).default("left"),
+  altText: z.string().optional(),
+});
+
+const logoContentSchema = z.object({
+  assetId: z.string().optional(),
+  url: z.string().optional(),
+});
+
+export function LogoBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(logoSettingsSchema),
+    defaultValues: {
+      size: block.settings?.size || "medium",
+      alignment: block.settings?.alignment || "left",
+      altText: block.settings?.altText || "",
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof logoSettingsSchema>) => {
+    onUpdate(block.id, data, block.content || {});
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="p-3 bg-muted rounded-md text-sm text-muted-foreground">
+          Note: Image upload functionality will be available once asset management is implemented.
+        </div>
+        <FormField
+          control={form.control}
+          name="size"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Size</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-logo-size">
+                    <SelectValue placeholder="Select size" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="small">Small</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="large">Large</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="alignment"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Alignment</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-logo-alignment">
+                    <SelectValue placeholder="Select alignment" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="left">Left</SelectItem>
+                  <SelectItem value="center">Center</SelectItem>
+                  <SelectItem value="right">Right</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="altText"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Alt Text</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="Logo description" data-testid="input-logo-alttext" />
+              </FormControl>
+              <FormDescription>Accessible description for the logo</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-logo">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// Text Block Editor
+const textSettingsSchema = z.object({
+  fontSize: z.enum(["small", "medium", "large"]).default("medium"),
+  alignment: z.enum(["left", "center", "right", "justify"]).default("left"),
+  fontWeight: z.enum(["normal", "bold"]).default("normal"),
+});
+
+const textContentSchema = z.object({
+  text: z.string().min(1, "Text content is required"),
+});
+
+export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(textSettingsSchema.merge(textContentSchema)),
+    defaultValues: {
+      fontSize: block.settings?.fontSize || "medium",
+      alignment: block.settings?.alignment || "left",
+      fontWeight: block.settings?.fontWeight || "normal",
+      text: block.content?.text || "",
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof textSettingsSchema & typeof textContentSchema>) => {
+    const { text, ...settings } = data;
+    onUpdate(block.id, settings, { text });
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <VariablePicker variables={allowedVariables} />
+        
+        <FormField
+          control={form.control}
+          name="text"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Content</FormLabel>
+              <FormControl>
+                <Textarea
+                  {...field}
+                  placeholder="Enter text content (use {{variableName}} for dynamic values)"
+                  rows={6}
+                  data-testid="textarea-text-content"
+                />
+              </FormControl>
+              <FormDescription>
+                Use {"{{"} and {"}}"}  to insert variables from the list above
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Separator />
+
+        <FormField
+          control={form.control}
+          name="fontSize"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Font Size</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-text-fontsize">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="small">Small</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="large">Large</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="alignment"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Alignment</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-text-alignment">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="left">Left</SelectItem>
+                  <SelectItem value="center">Center</SelectItem>
+                  <SelectItem value="right">Right</SelectItem>
+                  <SelectItem value="justify">Justify</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="fontWeight"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Font Weight</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-text-fontweight">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="normal">Normal</SelectItem>
+                  <SelectItem value="bold">Bold</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-text">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// Report Header Block Editor
+const reportHeaderContentSchema = z.object({
+  title: z.string().min(1, "Title is required"),
+  subtitle: z.string().optional(),
+  showDate: z.boolean().default(true),
+  showReportNumber: z.boolean().default(true),
+});
+
+export function ReportHeaderBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(reportHeaderContentSchema),
+    defaultValues: {
+      title: block.content?.title || "",
+      subtitle: block.content?.subtitle || "",
+      showDate: block.content?.showDate ?? true,
+      showReportNumber: block.content?.showReportNumber ?? true,
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof reportHeaderContentSchema>) => {
+    onUpdate(block.id, block.settings || {}, data);
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <VariablePicker variables={allowedVariables} />
+
+        <FormField
+          control={form.control}
+          name="title"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Report Title</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="e.g., Safety Inspection Report" data-testid="input-header-title" />
+              </FormControl>
+              <FormDescription>
+                Use variables from the list above for dynamic content
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="subtitle"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Subtitle (Optional)</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="e.g., {{address}}" data-testid="input-header-subtitle" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <div className="space-y-3">
+          <FormField
+            control={form.control}
+            name="showDate"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    data-testid="checkbox-header-showdate"
+                  />
+                </FormControl>
+                <FormLabel className="!mt-0">Show Date</FormLabel>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="showReportNumber"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    data-testid="checkbox-header-shownumber"
+                  />
+                </FormControl>
+                <FormLabel className="!mt-0">Show Report Number</FormLabel>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-header">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// Company Info Block Editor
+const companyInfoContentSchema = z.object({
+  companyName: z.string().optional(),
+  address: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  website: z.string().optional(),
+});
+
+export function CompanyInfoBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(companyInfoContentSchema),
+    defaultValues: {
+      companyName: block.content?.companyName || "",
+      address: block.content?.address || "",
+      phone: block.content?.phone || "",
+      email: block.content?.email || "",
+      website: block.content?.website || "",
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof companyInfoContentSchema>) => {
+    onUpdate(block.id, block.settings || {}, data);
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <VariablePicker variables={allowedVariables} />
+        
+        <p className="text-sm text-muted-foreground">
+          Enter company details or use variables from the list above for dynamic content
+        </p>
+
+        <FormField
+          control={form.control}
+          name="companyName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Company Name</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="SafetyPro Inc." data-testid="input-company-name" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="address"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Address</FormLabel>
+              <FormControl>
+                <Textarea {...field} placeholder="123 Safety Street" rows={2} data-testid="textarea-company-address" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="phone"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Phone</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="+1 234 567 8900" data-testid="input-company-phone" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl>
+                <Input {...field} type="email" placeholder="contact@safetypro.com" data-testid="input-company-email" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="website"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Website</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="www.safetypro.com" data-testid="input-company-website" />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-company">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// Site Image Block Editor
+const siteImageSettingsSchema = z.object({
+  size: z.enum(["small", "medium", "large", "full"]).default("medium"),
+  caption: z.string().optional(),
+});
+
+export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(siteImageSettingsSchema),
+    defaultValues: {
+      size: block.settings?.size || "medium",
+      caption: block.settings?.caption || "",
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof siteImageSettingsSchema>) => {
+    onUpdate(block.id, data, block.content || {});
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="p-3 bg-muted rounded-md text-sm text-muted-foreground">
+          Site images will be automatically pulled from survey subsection photos when generating reports
+        </div>
+
+        <FormField
+          control={form.control}
+          name="size"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Image Size</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-siteimage-size">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="small">Small</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="large">Large</SelectItem>
+                  <SelectItem value="full">Full Width</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="caption"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Caption Template</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="Photo taken at {{address}}" data-testid="input-siteimage-caption" />
+              </FormControl>
+              <FormDescription>Optional caption with variable support</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-siteimage">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// Contacts Block Editor
+const contactsSettingsSchema = z.object({
+  displayFormat: z.enum(["table", "list", "cards"]).default("table"),
+  showEmail: z.boolean().default(true),
+  showPhone: z.boolean().default(true),
+  showRole: z.boolean().default(true),
+});
+
+export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(contactsSettingsSchema),
+    defaultValues: {
+      displayFormat: block.settings?.displayFormat || "table",
+      showEmail: block.settings?.showEmail ?? true,
+      showPhone: block.settings?.showPhone ?? true,
+      showRole: block.settings?.showRole ?? true,
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof contactsSettingsSchema>) => {
+    onUpdate(block.id, data, block.content || {});
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Contact list will display all contacts associated with the project
+        </p>
+
+        <FormField
+          control={form.control}
+          name="displayFormat"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Display Format</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-contacts-format">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="table">Table</SelectItem>
+                  <SelectItem value="list">List</SelectItem>
+                  <SelectItem value="cards">Cards</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <div className="space-y-3">
+          <Label>Fields to Display</Label>
+          <FormField
+            control={form.control}
+            name="showRole"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    data-testid="checkbox-contacts-showrole"
+                  />
+                </FormControl>
+                <FormLabel className="!mt-0">Show Role</FormLabel>
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="showEmail"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    data-testid="checkbox-contacts-showemail"
+                  />
+                </FormControl>
+                <FormLabel className="!mt-0">Show Email</FormLabel>
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="showPhone"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    data-testid="checkbox-contacts-showphone"
+                  />
+                </FormControl>
+                <FormLabel className="!mt-0">Show Phone</FormLabel>
+              </FormItem>
+            )}
+          />
+        </div>
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-contacts">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// Report Data Block Editor
+const reportDataSettingsSchema = z.object({
+  dataType: z.enum(["scores", "responses", "summary", "all"]).default("all"),
+  includePhotos: z.boolean().default(true),
+  displayFormat: z.enum(["table", "sections", "detailed"]).default("sections"),
+});
+
+export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(reportDataSettingsSchema),
+    defaultValues: {
+      dataType: block.settings?.dataType || "all",
+      includePhotos: block.settings?.includePhotos ?? true,
+      displayFormat: block.settings?.displayFormat || "sections",
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof reportDataSettingsSchema>) => {
+    onUpdate(block.id, data, block.content || {});
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Configure how survey results and data are displayed in the report
+        </p>
+
+        <FormField
+          control={form.control}
+          name="dataType"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Data to Include</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-reportdata-datatype">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="scores">Scores Only</SelectItem>
+                  <SelectItem value="responses">Responses Only</SelectItem>
+                  <SelectItem value="summary">Summary</SelectItem>
+                  <SelectItem value="all">All Data</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="displayFormat"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Display Format</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-reportdata-format">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="table">Table View</SelectItem>
+                  <SelectItem value="sections">Sections</SelectItem>
+                  <SelectItem value="detailed">Detailed</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="includePhotos"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-reportdata-photos"
+                />
+              </FormControl>
+              <FormLabel className="!mt-0">Include Photos from Survey</FormLabel>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-reportdata">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// Main Block Editor Component
+interface BlockEditorWrapperProps {
+  block: Block | null;
+  onUpdate: (blockId: string, settings: any, content: any) => void;
+  isPending: boolean;
+  allowedVariables: string[];
+}
+
+export function BlockEditorWrapper({ block, onUpdate, isPending, allowedVariables }: BlockEditorWrapperProps) {
+  if (!block) {
+    return (
+      <div className="text-center py-12 text-muted-foreground">
+        <p>Select a block to edit its properties</p>
+      </div>
+    );
+  }
+
+  const editorProps = {
+    block,
+    onUpdate,
+    isPending,
+    allowedVariables,
+  };
+
+  switch (block.type) {
+    case "logo":
+      return <LogoBlockEditor {...editorProps} />;
+    case "text":
+      return <TextBlockEditor {...editorProps} />;
+    case "reportHeader":
+      return <ReportHeaderBlockEditor {...editorProps} />;
+    case "companyInfo":
+      return <CompanyInfoBlockEditor {...editorProps} />;
+    case "siteImage":
+      return <SiteImageBlockEditor {...editorProps} />;
+    case "contacts":
+      return <ContactsBlockEditor {...editorProps} />;
+    case "reportData":
+      return <ReportDataBlockEditor {...editorProps} />;
+    default:
+      return (
+        <div className="text-center py-12 text-muted-foreground">
+          <p>Unknown block type: {block.type}</p>
+        </div>
+      );
+  }
+}

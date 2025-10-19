@@ -13,10 +13,15 @@ export const clients = pgTable("clients", {
   email: text("email"),
   phone: text("phone"),
   notes: text("notes"),
+  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const clientsRelations = relations(clients, ({ many }) => ({
+export const clientsRelations = relations(clients, ({ one, many }) => ({
+  template: one(surveyTemplates, {
+    fields: [clients.templateId],
+    references: [surveyTemplates.id],
+  }),
   contacts: many(contacts),
   surveys: many(surveys),
   documents: many(documents),
@@ -62,7 +67,6 @@ export const projects = pgTable("projects", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
   scheduleType: text("schedule_type").default("none"),
   scheduleCount: integer("schedule_count"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -72,10 +76,6 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
   client: one(clients, {
     fields: [projects.clientId],
     references: [clients.id],
-  }),
-  template: one(surveyTemplates, {
-    fields: [projects.templateId],
-    references: [surveyTemplates.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),

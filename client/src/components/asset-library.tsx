@@ -17,11 +17,14 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 interface Asset {
   id: string;
   templateId: string;
-  assetType: string;
-  fileName: string;
-  filePath: string;
-  fileSize: number;
-  mimeType: string;
+  type: string;
+  filename: string;
+  url: string;
+  metadata: {
+    fileSize: number;
+    mimeType: string;
+    originalPath?: string;
+  };
   createdAt: string;
 }
 
@@ -217,8 +220,8 @@ export function AssetLibrary({ templateId, onSelectAsset, open, onOpenChange }: 
                 >
                   <div className="aspect-square bg-muted rounded-md overflow-hidden mb-2 relative group">
                     <img
-                      src={`/${asset.filePath}`}
-                      alt={asset.fileName}
+                      src={asset.url}
+                      alt={asset.filename}
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
@@ -237,11 +240,11 @@ export function AssetLibrary({ templateId, onSelectAsset, open, onOpenChange }: 
                       </Button>
                     </div>
                   </div>
-                  <p className="text-xs font-medium truncate" title={asset.fileName}>
-                    {asset.fileName}
+                  <p className="text-xs font-medium truncate" title={asset.filename}>
+                    {asset.filename}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {formatFileSize(asset.fileSize)}
+                    {formatFileSize(asset.metadata.fileSize)}
                   </p>
                 </Card>
               ))}

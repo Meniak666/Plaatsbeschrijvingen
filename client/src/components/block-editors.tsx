@@ -135,9 +135,8 @@ export function LogoBlockEditor({ block, onUpdate, isPending }: BlockEditorProps
   });
 
   const handleSelectAsset = (asset: any) => {
-    const imageUrl = `/${asset.filePath}`;
-    setSelectedImageUrl(imageUrl);
-    onUpdate(block.id, block.settings || {}, { logoUrl: imageUrl });
+    setSelectedImageUrl(asset.url);
+    onUpdate(block.id, block.settings || {}, { logoUrl: asset.url });
     setAssetLibraryOpen(false);
   };
 
@@ -702,9 +701,8 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
   });
 
   const handleSelectAsset = (asset: any) => {
-    const imageUrl = `/${asset.filePath}`;
-    setSelectedImageUrl(imageUrl);
-    onUpdate(block.id, block.settings || {}, { imageUrl });
+    setSelectedImageUrl(asset.url);
+    onUpdate(block.id, block.settings || {}, { imageUrl: asset.url });
     setAssetLibraryOpen(false);
   };
 

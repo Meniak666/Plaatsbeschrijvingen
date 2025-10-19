@@ -7,6 +7,7 @@ import multer from "multer";
 import path from "path";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
+import fs from "fs";
 import { 
   insertClientSchema,
   insertContactSchema,
@@ -41,6 +42,37 @@ const upload = multer({
     },
   }),
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+});
+
+// Configure multer for report template assets
+const reportAssetUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      try {
+        const templateId = req.params.id || 'default';
+        const dir = `uploads/report-templates/${templateId}`;
+        // Create directory if it doesn't exist
+        fs.mkdirSync(dir, { recursive: true });
+        cb(null, dir);
+      } catch (error) {
+        console.error("Error creating upload directory:", error);
+        cb(error as Error, '');
+      }
+    },
+    filename: (_req, file, cb) => {
+      const uniqueSuffix = Date.now() + "-" + crypto.randomBytes(6).toString('hex');
+      cb(null, uniqueSuffix + path.extname(file.originalname));
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+  fileFilter: (_req, file, cb) => {
+    // Only allow image files
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed'), false);
+    }
+  },
 });
 
 // Helper function to check if a date is a weekday
@@ -1527,30 +1559,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Upload an asset for a template
-  app.post("/api/report-templates/:id/assets", upload.single("file"), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ error: "No file uploaded" });
-      }
+  app.post("/api/report-templates/:id/assets", (req, res) => {
+    reportAssetUpload.single("file")(req, res, async (err) => {
+      try {
+        // Handle multer errors
+        if (err) {
+          if (err.message === 'Only image files are allowed') {
+            return res.status(400).json({ error: "Only image files are allowed (PNG, JPG, GIF, WEBP)" });
+          }
+          if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ error: "File size exceeds 10MB limit" });
+          }
+          console.error("Multer error:", err);
+          return res.status(400).json({ error: "File upload failed" });
+        }
 
-      const assetData = insertReportAssetSchema.parse({
-        templateId: req.params.id,
-        assetType: req.body.assetType || "image",
-        fileName: req.file.originalname,
-        filePath: req.file.path,
-        fileSize: req.file.size,
-        mimeType: req.file.mimetype,
-      });
+        if (!req.file) {
+          return res.status(400).json({ error: "No file uploaded" });
+        }
 
-      const asset = await storage.createReportAsset(assetData);
-      res.status(201).json(asset);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
+        const assetData = insertReportAssetSchema.parse({
+          templateId: req.params.id,
+          type: req.body.assetType || "image",
+          filename: req.file.originalname,
+          url: `/${req.file.path.replace(/\\/g, '/')}`, // Normalize Windows paths
+          metadata: {
+            fileSize: req.file.size,
+            mimeType: req.file.mimetype,
+            originalPath: req.file.path,
+          },
+        });
+
+        const asset = await storage.createReportAsset(assetData);
+        res.status(201).json(asset);
+      } catch (error) {
+        if (error instanceof z.ZodError) {
+          return res.status(400).json({ error: error.errors });
+        }
+        console.error("Error uploading template asset:", error);
+        res.status(500).json({ error: "Failed to upload template asset" });
       }
-      console.error("Error uploading template asset:", error);
-      res.status(500).json({ error: "Failed to upload template asset" });
-    }
+    });
   });
 
   // Delete an asset

@@ -36,57 +36,67 @@ import {
 
 const menuItems = [
   {
-    title: "Dashboard",
+    titleKey: "nav.dashboard",
     url: "/",
     icon: LayoutDashboard,
+    testId: "dashboard",
   },
   {
-    title: "Clients",
+    titleKey: "nav.clients",
     url: "/clients",
     icon: Building2,
+    testId: "clients",
   },
   {
-    title: "Projects",
+    titleKey: "nav.projects",
     url: "/projects",
     icon: FolderKanban,
+    testId: "projects",
   },
   {
-    title: "Contacts",
+    titleKey: "nav.contacts",
     url: "/contacts",
     icon: Users,
+    testId: "contacts",
   },
   {
-    title: "Surveys",
+    titleKey: "nav.surveys",
     url: "/surveys",
     icon: FileText,
+    testId: "surveys",
   },
   {
-    title: "Schedule",
+    titleKey: "nav.schedule",
     url: "/schedule",
     icon: Calendar,
+    testId: "schedule",
   },
   {
-    title: "Documents",
+    titleKey: "nav.documents",
     url: "/documents",
     icon: FolderOpen,
+    testId: "documents",
   },
 ];
 
 const templateItems = [
   {
-    title: "Survey Templates",
+    titleKey: "nav.surveyTemplates",
     url: "/survey-templates",
     icon: ClipboardList,
+    testId: "survey-templates",
   },
   {
-    title: "Email Templates",
+    titleKey: "nav.emailTemplates",
     url: "/email-templates",
     icon: FileText,
+    testId: "email-templates",
   },
   {
-    title: "Document Templates",
+    titleKey: "nav.documentTemplates",
     url: "/document-templates",
     icon: FileText,
+    testId: "document-templates",
   },
 ];
 
@@ -112,19 +122,19 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupLabel>{t('nav.navigation')}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
+                <SidebarMenuItem key={item.titleKey}>
                   <SidebarMenuButton
                     asChild
                     isActive={location === item.url}
-                    data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, '-')}`}
+                    data-testid={`link-${item.testId}`}
                   >
                     <a href={item.url}>
                       <item.icon className="h-4 w-4" />
-                      <span>{t(`nav.${item.title.toLowerCase().replace(/\s+/g, '')}`)}</span>
+                      <span>{t(item.titleKey)}</span>
                     </a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -143,15 +153,15 @@ export function AppSidebar() {
                   <CollapsibleContent>
                     <SidebarMenuSub>
                       {templateItems.map((subItem) => (
-                        <SidebarMenuSubItem key={subItem.title}>
+                        <SidebarMenuSubItem key={subItem.titleKey}>
                           <SidebarMenuSubButton
                             asChild
                             isActive={location === subItem.url}
-                            data-testid={`link-${subItem.title.toLowerCase().replace(/\s+/g, '-')}`}
+                            data-testid={`link-${subItem.testId}`}
                           >
                             <a href={subItem.url}>
                               <subItem.icon className="h-4 w-4" />
-                              <span>{t(`nav.${subItem.title.toLowerCase().replace(/\s+/g, '')}`)}</span>
+                              <span>{t(subItem.titleKey)}</span>
                             </a>
                           </SidebarMenuSubButton>
                         </SidebarMenuSubItem>

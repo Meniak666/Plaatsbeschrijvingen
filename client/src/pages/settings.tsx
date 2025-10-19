@@ -40,23 +40,34 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { UserPlus, Mail, Trash2, Shield } from "lucide-react";
 import type { User, InsertUser } from "@shared/schema";
 
-const userFormSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  name: z.string().min(1, "Name is required"),
-  canManageClients: z.boolean(),
-  canManageContacts: z.boolean(),
-  canManageTemplates: z.boolean(),
-  canConductSurveys: z.boolean(),
-  canManageDocuments: z.boolean(),
-  canManageUsers: z.boolean(),
-  canViewReports: z.boolean(),
-  canScheduleSurveys: z.boolean(),
-});
-
-type UserFormData = z.infer<typeof userFormSchema>;
+type UserFormData = {
+  email: string;
+  name: string;
+  canManageClients: boolean;
+  canManageContacts: boolean;
+  canManageTemplates: boolean;
+  canConductSurveys: boolean;
+  canManageDocuments: boolean;
+  canManageUsers: boolean;
+  canViewReports: boolean;
+  canScheduleSurveys: boolean;
+};
 
 export default function Settings() {
   const { t, i18n } = useTranslation();
+
+  const userFormSchema = z.object({
+    email: z.string().email(t('errors.invalidEmail')),
+    name: z.string().min(1, t('errors.requiredField')),
+    canManageClients: z.boolean(),
+    canManageContacts: z.boolean(),
+    canManageTemplates: z.boolean(),
+    canConductSurveys: z.boolean(),
+    canManageDocuments: z.boolean(),
+    canManageUsers: z.boolean(),
+    canViewReports: z.boolean(),
+    canScheduleSurveys: z.boolean(),
+  });
   const { toast } = useToast();
   const [addUserOpen, setAddUserOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -93,21 +104,21 @@ export default function Settings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       toast({
-        title: "User added",
-        description: "User has been successfully added to the system.",
+        title: t('settings.users.addedTitle'),
+        description: t('settings.users.addedDescription'),
       });
       setAddUserOpen(false);
       form.reset();
     },
     onError: (error: any) => {
-      let errorMessage = "Failed to add user";
+      let errorMessage = t('settings.users.addError');
       if (error.message && error.message.includes("409")) {
-        errorMessage = "A user with this email already exists";
+        errorMessage = t('settings.users.emailExistsError');
       } else if (error.message) {
         errorMessage = error.message;
       }
       toast({
-        title: "Error",
+        title: t('common.error'),
         description: errorMessage,
         variant: "destructive",
       });
@@ -121,15 +132,15 @@ export default function Settings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       toast({
-        title: "User updated",
-        description: "User permissions have been successfully updated.",
+        title: t('settings.users.updatedTitle'),
+        description: t('settings.users.updatedDescription'),
       });
       setEditingUser(null);
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to update user permissions",
+        title: t('common.error'),
+        description: t('settings.users.updateError'),
         variant: "destructive",
       });
     },
@@ -142,15 +153,15 @@ export default function Settings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       toast({
-        title: "User deleted",
-        description: "User has been successfully removed from the system.",
+        title: t('settings.users.deletedTitle'),
+        description: t('settings.users.deletedDescription'),
       });
       setDeleteUserId(null);
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to delete user",
+        title: t('common.error'),
+        description: t('settings.users.deleteError'),
         variant: "destructive",
       });
     },
@@ -163,14 +174,14 @@ export default function Settings() {
     },
     onSuccess: (data) => {
       toast({
-        title: "Invitation sent",
-        description: data.message || "Invitation email has been sent to the user.",
+        title: t('settings.users.inviteSentTitle'),
+        description: data.message || t('settings.users.inviteSentDescription'),
       });
     },
     onError: () => {
       toast({
-        title: "Error",
-        description: "Failed to send invitation email",
+        title: t('common.error'),
+        description: t('settings.users.inviteError'),
         variant: "destructive",
       });
     },
@@ -208,21 +219,22 @@ export default function Settings() {
   };
 
   const permissionLabels = [
-    { key: "canManageClients" as const, label: "Manage Clients", description: "Add, edit, and delete clients" },
-    { key: "canManageContacts" as const, label: "Manage Contacts", description: "Add, edit, and delete contacts" },
-    { key: "canManageTemplates" as const, label: "Manage Templates", description: "Create and edit survey templates" },
-    { key: "canConductSurveys" as const, label: "Conduct Surveys", description: "Perform safety inspections" },
-    { key: "canManageDocuments" as const, label: "Manage Documents", description: "Upload and manage documents" },
-    { key: "canViewReports" as const, label: "View Reports", description: "Access reports and analytics" },
-    { key: "canScheduleSurveys" as const, label: "Schedule Surveys", description: "Schedule and assign surveys" },
-    { key: "canManageUsers" as const, label: "Manage Users", description: "Add and manage user accounts" },
+    { key: "canManageClients" as const, labelKey: "settings.permissions.manageClients", descriptionKey: "settings.permissions.manageClientsDesc" },
+    { key: "canManageContacts" as const, labelKey: "settings.permissions.manageContacts", descriptionKey: "settings.permissions.manageContactsDesc" },
+    { key: "canManageTemplates" as const, labelKey: "settings.permissions.manageTemplates", descriptionKey: "settings.permissions.manageTemplatesDesc" },
+    { key: "canConductSurveys" as const, labelKey: "settings.permissions.conductSurveys", descriptionKey: "settings.permissions.conductSurveysDesc" },
+    { key: "canManageDocuments" as const, labelKey: "settings.permissions.manageDocuments", descriptionKey: "settings.permissions.manageDocumentsDesc" },
+    { key: "canViewReports" as const, labelKey: "settings.permissions.viewReports", descriptionKey: "settings.permissions.viewReportsDesc" },
+    { key: "canScheduleSurveys" as const, labelKey: "settings.permissions.scheduleSurveys", descriptionKey: "settings.permissions.scheduleSurveysDesc" },
+    { key: "canManageUsers" as const, labelKey: "settings.permissions.manageUsers", descriptionKey: "settings.permissions.manageUsersDesc" },
   ];
 
   const changeLanguage = (lng: string) => {
     i18n.changeLanguage(lng);
+    const langName = lng === 'en' ? t('settings.language.english') : lng === 'fr' ? t('settings.language.french') : t('settings.language.dutch');
     toast({
-      title: t('settings.language.title'),
-      description: `Language changed to ${lng === 'en' ? 'English' : lng === 'fr' ? 'French' : 'Dutch'}`,
+      title: t('settings.language.changed'),
+      description: t('settings.language.changedTo', { language: langName }),
     });
   };
 
@@ -241,20 +253,20 @@ export default function Settings() {
             <DialogTrigger asChild>
               <Button data-testid="button-add-user">
                 <UserPlus className="h-4 w-4 mr-2" />
-                Add User
+                {t('settings.users.addUser')}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>{editingUser ? "Edit User" : "Add New User"}</DialogTitle>
+                <DialogTitle>{editingUser ? t('settings.users.editUser') : t('settings.users.addNewUser')}</DialogTitle>
                 <DialogDescription>
-                  {editingUser ? "Update user information and permissions" : "Add a new user to the system with specific permissions"}
+                  {editingUser ? t('settings.users.editUserDescription') : t('settings.users.addUserDescription')}
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <div className="space-y-4">
                   <div>
-                    <Label htmlFor="email">Email</Label>
+                    <Label htmlFor="email">{t('common.email')}</Label>
                     <Input
                       id="email"
                       type="email"
@@ -268,7 +280,7 @@ export default function Settings() {
                     )}
                   </div>
                   <div>
-                    <Label htmlFor="name">Name</Label>
+                    <Label htmlFor="name">{t('common.name')}</Label>
                     <Input
                       id="name"
                       placeholder="John Doe"
@@ -284,16 +296,16 @@ export default function Settings() {
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <Shield className="h-4 w-4 text-muted-foreground" />
-                    <Label className="text-base font-semibold">Permissions</Label>
+                    <Label className="text-base font-semibold">{t('settings.permissions.title')}</Label>
                   </div>
                   <div className="space-y-4 pl-6">
                     {permissionLabels.map((permission) => (
                       <div key={permission.key} className="flex items-start justify-between gap-4">
                         <div className="flex-1">
                           <Label htmlFor={permission.key} className="font-medium cursor-pointer">
-                            {permission.label}
+                            {t(permission.labelKey)}
                           </Label>
-                          <p className="text-sm text-muted-foreground">{permission.description}</p>
+                          <p className="text-sm text-muted-foreground">{t(permission.descriptionKey)}</p>
                         </div>
                         <Switch
                           id={permission.key}
@@ -308,10 +320,10 @@ export default function Settings() {
 
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={handleCloseDialog} data-testid="button-cancel">
-                    Cancel
+                    {t('common.cancel')}
                   </Button>
                   <Button type="submit" disabled={createUserMutation.isPending || updateUserMutation.isPending} data-testid="button-submit">
-                    {(createUserMutation.isPending || updateUserMutation.isPending) ? "Saving..." : (editingUser ? "Update User" : "Add User")}
+                    {(createUserMutation.isPending || updateUserMutation.isPending) ? t('common.saving') : (editingUser ? t('settings.users.updateUserButton') : t('settings.users.addUserButton'))}
                   </Button>
                 </DialogFooter>
               </form>
@@ -351,15 +363,15 @@ export default function Settings() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Users</CardTitle>
-            <CardDescription>Manage user accounts and their permissions</CardDescription>
+            <CardTitle>{t('settings.users.title')}</CardTitle>
+            <CardDescription>{t('settings.users.description')}</CardDescription>
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div className="text-center py-8 text-muted-foreground">Loading users...</div>
+              <div className="text-center py-8 text-muted-foreground">{t('settings.users.loading')}</div>
             ) : !users || users.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                No users yet. Add your first user to get started.
+                {t('settings.users.empty')}
               </div>
             ) : (
               <div className="space-y-4">
@@ -377,19 +389,19 @@ export default function Settings() {
                         </div>
                         {user.invitationStatus === "pending" && (
                           <span className="text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 px-2 py-1 rounded">
-                            Invitation Pending
+                            {t('settings.users.invitationPending')}
                           </span>
                         )}
                       </div>
                       <div className="flex flex-wrap gap-1 mt-2">
-                        {user.canManageClients && <span className="text-xs bg-muted px-2 py-0.5 rounded">Manage Clients</span>}
-                        {user.canManageContacts && <span className="text-xs bg-muted px-2 py-0.5 rounded">Manage Contacts</span>}
-                        {user.canManageTemplates && <span className="text-xs bg-muted px-2 py-0.5 rounded">Manage Templates</span>}
-                        {user.canConductSurveys && <span className="text-xs bg-muted px-2 py-0.5 rounded">Conduct Surveys</span>}
-                        {user.canManageDocuments && <span className="text-xs bg-muted px-2 py-0.5 rounded">Manage Documents</span>}
-                        {user.canViewReports && <span className="text-xs bg-muted px-2 py-0.5 rounded">View Reports</span>}
-                        {user.canScheduleSurveys && <span className="text-xs bg-muted px-2 py-0.5 rounded">Schedule Surveys</span>}
-                        {user.canManageUsers && <span className="text-xs bg-muted px-2 py-0.5 rounded">Manage Users</span>}
+                        {user.canManageClients && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageClients')}</span>}
+                        {user.canManageContacts && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageContacts')}</span>}
+                        {user.canManageTemplates && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageTemplates')}</span>}
+                        {user.canConductSurveys && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.conductSurveys')}</span>}
+                        {user.canManageDocuments && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageDocuments')}</span>}
+                        {user.canViewReports && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.viewReports')}</span>}
+                        {user.canScheduleSurveys && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.scheduleSurveys')}</span>}
+                        {user.canManageUsers && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageUsers')}</span>}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -402,7 +414,7 @@ export default function Settings() {
                           data-testid={`button-send-invite-${user.id}`}
                         >
                           <Mail className="h-4 w-4 mr-2" />
-                          Send Invite
+                          {t('settings.users.sendInvite')}
                         </Button>
                       )}
                       <Button
@@ -411,7 +423,7 @@ export default function Settings() {
                         onClick={() => handleEditUser(user)}
                         data-testid={`button-edit-user-${user.id}`}
                       >
-                        Edit
+                        {t('common.edit')}
                       </Button>
                       <Button
                         size="sm"
@@ -432,19 +444,19 @@ export default function Settings() {
         <AlertDialog open={!!deleteUserId} onOpenChange={(open) => !open && setDeleteUserId(null)}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete User</AlertDialogTitle>
+              <AlertDialogTitle>{t('settings.users.deleteTitle')}</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete this user? This action cannot be undone.
+                {t('settings.users.deleteConfirmation')}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+              <AlertDialogCancel data-testid="button-cancel-delete">{t('common.cancel')}</AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => deleteUserId && deleteUserMutation.mutate(deleteUserId)}
                 className="bg-destructive hover:bg-destructive/90"
                 data-testid="button-confirm-delete"
               >
-                Delete
+                {t('common.delete')}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

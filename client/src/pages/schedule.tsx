@@ -95,11 +95,16 @@ export default function Schedule() {
     queryKey: ["/api/templates"],
   });
 
+  const { data: projects } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+  });
+
   const form = useForm<InsertScheduledSurvey>({
     resolver: zodResolver(insertScheduledSurveySchema),
     defaultValues: {
       templateId: "",
       clientId: "",
+      projectId: "",
       scheduledDate: new Date(),
       assignedUserId: "",
       status: "pending",
@@ -109,9 +114,13 @@ export default function Schedule() {
   const createMutation = useMutation({
     mutationFn: (data: InsertScheduledSurvey) =>
       apiRequest("POST", "/api/scheduled-surveys", data),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/scheduled-surveys"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      // Invalidate project-specific queries if a project was selected
+      if (variables.projectId) {
+        queryClient.invalidateQueries({ queryKey: [`/api/projects/${variables.projectId}/scheduled-surveys`] });
+      }
       toast({ title: t("schedule.reportScheduled") });
       setOpen(false);
       form.reset();
@@ -119,20 +128,32 @@ export default function Schedule() {
   });
 
   const toggleCompletionMutation = useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id, projectId }: { id: string; projectId?: string }) =>
       apiRequest("POST", `/api/scheduled-surveys/${id}/toggle-completion`, {}),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/scheduled-surveys"] });
+      // Invalidate project-specific queries to keep project dialogs in sync
+      if (variables.projectId) {
+        queryClient.invalidateQueries({ 
+          queryKey: [`/api/projects/${variables.projectId}/scheduled-surveys`] 
+        });
+      }
       toast({ title: "Status updated successfully" });
     },
   });
 
   const onSubmit = (data: InsertScheduledSurvey) => {
-    createMutation.mutate(data);
+    // Convert empty strings to undefined for optional fields
+    const cleanedData = {
+      ...data,
+      projectId: data.projectId || undefined,
+      assignedUserId: data.assignedUserId || undefined,
+    };
+    createMutation.mutate(cleanedData);
   };
 
-  const handleToggleCompletion = (id: string) => {
-    toggleCompletionMutation.mutate(id);
+  const handleToggleCompletion = (id: string, projectId?: string) => {
+    toggleCompletionMutation.mutate({ id, projectId });
   };
 
   const getStatusColor = (survey: ScheduledSurveyWithRelations) => {
@@ -212,6 +233,30 @@ export default function Schedule() {
                             {clients?.map((client) => (
                               <SelectItem key={client.id} value={client.id}>
                                 {client.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="projectId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t("projects.project")} (Optional)</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-project">
+                              <SelectValue placeholder="Select a project (optional)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {projects?.map((project) => (
+                              <SelectItem key={project.id} value={project.id}>
+                                {project.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -344,7 +389,7 @@ export default function Schedule() {
                                 <Button
                                   size="icon"
                                   variant="ghost"
-                                  onClick={() => handleToggleCompletion(survey.id)}
+                                  onClick={() => handleToggleCompletion(survey.id, survey.project?.id)}
                                   data-testid={`button-toggle-${survey.id}`}
                                   className="h-6 w-6"
                                 >

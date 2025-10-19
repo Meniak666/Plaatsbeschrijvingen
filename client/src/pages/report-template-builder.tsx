@@ -14,7 +14,8 @@ import {
   Users,
   Type,
   BarChart3,
-  Eye
+  Eye,
+  Download
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -434,10 +435,28 @@ export default function ReportTemplateBuilder() {
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh]" data-testid="dialog-preview">
           <DialogHeader>
-            <DialogTitle>Report Preview</DialogTitle>
-            <DialogDescription>
-              Preview of your report template with sample data
-            </DialogDescription>
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <DialogTitle>Report Preview</DialogTitle>
+                <DialogDescription>
+                  Preview of your report template with sample data
+                </DialogDescription>
+              </div>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => {
+                  if (id) {
+                    window.open(`/api/report-templates/${id}/download-preview`, '_blank');
+                  }
+                }}
+                data-testid="button-download-pdf"
+                className="gap-2"
+              >
+                <Download className="h-4 w-4" />
+                Download PDF
+              </Button>
+            </div>
           </DialogHeader>
           <ScrollArea className="h-[70vh] pr-4">
             {previewData && (

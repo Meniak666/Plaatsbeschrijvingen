@@ -1585,6 +1585,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Download PDF preview with sample data
+  app.post("/api/report-templates/:id/download-preview", async (req, res) => {
+    try {
+      const template = await storage.getReportTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      const blocks = await storage.getReportTemplateBlocks(req.params.id);
+      
+      const { generateReport, generateSampleData } = await import('./report-generator.js');
+      const sampleData = generateSampleData();
+      const generatedReport = generateReport(template, blocks, sampleData);
+      
+      // Generate PDF
+      const { generatePDF } = await import('./pdf-generator.js');
+      const pdfBuffer = await generatePDF(generatedReport);
+      
+      // Set headers for PDF download
+      const fileName = `${template.name.replace(/[^a-z0-9]/gi, '_')}_Preview.pdf`;
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating PDF preview:", error);
+      res.status(500).json({ error: "Failed to generate PDF preview" });
+    }
+  });
+
   // Generate a report with provided data
   const generateReportSchema = z.object({
     data: z.record(z.any()),
@@ -1629,15 +1660,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const [client, project, surveyTemplate] = await Promise.all([
         survey.clientId ? storage.getClient(survey.clientId) : null,
         survey.projectId ? storage.getProject(survey.projectId) : null,
-        storage.getSurveyTemplate(survey.templateId),
+        storage.getTemplate(survey.templateId),
       ]);
       
-      // Fetch contacts for the project/client
-      const contacts = project 
-        ? await storage.getContactsByProject(project.id)
-        : client
-          ? await storage.getContactsByClient(client.id)
-          : [];
+      // Fetch contacts for the client
+      const contacts = client
+        ? await storage.getContactsByClient(client.id)
+        : [];
       
       // Fetch survey responses
       const responses = await storage.getSurveySubsectionResponses(survey.id);
@@ -1670,6 +1699,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error generating survey report:", error);
       res.status(500).json({ error: "Failed to generate survey report" });
+    }
+  });
+
+  // Download PDF report from a survey
+  app.post("/api/surveys/:surveyId/download-report", async (req, res) => {
+    try {
+      const { templateId } = z.object({ templateId: z.string() }).parse(req.body);
+      
+      // Fetch survey with related data
+      const survey = await storage.getSurvey(req.params.surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      // Fetch related entities
+      const [client, project, surveyTemplate] = await Promise.all([
+        survey.clientId ? storage.getClient(survey.clientId) : null,
+        survey.projectId ? storage.getProject(survey.projectId) : null,
+        storage.getTemplate(survey.templateId),
+      ]);
+      
+      // Fetch contacts for the client
+      const contacts = client
+        ? await storage.getContactsByClient(client.id)
+        : [];
+      
+      // Fetch survey responses
+      const responses = await storage.getSurveySubsectionResponses(survey.id);
+      
+      // Transform survey data to flat object
+      const { transformSurveyDataForReport } = await import('./utils.js');
+      const reportData = transformSurveyDataForReport({
+        survey,
+        client: client || undefined,
+        project: project || undefined,
+        template: surveyTemplate || undefined,
+        contacts,
+        responses,
+      });
+      
+      // Get report template and generate report
+      const reportTemplate = await storage.getReportTemplate(templateId);
+      if (!reportTemplate) {
+        return res.status(404).json({ error: "Report template not found" });
+      }
+      
+      const blocks = await storage.getReportTemplateBlocks(templateId);
+      const { generateReport } = await import('./report-generator.js');
+      const generatedReport = generateReport(reportTemplate, blocks, reportData);
+      
+      // Generate PDF
+      const { generatePDF } = await import('./pdf-generator.js');
+      const pdfBuffer = await generatePDF(generatedReport);
+      
+      // Set headers for PDF download
+      const projectName = project?.name || 'Report';
+      const fileName = `${reportTemplate.name}_${projectName}_${new Date().toISOString().split('T')[0]}.pdf`.replace(/[^a-z0-9_.-]/gi, '_');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error generating survey PDF:", error);
+      res.status(500).json({ error: "Failed to generate survey PDF" });
     }
   });
 

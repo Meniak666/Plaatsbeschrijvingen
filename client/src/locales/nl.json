@@ -16,6 +16,7 @@
     "surveyTemplates": "Verslagensjablonen",
     "emailTemplates": "E-mailsjablonen",
     "documentTemplates": "Documentsjablonen",
+    "reportTemplates": "PDF-rapportsjablonen",
     "settings": "Instellingen"
   },
   "common": {
@@ -334,6 +335,51 @@
       "document": "Document",
       "noTemplates": "Nog geen documentsjablonen",
       "noTemplatesDesc": "Begin met het aanmaken van uw eerste sjabloon met de bovenstaande knop."
+    }
+  },
+  "reportTemplates": {
+    "title": "PDF-rapportsjablonen",
+    "subtitle": "Maak visuele rapportsjablonen met bouwstenen",
+    "addTemplate": "Rapportsjabloon toevoegen",
+    "editTemplate": "Rapportsjabloon bewerken",
+    "deleteTemplate": "Rapportsjabloon verwijderen",
+    "createTemplate": "Rapportsjabloon aanmaken",
+    "updateTemplate": "Rapportsjabloon bijwerken",
+    "viewBuilder": "Builder openen",
+    "name": "Sjabloonnaam",
+    "nameDesc": "Voer een naam in voor uw rapportsjabloon",
+    "description": "Beschrijving",
+    "descriptionDesc": "Korte beschrijving van het doel van dit sjabloon",
+    "language": "Standaardtaal",
+    "languageDesc": "Standaardtaal voor gegenereerde rapporten",
+    "allowedVariables": "Toegestane variabelen",
+    "allowedVariablesDesc": "Variabelen die in dit sjabloon kunnen worden gebruikt (komma-gescheiden)",
+    "noTemplates": "Nog geen rapportsjablonen",
+    "noTemplatesDesc": "Maak uw eerste visuele rapportsjabloon met bouwstenen",
+    "createdTitle": "Sjabloon aangemaakt",
+    "createdDescription": "Rapportsjabloon is succesvol aangemaakt",
+    "updatedTitle": "Sjabloon bijgewerkt",
+    "updatedDescription": "Rapportsjabloon is succesvol bijgewerkt",
+    "deletedTitle": "Sjabloon verwijderd",
+    "deletedDescription": "Rapportsjabloon is succesvol verwijderd",
+    "deleteConfirmTitle": "Sjabloon verwijderen",
+    "deleteConfirmDescription": "Weet u zeker dat u dit sjabloon wilt verwijderen? Alle blokken en assets worden verwijderd.",
+    "builder": {
+      "title": "Sjabloonbuilder",
+      "blockPalette": "Blokpalet",
+      "addBlock": "Blok toevoegen",
+      "canvas": "Canvas",
+      "properties": "Blokeigenschappen",
+      "preview": "Voorbeeld",
+      "blocks": {
+        "logo": "Logo",
+        "companyInfo": "Bedrijfsinformatie",
+        "reportHeader": "Rapportkoptekst",
+        "siteImage": "Siteafbeelding",
+        "contacts": "Contactenlijst",
+        "text": "Tekstblok",
+        "reportData": "Rapportgegevens"
+      }
     }
   },
   "errors": {

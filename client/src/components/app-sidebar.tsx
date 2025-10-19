@@ -12,6 +12,7 @@ import {
   Settings,
   ChevronRight,
   FileStack,
+  FilePlus2,
 } from "lucide-react";
 import {
   Sidebar,
@@ -97,6 +98,12 @@ const templateItems = [
     url: "/document-templates",
     icon: FileText,
     testId: "document-templates",
+  },
+  {
+    titleKey: "nav.reportTemplates",
+    url: "/report-templates",
+    icon: FilePlus2,
+    testId: "report-templates",
   },
 ];
 

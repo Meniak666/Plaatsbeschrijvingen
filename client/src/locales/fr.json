@@ -16,6 +16,7 @@
     "surveyTemplates": "Modèles de rapportage",
     "emailTemplates": "Modèles d'e-mail",
     "documentTemplates": "Modèles de document",
+    "reportTemplates": "Modèles de rapport PDF",
     "settings": "Paramètres"
   },
   "common": {
@@ -334,6 +335,51 @@
       "document": "Document",
       "noTemplates": "Aucun modèle de document pour le moment",
       "noTemplatesDesc": "Commencez en créant votre premier modèle avec le bouton ci-dessus."
+    }
+  },
+  "reportTemplates": {
+    "title": "Modèles de rapport PDF",
+    "subtitle": "Créer des modèles de rapport visuels avec des blocs de construction",
+    "addTemplate": "Ajouter un modèle de rapport",
+    "editTemplate": "Modifier le modèle de rapport",
+    "deleteTemplate": "Supprimer le modèle de rapport",
+    "createTemplate": "Créer un modèle de rapport",
+    "updateTemplate": "Mettre à jour le modèle de rapport",
+    "viewBuilder": "Ouvrir le constructeur",
+    "name": "Nom du modèle",
+    "nameDesc": "Entrez un nom pour votre modèle de rapport",
+    "description": "Description",
+    "descriptionDesc": "Brève description de l'objectif de ce modèle",
+    "language": "Langue par défaut",
+    "languageDesc": "Langue par défaut pour les rapports générés",
+    "allowedVariables": "Variables autorisées",
+    "allowedVariablesDesc": "Variables pouvant être utilisées dans ce modèle (séparées par des virgules)",
+    "noTemplates": "Aucun modèle de rapport pour le moment",
+    "noTemplatesDesc": "Créez votre premier modèle de rapport visuel à l'aide de blocs de construction",
+    "createdTitle": "Modèle créé",
+    "createdDescription": "Le modèle de rapport a été créé avec succès",
+    "updatedTitle": "Modèle mis à jour",
+    "updatedDescription": "Le modèle de rapport a été mis à jour avec succès",
+    "deletedTitle": "Modèle supprimé",
+    "deletedDescription": "Le modèle de rapport a été supprimé avec succès",
+    "deleteConfirmTitle": "Supprimer le modèle",
+    "deleteConfirmDescription": "Êtes-vous sûr de vouloir supprimer ce modèle ? Tous les blocs et ressources seront supprimés.",
+    "builder": {
+      "title": "Constructeur de modèles",
+      "blockPalette": "Palette de blocs",
+      "addBlock": "Ajouter un bloc",
+      "canvas": "Canevas",
+      "properties": "Propriétés du bloc",
+      "preview": "Aperçu",
+      "blocks": {
+        "logo": "Logo",
+        "companyInfo": "Informations sur l'entreprise",
+        "reportHeader": "En-tête du rapport",
+        "siteImage": "Image du site",
+        "contacts": "Liste des contacts",
+        "text": "Bloc de texte",
+        "reportData": "Données du rapport"
+      }
     }
   },
   "errors": {

@@ -16,6 +16,7 @@
     "surveyTemplates": "Reports Templates",
     "emailTemplates": "Email Templates",
     "documentTemplates": "Document Templates",
+    "reportTemplates": "PDF Report Templates",
     "settings": "Settings"
   },
   "common": {
@@ -334,6 +335,51 @@
       "document": "Document",
       "noTemplates": "No document templates yet",
       "noTemplatesDesc": "Get started by creating your first template using the button above."
+    }
+  },
+  "reportTemplates": {
+    "title": "PDF Report Templates",
+    "subtitle": "Create visual report templates with building blocks",
+    "addTemplate": "Add Report Template",
+    "editTemplate": "Edit Report Template",
+    "deleteTemplate": "Delete Report Template",
+    "createTemplate": "Create Report Template",
+    "updateTemplate": "Update Report Template",
+    "viewBuilder": "Open Builder",
+    "name": "Template Name",
+    "nameDesc": "Enter a name for your report template",
+    "description": "Description",
+    "descriptionDesc": "Brief description of this template's purpose",
+    "language": "Default Language",
+    "languageDesc": "Default language for generated reports",
+    "allowedVariables": "Allowed Variables",
+    "allowedVariablesDesc": "Variables that can be used in this template (comma-separated)",
+    "noTemplates": "No report templates yet",
+    "noTemplatesDesc": "Create your first visual report template using building blocks",
+    "createdTitle": "Template Created",
+    "createdDescription": "Report template has been successfully created",
+    "updatedTitle": "Template Updated",
+    "updatedDescription": "Report template has been successfully updated",
+    "deletedTitle": "Template Deleted",
+    "deletedDescription": "Report template has been successfully deleted",
+    "deleteConfirmTitle": "Delete Template",
+    "deleteConfirmDescription": "Are you sure you want to delete this template? All blocks and assets will be removed.",
+    "builder": {
+      "title": "Template Builder",
+      "blockPalette": "Block Palette",
+      "addBlock": "Add Block",
+      "canvas": "Canvas",
+      "properties": "Block Properties",
+      "preview": "Preview",
+      "blocks": {
+        "logo": "Logo",
+        "companyInfo": "Company Info",
+        "reportHeader": "Report Header",
+        "siteImage": "Site Image",
+        "contacts": "Contact List",
+        "text": "Text Block",
+        "reportData": "Report Data"
+      }
     }
   },
   "errors": {

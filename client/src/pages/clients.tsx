@@ -210,16 +210,15 @@ export default function Clients() {
                       <FormItem>
                         <FormLabel>Survey Template (Optional)</FormLabel>
                         <Select
-                          onValueChange={field.onChange}
-                          value={field.value || ""}
+                          onValueChange={(value) => field.onChange(value || undefined)}
+                          value={field.value || undefined}
                         >
                           <FormControl>
                             <SelectTrigger data-testid="select-client-template">
-                              <SelectValue placeholder="Select a template" />
+                              <SelectValue placeholder="Select a template (optional)" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">None</SelectItem>
                             {templates?.map((template) => (
                               <SelectItem key={template.id} value={template.id}>
                                 {template.name}

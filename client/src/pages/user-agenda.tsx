@@ -12,6 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -48,6 +55,22 @@ export default function UserAgenda() {
   const [manualOrder, setManualOrder] = useState<string[]>([]); // Store only IDs for order
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [routeInfo, setRouteInfo] = useState<{ distance: number; duration: number } | null>(null);
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, surveyStatus }: { id: string; surveyStatus: string | null }) =>
+      apiRequest("PATCH", `/api/scheduled-surveys/${id}`, { surveyStatus }),
+    onSuccess: () => {
+      // Invalidate all scheduled surveys queries
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && 
+            (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
+        }
+      });
+      toast({ title: "Survey status updated successfully" });
+    },
+  });
 
   const { data: user } = useQuery<User>({
     queryKey: ["/api/users", userId],
@@ -132,6 +155,23 @@ export default function UserAgenda() {
     setEditMode(false);
     // Order is persisted in orderedSurveys state
     toast({ title: "Order saved successfully" });
+  };
+
+  const handleStatusChange = (id: string, surveyStatus: string | null) => {
+    updateStatusMutation.mutate({ id, surveyStatus });
+  };
+
+  const getStatusColor = (surveyStatus: string | null | undefined) => {
+    switch (surveyStatus) {
+      case 'ok':
+        return 'bg-chart-2/10 border-chart-2/30';
+      case 'need_to_call':
+        return 'bg-amber-500/10 border-amber-500/30';
+      case 'no_activity':
+        return 'bg-destructive/10 border-destructive/30';
+      default:
+        return '';
+    }
   };
 
   // Calculate route
@@ -232,7 +272,7 @@ export default function UserAgenda() {
                     onDragOver={(e) => handleDragOver(e, index)}
                     className={`flex items-center gap-3 p-3 rounded-md border hover-elevate ${
                       editMode ? 'cursor-move' : 'cursor-default'
-                    }`}
+                    } ${getStatusColor(survey.surveyStatus)}`}
                     data-testid={`agenda-survey-${survey.id}`}
                   >
                     {editMode && (
@@ -264,9 +304,26 @@ export default function UserAgenda() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <Badge variant={survey.status === "completed" ? "default" : "secondary"}>
-                        {survey.status}
-                      </Badge>
+                      <Select
+                        value={survey.surveyStatus || "none"}
+                        onValueChange={(value) => {
+                          const newStatus = value === "none" ? null : value;
+                          handleStatusChange(survey.id, newStatus);
+                        }}
+                      >
+                        <SelectTrigger 
+                          className="h-8 w-[130px]"
+                          data-testid={`select-status-${survey.id}`}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No Status</SelectItem>
+                          <SelectItem value="ok">OK</SelectItem>
+                          <SelectItem value="need_to_call">Need to Call</SelectItem>
+                          <SelectItem value="no_activity">No Activity</SelectItem>
+                        </SelectContent>
+                      </Select>
                       {survey.project?.latitude && survey.project?.longitude && (
                         <MapPin className="h-4 w-4 text-primary" />
                       )}

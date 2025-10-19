@@ -135,18 +135,35 @@ export default function Schedule() {
     },
   });
 
-  const toggleCompletionMutation = useMutation({
-    mutationFn: ({ id, projectId }: { id: string; projectId?: string }) =>
-      apiRequest("POST", `/api/scheduled-surveys/${id}/toggle-completion`, {}),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/scheduled-surveys"] });
-      // Invalidate project-specific queries to keep project dialogs in sync
-      if (variables.projectId) {
-        queryClient.invalidateQueries({ 
-          queryKey: [`/api/projects/${variables.projectId}/scheduled-surveys`] 
-        });
-      }
-      toast({ title: "Status updated successfully" });
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, surveyStatus }: { id: string; surveyStatus: string | null }) =>
+      apiRequest("PATCH", `/api/scheduled-surveys/${id}`, { surveyStatus }),
+    onSuccess: () => {
+      // Invalidate all scheduled surveys queries
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && 
+            (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
+        }
+      });
+      toast({ title: "Survey status updated successfully" });
+    },
+  });
+
+  const reassignSurveyMutation = useMutation({
+    mutationFn: ({ id, assignedUserId }: { id: string; assignedUserId: string | null }) =>
+      apiRequest("PATCH", `/api/scheduled-surveys/${id}`, { assignedUserId }),
+    onSuccess: () => {
+      // Invalidate all scheduled surveys queries
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && 
+            (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
+        }
+      });
+      toast({ title: "Survey reassigned successfully" });
     },
   });
 
@@ -160,7 +177,14 @@ export default function Schedule() {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/scheduled-surveys"] });
+      // Invalidate all scheduled surveys queries
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && 
+            (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
+        }
+      });
       toast({ title: `Assigned ${selectedSurveyIds.length} survey(s) to user successfully` });
       setSelectedSurveyIds([]);
       setAssignUserOpen(false);
@@ -184,8 +208,25 @@ export default function Schedule() {
     createMutation.mutate(cleanedData);
   };
 
-  const handleToggleCompletion = (id: string, projectId?: string) => {
-    toggleCompletionMutation.mutate({ id, projectId });
+  const handleStatusChange = (id: string, surveyStatus: string | null) => {
+    updateStatusMutation.mutate({ id, surveyStatus });
+  };
+
+  const handleReassign = (id: string, assignedUserId: string | null) => {
+    reassignSurveyMutation.mutate({ id, assignedUserId });
+  };
+
+  const getStatusColor = (surveyStatus: string | null | undefined) => {
+    switch (surveyStatus) {
+      case 'ok':
+        return 'bg-chart-2/10 border-chart-2/30';
+      case 'need_to_call':
+        return 'bg-amber-500/10 border-amber-500/30';
+      case 'no_activity':
+        return 'bg-destructive/10 border-destructive/30';
+      default:
+        return '';
+    }
   };
 
   const handleToggleSelection = (surveyId: string) => {
@@ -208,13 +249,6 @@ export default function Schedule() {
       surveyIds: selectedSurveyIds, 
       userId: selectedUserId 
     });
-  };
-
-  const getStatusColor = (survey: ScheduledSurveyWithRelations) => {
-    if (survey.completedAt || survey.status === 'completed') {
-      return "bg-chart-2 text-white";
-    }
-    return "bg-chart-3 text-white";
   };
 
   // Filter out surveys that are assigned to users - those appear in user agendas
@@ -345,7 +379,7 @@ export default function Schedule() {
                           <FormControl>
                             <Input
                               type="datetime-local"
-                              value={getDatetimeLocalValue(field.value)}
+                              value={getDatetimeLocalValue(field.value as any)}
                               onChange={(e) => {
                                 const value = e.target.value;
                                 if (value) {
@@ -508,7 +542,7 @@ export default function Schedule() {
                         key={survey.id}
                         className={`flex items-center gap-3 p-3 rounded-md border hover-elevate cursor-pointer ${
                           selectedSurveyIds.includes(survey.id) ? 'bg-accent' : ''
-                        }`}
+                        } ${getStatusColor(survey.surveyStatus)}`}
                         onClick={() => handleToggleSelection(survey.id)}
                         data-testid={`scheduled-survey-${survey.id}`}
                       >
@@ -545,29 +579,50 @@ export default function Schedule() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {survey.assignedUserId && (
-                            <Badge variant="secondary" className="text-xs">
-                              <User className="h-3 w-3 mr-1" />
-                              Assigned
-                            </Badge>
-                          )}
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleCompletion(survey.id, survey.project?.id);
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          <Select
+                            value={survey.assignedUserId || "unassigned"}
+                            onValueChange={(value) => {
+                              const newUserId = value === "unassigned" ? null : value;
+                              handleReassign(survey.id, newUserId);
                             }}
-                            data-testid={`button-toggle-${survey.id}`}
-                            className="h-8 w-8"
                           >
-                            {survey.completedAt || survey.status === 'completed' ? (
-                              <CheckCircle2 className="h-5 w-5 text-chart-2" />
-                            ) : (
-                              <Circle className="h-5 w-5 text-muted-foreground" />
-                            )}
-                          </Button>
+                            <SelectTrigger 
+                              className="h-8 w-[120px]"
+                              data-testid={`select-assign-${survey.id}`}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="unassigned">Unassigned</SelectItem>
+                              {users?.map((user) => (
+                                <SelectItem key={user.id} value={user.id}>
+                                  {user.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+
+                          <Select
+                            value={survey.surveyStatus || "none"}
+                            onValueChange={(value) => {
+                              const newStatus = value === "none" ? null : value;
+                              handleStatusChange(survey.id, newStatus);
+                            }}
+                          >
+                            <SelectTrigger 
+                              className="h-8 w-[130px]"
+                              data-testid={`select-status-${survey.id}`}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">No Status</SelectItem>
+                              <SelectItem value="ok">OK</SelectItem>
+                              <SelectItem value="need_to_call">Need to Call</SelectItem>
+                              <SelectItem value="no_activity">No Activity</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       </div>
                     ))}

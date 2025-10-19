@@ -337,6 +337,7 @@ export const scheduledSurveys = pgTable("scheduled_surveys", {
   scheduledDate: timestamp("scheduled_date").notNull(),
   assignedUserId: text("assigned_user_id"),
   status: text("status").default("pending").notNull(),
+  surveyStatus: text("survey_status"),
   completedAt: timestamp("completed_at"),
   completedBy: text("completed_by"),
   notes: text("notes"),

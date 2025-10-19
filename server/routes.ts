@@ -1386,6 +1386,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk update assigned user for multiple scheduled surveys
+  app.post("/api/scheduled-surveys/bulk-assign", async (req, res) => {
+    try {
+      const { surveyIds, assignedUserId } = req.body;
+      
+      if (!Array.isArray(surveyIds) || surveyIds.length === 0) {
+        return res.status(400).json({ error: "surveyIds must be a non-empty array" });
+      }
+      
+      const updatedSurveys = await Promise.all(
+        surveyIds.map(id => 
+          storage.updateScheduledSurvey(id, { 
+            assignedUserId: assignedUserId === "unassigned" ? null : assignedUserId 
+          })
+        )
+      );
+      
+      res.json(updatedSurveys);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to bulk assign surveys" });
+    }
+  });
+
   // Users
   app.get("/api/users", async (_req, res) => {
     try {

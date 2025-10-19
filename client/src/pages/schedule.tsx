@@ -60,6 +60,7 @@ import ScheduleMapView from "@/components/ScheduleMapView";
 type Project = {
   id: string;
   name: string;
+  number: string | null;
   address: string | null;
   latitude: string | null;
   longitude: string | null;
@@ -79,6 +80,9 @@ export default function Schedule() {
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [showCompleted, setShowCompleted] = useState(true);
   const [activeTab, setActiveTab] = useState('list');
+  const [selectedSurveyIds, setSelectedSurveyIds] = useState<string[]>([]);
+  const [assignUserOpen, setAssignUserOpen] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<string>("");
   const { toast } = useToast();
 
   const { data: scheduledSurveys, isLoading } = useQuery<ScheduledSurveyWithRelations[]>({
@@ -97,6 +101,10 @@ export default function Schedule() {
 
   const { data: projects } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
+  });
+
+  const { data: users } = useQuery<any[]>({
+    queryKey: ["/api/users"],
   });
 
   const form = useForm<InsertScheduledSurvey>({
@@ -142,6 +150,30 @@ export default function Schedule() {
     },
   });
 
+  const assignUserMutation = useMutation({
+    mutationFn: async ({ surveyIds, userId }: { surveyIds: string[]; userId: string }) => {
+      // Assign user to each selected survey
+      for (const surveyId of surveyIds) {
+        await apiRequest("PATCH", `/api/scheduled-surveys/${surveyId}`, {
+          assignedUserId: userId
+        });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/scheduled-surveys"] });
+      toast({ title: `Assigned ${selectedSurveyIds.length} survey(s) to user successfully` });
+      setSelectedSurveyIds([]);
+      setAssignUserOpen(false);
+      setSelectedUserId("");
+    },
+    onError: () => {
+      toast({ 
+        title: "Assignment failed",
+        variant: "destructive"
+      });
+    },
+  });
+
   const onSubmit = (data: InsertScheduledSurvey) => {
     // Convert empty strings to undefined for optional fields
     const cleanedData = {
@@ -154,6 +186,28 @@ export default function Schedule() {
 
   const handleToggleCompletion = (id: string, projectId?: string) => {
     toggleCompletionMutation.mutate({ id, projectId });
+  };
+
+  const handleToggleSelection = (surveyId: string) => {
+    setSelectedSurveyIds(prev => 
+      prev.includes(surveyId) 
+        ? prev.filter(id => id !== surveyId)
+        : [...prev, surveyId]
+    );
+  };
+
+  const handleAssignToUser = () => {
+    if (!selectedUserId) {
+      toast({ 
+        title: "Please select a user",
+        variant: "destructive"
+      });
+      return;
+    }
+    assignUserMutation.mutate({ 
+      surveyIds: selectedSurveyIds, 
+      userId: selectedUserId 
+    });
   };
 
   const getStatusColor = (survey: ScheduledSurveyWithRelations) => {
@@ -370,6 +424,54 @@ export default function Schedule() {
                 <div className="flex items-center justify-between gap-4 flex-wrap">
                   <CardTitle>Scheduled Reports</CardTitle>
                   <div className="flex items-center gap-4 flex-wrap">
+                    {selectedSurveyIds.length >= 2 && (
+                      <Dialog open={assignUserOpen} onOpenChange={setAssignUserOpen}>
+                        <DialogTrigger asChild>
+                          <Button variant="default" data-testid="button-add-to-user">
+                            <User className="h-4 w-4 mr-2" />
+                            Add to User ({selectedSurveyIds.length})
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Assign to User</DialogTitle>
+                            <DialogDescription>
+                              Assign {selectedSurveyIds.length} selected survey(s) to a user
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4 py-4">
+                            <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+                              <SelectTrigger data-testid="select-user">
+                                <SelectValue placeholder="Select a user" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {users?.map((user) => (
+                                  <SelectItem key={user.id} value={user.id}>
+                                    {user.name} ({user.email})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <DialogFooter>
+                            <Button 
+                              variant="outline" 
+                              onClick={() => setAssignUserOpen(false)}
+                              data-testid="button-cancel-assign"
+                            >
+                              Cancel
+                            </Button>
+                            <Button 
+                              onClick={handleAssignToUser}
+                              disabled={assignUserMutation.isPending}
+                              data-testid="button-confirm-assign"
+                            >
+                              {assignUserMutation.isPending ? "Assigning..." : "Assign"}
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    )}
                     <div className="flex items-center gap-2">
                       <Label htmlFor="show-completed">Show Completed</Label>
                       <Switch
@@ -399,74 +501,74 @@ export default function Schedule() {
                     Loading...
                   </div>
                 ) : filteredSurveys.length > 0 ? (
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {filteredSurveys.map((survey) => (
-                      <Card
+                      <div
                         key={survey.id}
-                        className="hover-elevate"
+                        className={`flex items-center gap-3 p-3 rounded-md border hover-elevate cursor-pointer ${
+                          selectedSurveyIds.includes(survey.id) ? 'bg-accent' : ''
+                        }`}
+                        onClick={() => handleToggleSelection(survey.id)}
                         data-testid={`scheduled-survey-${survey.id}`}
                       >
-                        <CardContent className="p-4">
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1 min-w-0 space-y-2">
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  onClick={() => handleToggleCompletion(survey.id, survey.project?.id)}
-                                  data-testid={`button-toggle-${survey.id}`}
-                                  className="h-6 w-6"
-                                >
-                                  {survey.completedAt || survey.status === 'completed' ? (
-                                    <CheckCircle2 className="h-5 w-5 text-chart-2" />
-                                  ) : (
-                                    <Circle className="h-5 w-5 text-muted-foreground" />
-                                  )}
-                                </Button>
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                                  <span className="font-medium">
-                                    {format(new Date(survey.scheduledDate), "MMM d, yyyy 'at' h:mm a")}
-                                  </span>
-                                  <Badge className={getStatusColor(survey)} variant="secondary">
-                                    {survey.completedAt || survey.status === 'completed' ? 'Completed' : 'Pending'}
-                                  </Badge>
-                                </div>
-                              </div>
-                              
-                              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                                <div className="flex items-center gap-2">
-                                  <ClipboardList className="h-4 w-4 text-muted-foreground" />
-                                  <span className="text-sm truncate">{survey.template?.name}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                  <Building2 className="h-4 w-4 text-muted-foreground" />
-                                  <span className="text-sm truncate">{survey.client?.name}</span>
-                                </div>
-                                {survey.project && (
-                                  <div className="flex items-center gap-2">
-                                    <MapPin className="h-4 w-4 text-muted-foreground" />
-                                    <span className="text-sm truncate">{survey.project.name}</span>
-                                  </div>
-                                )}
-                                {survey.assignedUserId && (
-                                  <div className="flex items-center gap-2">
-                                    <User className="h-4 w-4 text-muted-foreground" />
-                                    <span className="text-sm truncate">{survey.assignedUserId}</span>
-                                  </div>
-                                )}
-                              </div>
-
-                              {survey.completedAt && (
-                                <div className="text-xs text-muted-foreground">
-                                  Completed on {format(new Date(survey.completedAt), "MMM d, yyyy 'at' h:mm a")}
-                                  {survey.completedBy && ` by ${survey.completedBy}`}
-                                </div>
-                              )}
-                            </div>
+                        <input
+                          type="checkbox"
+                          checked={selectedSurveyIds.includes(survey.id)}
+                          onChange={() => handleToggleSelection(survey.id)}
+                          className="h-4 w-4"
+                          data-testid={`checkbox-survey-${survey.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                        
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2 items-center text-sm">
+                          <div className="flex items-center gap-2">
+                            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+                            <span className="font-medium">
+                              {format(new Date(survey.scheduledDate), "MMM d, yyyy")}
+                            </span>
                           </div>
-                        </CardContent>
-                      </Card>
+                          
+                          <div className="truncate">
+                            <span className="text-muted-foreground">Client: </span>
+                            {survey.client?.number || survey.client?.name || 'N/A'}
+                          </div>
+                          
+                          <div className="truncate">
+                            <span className="text-muted-foreground">Project: </span>
+                            {survey.project?.number || survey.project?.name || 'N/A'}
+                          </div>
+                          
+                          <div className="truncate">
+                            <span className="text-muted-foreground">Address: </span>
+                            {survey.project?.address || 'N/A'}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {survey.assignedUserId && (
+                            <Badge variant="secondary" className="text-xs">
+                              <User className="h-3 w-3 mr-1" />
+                              Assigned
+                            </Badge>
+                          )}
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleCompletion(survey.id, survey.project?.id);
+                            }}
+                            data-testid={`button-toggle-${survey.id}`}
+                            className="h-8 w-8"
+                          >
+                            {survey.completedAt || survey.status === 'completed' ? (
+                              <CheckCircle2 className="h-5 w-5 text-chart-2" />
+                            ) : (
+                              <Circle className="h-5 w-5 text-muted-foreground" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 ) : (

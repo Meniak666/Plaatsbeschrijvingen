@@ -477,6 +477,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const data = insertProjectSchema.partial().parse(req.body);
       
+      // Get existing project to compare schedule settings
+      const existingProject = await storage.getProject(req.params.id);
+      if (!existingProject) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      
       // Verify client exists if being updated
       if (data.clientId) {
         const client = await storage.getClient(data.clientId);
@@ -510,6 +516,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!project) {
         return res.status(404).json({ error: "Project not found" });
       }
+      
+      // Check if schedule settings changed
+      const scheduleChanged = 
+        (data.scheduleType !== undefined && data.scheduleType !== existingProject.scheduleType) ||
+        (data.startDate !== undefined) ||
+        (data.endDate !== undefined) ||
+        (data.scheduleCount !== undefined);
+      
+      // If schedule settings changed, delete existing scheduled surveys
+      if (scheduleChanged) {
+        // Delete all scheduled surveys for this project in one operation
+        await storage.deleteScheduledSurveysByProject(req.params.id);
+        
+        // Regenerate scheduled surveys only if new schedule configuration is valid
+        if (project.scheduleType && project.scheduleType !== "none" && 
+            project.startDate && project.endDate && project.templateId && project.clientId) {
+          
+          const scheduledDates = generateScheduledDates(
+            new Date(project.startDate),
+            new Date(project.endDate),
+            project.scheduleType,
+            project.scheduleCount
+          );
+          
+          // Create all scheduled surveys
+          for (const scheduledDate of scheduledDates) {
+            await storage.createScheduledSurvey({
+              templateId: project.templateId,
+              clientId: project.clientId,
+              projectId: project.id,
+              scheduledDate,
+              status: "pending",
+            });
+          }
+        }
+      }
+      
       res.json(project);
     } catch (error) {
       if (error instanceof z.ZodError) {

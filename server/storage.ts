@@ -164,6 +164,8 @@ export interface IStorage {
   getScheduledSurveys(): Promise<ScheduledSurvey[]>;
   createScheduledSurvey(survey: InsertScheduledSurvey): Promise<ScheduledSurvey>;
   updateScheduledSurvey(id: string, survey: Partial<InsertScheduledSurvey>): Promise<ScheduledSurvey | undefined>;
+  deleteScheduledSurvey(id: string): Promise<void>;
+  deleteScheduledSurveysByProject(projectId: string): Promise<void>;
 
   // Users
   getUsers(): Promise<User[]>;
@@ -686,6 +688,14 @@ export class DatabaseStorage implements IStorage {
   async updateScheduledSurvey(id: string, updateData: Partial<InsertScheduledSurvey>): Promise<ScheduledSurvey | undefined> {
     const [survey] = await db.update(scheduledSurveys).set(updateData).where(eq(scheduledSurveys.id, id)).returning();
     return survey || undefined;
+  }
+
+  async deleteScheduledSurvey(id: string): Promise<void> {
+    await db.delete(scheduledSurveys).where(eq(scheduledSurveys.id, id));
+  }
+
+  async deleteScheduledSurveysByProject(projectId: string): Promise<void> {
+    await db.delete(scheduledSurveys).where(eq(scheduledSurveys.projectId, projectId));
   }
 
   // Users

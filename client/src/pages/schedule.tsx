@@ -9,7 +9,8 @@ import {
   CheckCircle2,
   Circle,
   Calendar as CalendarIcon,
-  Map
+  Map,
+  Trash
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -167,6 +168,21 @@ export default function Schedule() {
     },
   });
 
+  const deleteSurveyMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/scheduled-surveys/${id}`),
+    onSuccess: () => {
+      // Invalidate all scheduled surveys queries
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && 
+            (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
+        }
+      });
+      toast({ title: "Survey deleted successfully" });
+    },
+  });
+
   const assignUserMutation = useMutation({
     mutationFn: async ({ surveyIds, userId }: { surveyIds: string[]; userId: string }) => {
       // Assign user to each selected survey
@@ -214,6 +230,10 @@ export default function Schedule() {
 
   const handleReassign = (id: string, assignedUserId: string | null) => {
     reassignSurveyMutation.mutate({ id, assignedUserId });
+  };
+
+  const handleDelete = (id: string) => {
+    deleteSurveyMutation.mutate(id);
   };
 
   const getStatusColor = (surveyStatus: string | null | undefined) => {
@@ -580,6 +600,22 @@ export default function Schedule() {
                         </div>
 
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          {survey.surveyStatus === "no_activity" && (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(survey.id);
+                              }}
+                              disabled={deleteSurveyMutation.isPending}
+                              data-testid={`button-delete-${survey.id}`}
+                            >
+                              <Trash className="h-4 w-4 mr-1" />
+                              Delete
+                            </Button>
+                          )}
+                          
                           <Select
                             value={survey.assignedUserId || "unassigned"}
                             onValueChange={(value) => {

@@ -28,6 +28,7 @@
     "update": "Update",
     "search": "Search",
     "filter": "Filter",
+    "filters": "Filters",
     "export": "Export",
     "import": "Import",
     "loading": "Loading...",
@@ -35,6 +36,8 @@
     "error": "Error",
     "name": "Name",
     "email": "Email",
+    "phone": "Phone",
+    "client": "Client",
     "description": "Description",
     "address": "Address",
     "number": "Number",
@@ -43,7 +46,10 @@
     "date": "Date",
     "actions": "Actions",
     "subject": "Subject",
-    "content": "Content"
+    "content": "Content",
+    "all": "All",
+    "draft": "Draft",
+    "completed": "Completed"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -203,7 +209,34 @@
     "importDesc": "Upload a CSV file with contact information",
     "csvFile": "CSV File",
     "selectFile": "Select CSV file",
-    "importSuccess": "contacts imported successfully"
+    "importSuccess": "contacts imported successfully",
+    "importCSV": "Import CSV",
+    "selectClient": "Select a client",
+    "client": "Client",
+    "status": "Status",
+    "uploadCSV": "Upload CSV",
+    "downloadTemplate": "Download Template",
+    "importTitle": "Import Contacts from CSV",
+    "importDesc": "Upload a CSV file to import multiple contacts at once",
+    "validationErrors": "Validation Errors",
+    "row": "Row",
+    "of": "of",
+    "readyToImport": "contacts ready to import",
+    "importing": "Importing...",
+    "import": "Import",
+    "contacts": "Contacts"
+  },
+  "reports": {
+    "title": "Reports",
+    "description": "View and manage safety report results",
+    "conductReport": "Conduct Report",
+    "conductReportDesc": "Select client and template, then fill in report responses",
+    "selectClient": "Select a client",
+    "allClients": "All Clients",
+    "noReports": "No reports found",
+    "adjustFilters": "Try adjusting your filters",
+    "noReportsDesc": "Get started by conducting your first report",
+    "conductedBy": "Conducted by"
   },
   "templates": {
     "survey": {

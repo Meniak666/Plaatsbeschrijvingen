@@ -39,6 +39,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useTranslation } from "react-i18next";
 
 interface SubsectionResponse {
   subsectionId: string;
@@ -49,6 +50,7 @@ interface SubsectionResponse {
 }
 
 export default function ConductSurvey() {
+  const { t } = useTranslation();
   const [, navigate] = useLocation();
   const [selectedClient, setSelectedClient] = useState<string>("");
   const [selectedTemplate, setSelectedTemplate] = useState<string>("");
@@ -233,10 +235,10 @@ export default function ConductSurvey() {
       <div className="max-w-7xl mx-auto p-6 space-y-6">
         <div>
           <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-            Conduct Survey
+            {t("reports.conductReport")}
           </h1>
           <p className="text-muted-foreground mt-2">
-            Select client and template, then fill in survey responses
+            {t("reports.conductReportDesc")}
           </p>
         </div>
 
@@ -248,7 +250,7 @@ export default function ConductSurvey() {
                 name="clientId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Client</FormLabel>
+                    <FormLabel>{t("common.client")}</FormLabel>
                     <Select
                       value={field.value}
                       onValueChange={(value) => {
@@ -259,7 +261,7 @@ export default function ConductSurvey() {
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select a client" />
+                          <SelectValue placeholder={t("reports.selectClient")} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>

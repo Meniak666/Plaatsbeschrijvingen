@@ -35,6 +35,8 @@
     "error": "Fout",
     "name": "Naam",
     "email": "E-mail",
+    "phone": "Telefoon",
+    "client": "Klant",
     "description": "Beschrijving",
     "address": "Adres",
     "number": "Nummer",
@@ -43,7 +45,11 @@
     "date": "Datum",
     "actions": "Acties",
     "subject": "Onderwerp",
-    "content": "Inhoud"
+    "content": "Inhoud",
+    "filters": "Filters",
+    "all": "Alle",
+    "draft": "Concept",
+    "completed": "Voltooid"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -203,7 +209,34 @@
     "importDesc": "Upload een CSV-bestand met contactinformatie",
     "csvFile": "CSV-bestand",
     "selectFile": "Selecteer CSV-bestand",
-    "importSuccess": "contacten succesvol geïmporteerd"
+    "importSuccess": "contacten succesvol geïmporteerd",
+    "importCSV": "CSV importeren",
+    "selectClient": "Selecteer een klant",
+    "client": "Klant",
+    "status": "Status",
+    "uploadCSV": "CSV uploaden",
+    "downloadTemplate": "Sjabloon downloaden",
+    "importTitle": "Contacten importeren uit CSV",
+    "importDesc": "Upload een CSV-bestand om meerdere contacten tegelijk te importeren",
+    "validationErrors": "Validatiefouten",
+    "row": "Rij",
+    "of": "van",
+    "readyToImport": "contacten klaar om te importeren",
+    "importing": "Importeren...",
+    "import": "Importeren",
+    "contacts": "Contacten"
+  },
+  "reports": {
+    "title": "Verslagen",
+    "description": "Bekijk en beheer veiligheidsverslagenresultaten",
+    "conductReport": "Verslag uitvoeren",
+    "conductReportDesc": "Selecteer klant en sjabloon, vul vervolgens de verslagantwoorden in",
+    "selectClient": "Selecteer een klant",
+    "allClients": "Alle klanten",
+    "noReports": "Geen verslagen gevonden",
+    "adjustFilters": "Probeer uw filters aan te passen",
+    "noReportsDesc": "Begin met het uitvoeren van uw eerste verslag",
+    "conductedBy": "Uitgevoerd door"
   },
   "templates": {
     "survey": {

@@ -35,6 +35,8 @@
     "error": "Erreur",
     "name": "Nom",
     "email": "E-mail",
+    "phone": "Téléphone",
+    "client": "Client",
     "description": "Description",
     "address": "Adresse",
     "number": "Numéro",
@@ -43,7 +45,11 @@
     "date": "Date",
     "actions": "Actions",
     "subject": "Sujet",
-    "content": "Contenu"
+    "content": "Contenu",
+    "filters": "Filtres",
+    "all": "Tous",
+    "draft": "Brouillon",
+    "completed": "Terminé"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -203,7 +209,34 @@
     "importDesc": "Télécharger un fichier CSV avec les informations de contact",
     "csvFile": "Fichier CSV",
     "selectFile": "Sélectionner un fichier CSV",
-    "importSuccess": "contacts importés avec succès"
+    "importSuccess": "contacts importés avec succès",
+    "importCSV": "Importer CSV",
+    "selectClient": "Sélectionner un client",
+    "client": "Client",
+    "status": "Statut",
+    "uploadCSV": "Télécharger CSV",
+    "downloadTemplate": "Télécharger le modèle",
+    "importTitle": "Importer des contacts à partir d'un fichier CSV",
+    "importDesc": "Téléchargez un fichier CSV pour importer plusieurs contacts à la fois",
+    "validationErrors": "Erreurs de validation",
+    "row": "Ligne",
+    "of": "sur",
+    "readyToImport": "contacts prêts à importer",
+    "importing": "Importation...",
+    "import": "Importer",
+    "contacts": "Contacts"
+  },
+  "reports": {
+    "title": "Rapports",
+    "description": "Afficher et gérer les résultats des rapports de sécurité",
+    "conductReport": "Effectuer un rapport",
+    "conductReportDesc": "Sélectionnez le client et le modèle, puis remplissez les réponses du rapport",
+    "selectClient": "Sélectionner un client",
+    "allClients": "Tous les clients",
+    "noReports": "Aucun rapport trouvé",
+    "adjustFilters": "Essayez d'ajuster vos filtres",
+    "noReportsDesc": "Commencez par effectuer votre premier rapport",
+    "conductedBy": "Effectué par"
   },
   "templates": {
     "survey": {

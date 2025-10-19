@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import type { Survey, Client, SurveyTemplate } from "@shared/schema";
 import { format } from "date-fns";
+import { useTranslation } from "react-i18next";
 
 type SurveyWithRelations = Survey & {
   client?: Client;
@@ -21,6 +22,7 @@ type SurveyWithRelations = Survey & {
 };
 
 export default function Surveys() {
+  const { t } = useTranslation();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [clientFilter, setClientFilter] = useState<string>("all");
 
@@ -61,16 +63,16 @@ export default function Surveys() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-4xl font-semibold" data-testid="text-page-title">
-              Surveys
+              {t("reports.title")}
             </h1>
             <p className="text-muted-foreground mt-2">
-              View and manage safety survey results
+              {t("reports.description")}
             </p>
           </div>
           <Button asChild data-testid="button-new-survey">
             <a href="/surveys/new">
               <FileText className="h-4 w-4 mr-2" />
-              Conduct Survey
+              {t("reports.conductReport")}
             </a>
           </Button>
         </div>
@@ -79,31 +81,31 @@ export default function Surveys() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Filter className="h-5 w-5" />
-              Filters
+              {t("common.filters")}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex gap-4 flex-wrap">
             <div className="flex items-center gap-2">
-              <label className="text-sm font-medium">Status:</label>
+              <label className="text-sm font-medium">{t("common.status")}:</label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-[180px]" data-testid="select-status-filter">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
+                  <SelectItem value="all">{t("common.all")}</SelectItem>
+                  <SelectItem value="draft">{t("common.draft")}</SelectItem>
+                  <SelectItem value="completed">{t("common.completed")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-sm font-medium">Client:</label>
+              <label className="text-sm font-medium">{t("common.client")}:</label>
               <Select value={clientFilter} onValueChange={setClientFilter}>
                 <SelectTrigger className="w-[200px]" data-testid="select-client-filter">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Clients</SelectItem>
+                  <SelectItem value="all">{t("reports.allClients")}</SelectItem>
                   {clients?.map((client) => (
                     <SelectItem key={client.id} value={client.id}>
                       {client.name}
@@ -134,17 +136,17 @@ export default function Surveys() {
         ) : filteredSurveys?.length === 0 ? (
           <Card className="p-12 text-center">
             <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No surveys found</h3>
+            <h3 className="text-xl font-semibold mb-2">{t("reports.noReports")}</h3>
             <p className="text-muted-foreground mb-6">
               {statusFilter !== "all" || clientFilter !== "all"
-                ? "Try adjusting your filters"
-                : "Get started by conducting your first survey"}
+                ? t("reports.adjustFilters")
+                : t("reports.noReportsDesc")}
             </p>
             {statusFilter === "all" && clientFilter === "all" && (
               <Button asChild>
                 <a href="/surveys/new">
                   <FileText className="h-4 w-4 mr-2" />
-                  Conduct Survey
+                  {t("reports.conductReport")}
                 </a>
               </Button>
             )}
@@ -174,7 +176,7 @@ export default function Surveys() {
                           {format(new Date(survey.date), "MMM d, yyyy")}
                         </span>
                         <span className="text-sm">
-                          Conducted by: {survey.conductedBy}
+                          {t("reports.conductedBy")}: {survey.conductedBy}
                         </span>
                       </CardDescription>
                     </div>

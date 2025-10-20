@@ -25,6 +25,17 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
 
+// Green marker icon for selected pins
+const greenIcon = new L.Icon({
+  iconRetinaUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
 type Project = {
   id: string;
   name: string;
@@ -52,6 +63,8 @@ type ScheduledSurveyWithRelations = {
 
 type ScheduleMapViewProps = {
   surveys: ScheduledSurveyWithRelations[];
+  selectedSurveyIds: string[];
+  onToggleSurveySelection: (surveyId: string) => void;
 };
 
 function RoutingMachine({ waypoints }: { waypoints: L.LatLng[] }) {
@@ -96,7 +109,7 @@ function RoutingMachine({ waypoints }: { waypoints: L.LatLng[] }) {
   return null;
 }
 
-export default function ScheduleMapView({ surveys }: ScheduleMapViewProps) {
+export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSurveySelection }: ScheduleMapViewProps) {
   const [selectedMarkers, setSelectedMarkers] = useState<string[]>([]);
   const [showRoute, setShowRoute] = useState(false);
 
@@ -120,6 +133,12 @@ export default function ScheduleMapView({ surveys }: ScheduleMapViewProps) {
     }
     return acc;
   }, {} as Record<string, ScheduledSurveyWithRelations[]>);
+  
+  // Check if any survey from a project is selected for assignment
+  const isProjectSelected = (projectId: string) => {
+    const projectSurveys = surveysByProject[projectId] || [];
+    return projectSurveys.some(survey => selectedSurveyIds.includes(survey.id));
+  };
 
   const projectLocations = Object.entries(surveysByProject).map(([projectId, surveys]) => {
     const survey = surveys[0]; // Take first survey for project info
@@ -247,6 +266,7 @@ export default function ScheduleMapView({ surveys }: ScheduleMapViewProps) {
                 <Marker
                   key={location.projectId}
                   position={location.position}
+                  icon={isProjectSelected(location.projectId) ? greenIcon : undefined}
                   eventHandlers={{
                     click: () => handleMarkerClick(location.projectId),
                   }}
@@ -270,22 +290,40 @@ export default function ScheduleMapView({ surveys }: ScheduleMapViewProps) {
                         {location.surveys.map((survey) => (
                           <div
                             key={survey.id}
-                            className="text-sm p-2 bg-muted rounded space-y-1"
+                            className={`text-sm p-2 rounded space-y-1 cursor-pointer hover-elevate ${
+                              selectedSurveyIds.includes(survey.id) ? 'bg-accent' : 'bg-muted'
+                            }`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleSurveySelection(survey.id);
+                            }}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1">
-                                <CalendarIcon className="h-3 w-3" />
-                                <span className="text-xs">
-                                  {format(new Date(survey.scheduledDate), "MMM d, h:mm a")}
-                                </span>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={selectedSurveyIds.includes(survey.id)}
+                                onChange={() => onToggleSurveySelection(survey.id)}
+                                className="h-4 w-4"
+                                onClick={(e) => e.stopPropagation()}
+                                data-testid={`checkbox-map-survey-${survey.id}`}
+                              />
+                              <div className="flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1">
+                                    <CalendarIcon className="h-3 w-3" />
+                                    <span className="text-xs">
+                                      {format(new Date(survey.scheduledDate), "MMM d, h:mm a")}
+                                    </span>
+                                  </div>
+                                  <Badge className={getStatusColor(survey)} variant="secondary">
+                                    {survey.completedAt || survey.status === 'completed' ? 'Done' : 'Pending'}
+                                  </Badge>
+                                </div>
+                                <div className="flex items-center gap-1 mt-1">
+                                  <ClipboardList className="h-3 w-3" />
+                                  <span className="text-xs truncate">{survey.template?.name}</span>
+                                </div>
                               </div>
-                              <Badge className={getStatusColor(survey)} variant="secondary">
-                                {survey.completedAt || survey.status === 'completed' ? 'Done' : 'Pending'}
-                              </Badge>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <ClipboardList className="h-3 w-3" />
-                              <span className="text-xs truncate">{survey.template?.name}</span>
                             </div>
                           </div>
                         ))}

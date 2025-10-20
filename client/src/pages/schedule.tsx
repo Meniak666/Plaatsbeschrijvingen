@@ -76,7 +76,7 @@ type ScheduledSurveyWithRelations = ScheduledSurvey & {
   project?: Project;
 };
 
-type DateFilter = 'all' | 'today' | 'next-week' | 'next-month';
+type DateFilter = 'all' | 'today' | 'tomorrow' | 'next-week' | 'next-month';
 
 export default function Schedule() {
   const { t } = useTranslation();
@@ -593,6 +593,7 @@ export default function Schedule() {
                       <SelectContent>
                         <SelectItem value="all">All Dates</SelectItem>
                         <SelectItem value="today">Today</SelectItem>
+                        <SelectItem value="tomorrow">Tomorrow</SelectItem>
                         <SelectItem value="next-week">Next 7 Days</SelectItem>
                         <SelectItem value="next-month">Next 30 Days</SelectItem>
                       </SelectContent>
@@ -730,7 +731,110 @@ export default function Schedule() {
           </TabsContent>
 
           <TabsContent value="map" className="space-y-4">
-            <ScheduleMapView surveys={filteredSurveys} />
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <CardTitle>Map View</CardTitle>
+                  <div className="flex items-center gap-4 flex-wrap">
+                    {selectedSurveyIds.length >= 2 && (
+                      <Dialog open={assignUserOpen} onOpenChange={setAssignUserOpen}>
+                        <DialogTrigger asChild>
+                          <Button variant="default" data-testid="button-add-to-user-map">
+                            <User className="h-4 w-4 mr-2" />
+                            Add to User ({selectedSurveyIds.length})
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>Assign to User</DialogTitle>
+                            <DialogDescription>
+                              Assign {selectedSurveyIds.length} selected survey(s) to a user
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-4 py-4">
+                            <div className="space-y-2">
+                              <Label>Select User</Label>
+                              <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+                                <SelectTrigger data-testid="select-user-map">
+                                  <SelectValue placeholder="Select a user" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {users?.map((user) => (
+                                    <SelectItem key={user.id} value={user.id}>
+                                      {user.name} ({user.email})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            
+                            <div className="space-y-2">
+                              <Label>Select Date</Label>
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    className={cn(
+                                      "w-full justify-start text-left font-normal",
+                                      !selectedDate && "text-muted-foreground"
+                                    )}
+                                    data-testid="button-date-picker-map"
+                                  >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {selectedDate ? format(selectedDate, "PPP") : "Pick a date"}
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" data-testid="popover-calendar-map">
+                                  <Calendar
+                                    mode="single"
+                                    selected={selectedDate}
+                                    onSelect={setSelectedDate}
+                                    initialFocus
+                                  />
+                                </PopoverContent>
+                              </Popover>
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <Button 
+                              variant="outline" 
+                              onClick={() => setAssignUserOpen(false)}
+                              data-testid="button-cancel-assign-map"
+                            >
+                              Cancel
+                            </Button>
+                            <Button 
+                              onClick={handleAssignToUser}
+                              disabled={assignUserMutation.isPending}
+                              data-testid="button-confirm-assign-map"
+                            >
+                              {assignUserMutation.isPending ? "Assigning..." : "Assign"}
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    )}
+                    <Select value={dateFilter} onValueChange={(value) => setDateFilter(value as DateFilter)}>
+                      <SelectTrigger className="w-[180px]" data-testid="select-date-filter-map">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Dates</SelectItem>
+                        <SelectItem value="today">Today</SelectItem>
+                        <SelectItem value="tomorrow">Tomorrow</SelectItem>
+                        <SelectItem value="next-week">Next 7 Days</SelectItem>
+                        <SelectItem value="next-month">Next 30 Days</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </CardHeader>
+            </Card>
+            <ScheduleMapView 
+              surveys={filteredSurveys}
+              selectedSurveyIds={selectedSurveyIds}
+              onToggleSurveySelection={handleToggleSelection}
+            />
           </TabsContent>
         </Tabs>
       </div>

@@ -744,7 +744,7 @@ export default function Schedule() {
                             Add to User ({selectedSurveyIds.length})
                           </Button>
                         </DialogTrigger>
-                        <DialogContent>
+                        <DialogContent className="z-[1001]">
                           <DialogHeader>
                             <DialogTitle>Assign to User</DialogTitle>
                             <DialogDescription>

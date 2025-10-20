@@ -758,7 +758,7 @@ export default function Schedule() {
                                 <SelectTrigger data-testid="select-user-map">
                                   <SelectValue placeholder="Select a user" />
                                 </SelectTrigger>
-                                <SelectContent>
+                                <SelectContent className="z-[1002]">
                                   {users?.map((user) => (
                                     <SelectItem key={user.id} value={user.id}>
                                       {user.name} ({user.email})
@@ -784,7 +784,7 @@ export default function Schedule() {
                                     {selectedDate ? format(selectedDate, "PPP") : "Pick a date"}
                                   </Button>
                                 </PopoverTrigger>
-                                <PopoverContent className="w-auto p-0" data-testid="popover-calendar-map">
+                                <PopoverContent className="w-auto p-0 z-[1002]" data-testid="popover-calendar-map">
                                   <Calendar
                                     mode="single"
                                     selected={selectedDate}

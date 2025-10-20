@@ -19,10 +19,16 @@ import { format } from "date-fns";
 
 // Fix for default marker icons in Leaflet with Vite
 delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
+
+// Create icon instances - using consistent configuration
+const defaultIcon = new L.Icon({
   iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
 });
 
 // Green marker icon for selected pins
@@ -262,15 +268,17 @@ export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSu
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
               
-              {projectLocations.map((location) => (
-                <Marker
-                  key={location.projectId}
-                  position={location.position}
-                  icon={isProjectSelected(location.projectId) ? greenIcon : undefined}
-                  eventHandlers={{
-                    click: () => handleMarkerClick(location.projectId),
-                  }}
-                >
+              {projectLocations.map((location) => {
+                const isSelected = isProjectSelected(location.projectId);
+                return (
+                  <Marker
+                    key={`${location.projectId}-${isSelected}`}
+                    position={location.position}
+                    icon={isSelected ? greenIcon : defaultIcon}
+                    eventHandlers={{
+                      click: () => handleMarkerClick(location.projectId),
+                    }}
+                  >
                   <Popup>
                     <div className="p-2 min-w-[250px]">
                       <div className="font-semibold text-base mb-2 flex items-center gap-2">
@@ -339,7 +347,8 @@ export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSu
                     </div>
                   </Popup>
                 </Marker>
-              ))}
+                );
+              })}
 
               {showRoute && waypoints.length >= 2 && (
                 <RoutingMachine waypoints={waypoints} />

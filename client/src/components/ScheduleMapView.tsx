@@ -1,29 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-routing-machine";
 import "leaflet-routing-machine/dist/leaflet-routing-machine.css";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { 
-  Building2, 
-  ClipboardList, 
   MapPin, 
   Navigation, 
-  X,
-  Calendar as CalendarIcon 
+  X
 } from "lucide-react";
-import { format } from "date-fns";
 
 // Fix for default marker icons in Leaflet with Vite
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 
-// Create icon instances - using consistent configuration
-const defaultIcon = new L.Icon({
-  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+// Create status-based colored marker icons
+const greenIcon = new L.Icon({
+  iconRetinaUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
   iconSize: [25, 41],
   iconAnchor: [12, 41],
@@ -31,10 +26,29 @@ const defaultIcon = new L.Icon({
   shadowSize: [41, 41]
 });
 
-// Green marker icon for selected pins
-const greenIcon = new L.Icon({
-  iconRetinaUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
-  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-green.png',
+const yellowIcon = new L.Icon({
+  iconRetinaUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-yellow.png',
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-yellow.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
+const redIcon = new L.Icon({
+  iconRetinaUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41]
+});
+
+const whiteIcon = new L.Icon({
+  iconRetinaUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-grey.png',
+  iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-grey.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
   iconSize: [25, 41],
   iconAnchor: [12, 41],
@@ -54,6 +68,7 @@ type ScheduledSurveyWithRelations = {
   id: string;
   scheduledDate: Date | string;
   status: string;
+  surveyStatus: string | null;
   completedAt: Date | string | null;
   completedBy: string | null;
   client?: {
@@ -146,6 +161,41 @@ export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSu
     return projectSurveys.some(survey => selectedSurveyIds.includes(survey.id));
   };
 
+  // Get the earliest survey for a project
+  const getEarliestSurvey = (projectId: string): ScheduledSurveyWithRelations | null => {
+    const projectSurveys = surveysByProject[projectId] || [];
+    if (projectSurveys.length === 0) return null;
+    
+    return projectSurveys.reduce((earliest, current) => {
+      const earliestDate = new Date(earliest.scheduledDate);
+      const currentDate = new Date(current.scheduledDate);
+      return currentDate < earliestDate ? current : earliest;
+    });
+  };
+
+  // Get the icon based on survey status and selection state
+  const getMarkerIcon = (projectId: string): L.Icon => {
+    // If any survey from this project is selected, show white icon
+    if (isProjectSelected(projectId)) {
+      return whiteIcon;
+    }
+    
+    // Otherwise, show status color based on earliest survey's status
+    const earliestSurvey = getEarliestSurvey(projectId);
+    if (!earliestSurvey) return greenIcon; // default fallback
+    
+    switch (earliestSurvey.surveyStatus) {
+      case 'ok':
+        return greenIcon;
+      case 'need_to_call':
+        return yellowIcon;
+      case 'no_activity':
+        return redIcon;
+      default:
+        return greenIcon; // default for no status
+    }
+  };
+
   const projectLocations = Object.entries(surveysByProject).map(([projectId, surveys]) => {
     const survey = surveys[0]; // Take first survey for project info
     return {
@@ -163,14 +213,12 @@ export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSu
     ? projectLocations[0].position
     : [50.8503, 4.3517]; // Brussels, Belgium as default
 
+  // When marker is clicked, select the earliest survey from that project
   const handleMarkerClick = (projectId: string) => {
-    setSelectedMarkers((prev) => {
-      if (prev.includes(projectId)) {
-        return prev.filter((id) => id !== projectId);
-      } else {
-        return [...prev, projectId];
-      }
-    });
+    const earliestSurvey = getEarliestSurvey(projectId);
+    if (earliestSurvey) {
+      onToggleSurveySelection(earliestSurvey.id);
+    }
   };
 
   const handleClearRoute = () => {
@@ -192,13 +240,6 @@ export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSu
         })
         .filter((point): point is L.LatLng => point !== null)
     : [];
-
-  const getStatusColor = (survey: ScheduledSurveyWithRelations) => {
-    if (survey.completedAt || survey.status === 'completed') {
-      return "bg-chart-2 text-white";
-    }
-    return "bg-chart-3 text-white";
-  };
 
   if (surveysWithLocation.length === 0) {
     return (
@@ -269,84 +310,18 @@ export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSu
               />
               
               {projectLocations.map((location) => {
+                const markerIcon = getMarkerIcon(location.projectId);
                 const isSelected = isProjectSelected(location.projectId);
                 return (
                   <Marker
                     key={`${location.projectId}-${isSelected}`}
                     position={location.position}
-                    icon={isSelected ? greenIcon : defaultIcon}
+                    icon={markerIcon}
                     eventHandlers={{
                       click: () => handleMarkerClick(location.projectId),
                     }}
-                  >
-                  <Popup>
-                    <div className="p-2 min-w-[250px]">
-                      <div className="font-semibold text-base mb-2 flex items-center gap-2">
-                        <Building2 className="h-4 w-4" />
-                        {location.project.name}
-                      </div>
-                      {location.project.address && (
-                        <div className="text-sm text-muted-foreground mb-3 flex items-start gap-2">
-                          <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                          <span>{location.project.address}</span>
-                        </div>
-                      )}
-                      <div className="space-y-2">
-                        <div className="font-medium text-sm">
-                          Scheduled Reports ({location.surveys.length})
-                        </div>
-                        {location.surveys.map((survey) => (
-                          <div
-                            key={survey.id}
-                            className={`text-sm p-2 rounded space-y-1 cursor-pointer hover-elevate ${
-                              selectedSurveyIds.includes(survey.id) ? 'bg-accent' : 'bg-muted'
-                            }`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleSurveySelection(survey.id);
-                            }}
-                          >
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={selectedSurveyIds.includes(survey.id)}
-                                onChange={() => onToggleSurveySelection(survey.id)}
-                                className="h-4 w-4"
-                                onClick={(e) => e.stopPropagation()}
-                                data-testid={`checkbox-map-survey-${survey.id}`}
-                              />
-                              <div className="flex-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-1">
-                                    <CalendarIcon className="h-3 w-3" />
-                                    <span className="text-xs">
-                                      {format(new Date(survey.scheduledDate), "MMM d, h:mm a")}
-                                    </span>
-                                  </div>
-                                  <Badge className={getStatusColor(survey)} variant="secondary">
-                                    {survey.completedAt || survey.status === 'completed' ? 'Done' : 'Pending'}
-                                  </Badge>
-                                </div>
-                                <div className="flex items-center gap-1 mt-1">
-                                  <ClipboardList className="h-3 w-3" />
-                                  <span className="text-xs truncate">{survey.template?.name}</span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <Button
-                        size="sm"
-                        variant={selectedMarkers.includes(location.projectId) ? "default" : "outline"}
-                        className="w-full mt-3"
-                        onClick={() => handleMarkerClick(location.projectId)}
-                      >
-                        {selectedMarkers.includes(location.projectId) ? 'Selected for Route' : 'Add to Route'}
-                      </Button>
-                    </div>
-                  </Popup>
-                </Marker>
+                    data-testid={`marker-${location.projectId}`}
+                  />
                 );
               })}
 

@@ -994,6 +994,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/surveys", async (req, res) => {
     try {
       const data = insertSurveySchema.parse(req.body);
+      
+      // Always derive clientId from project to ensure data integrity
+      if (!data.projectId) {
+        return res.status(400).json({ error: "Project ID is required" });
+      }
+      
+      const project = await storage.getProject(data.projectId);
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      
+      // Always set clientId from project, ignoring any client-provided value
+      data.clientId = project.clientId;
+      
       const survey = await storage.createSurvey(data);
       res.status(201).json(survey);
     } catch (error) {

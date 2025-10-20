@@ -203,8 +203,8 @@ export const surveySubsectionResponsesRelations = relations(surveySubsectionResp
 export const surveys = pgTable("surveys", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "restrict" }).notNull(),
-  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
-  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
   conductedBy: text("conducted_by").notNull(),
   date: timestamp("date").defaultNow().notNull(),
   score: numeric("score"),

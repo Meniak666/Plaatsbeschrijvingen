@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { ChevronDown, ChevronRight, Upload, Save, Building2, ClipboardList, CheckCircle2, CheckCircle, XCircle, Circle, AlertCircle, CheckSquare, Star, Shield, Flag } from "lucide-react";
@@ -41,6 +41,13 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "react-i18next";
 
+type Project = {
+  id: string;
+  name: string;
+  clientId: string;
+  client?: Client;
+};
+
 interface SubsectionResponse {
   subsectionId: string;
   status: string;
@@ -52,38 +59,50 @@ interface SubsectionResponse {
 export default function ConductSurvey() {
   const { t } = useTranslation();
   const [, navigate] = useLocation();
-  const [selectedClient, setSelectedClient] = useState<string>("");
+  const [selectedProject, setSelectedProject] = useState<string>("");
   const [selectedTemplate, setSelectedTemplate] = useState<string>("");
   const [subsectionResponses, setSubsectionResponses] = useState<Record<string, SubsectionResponse>>({});
   const [uploadingPhotos, setUploadingPhotos] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
-  const { data: clients } = useQuery<Client[]>({
-    queryKey: ["/api/clients"],
+  const { data: projects } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
   });
 
   const { data: templates } = useQuery<SurveyTemplate[]>({
     queryKey: ["/api/templates"],
   });
 
-  const { data: subjects, isLoading: loadingSubjects } = useQuery<TemplateSubject[]>({
-    queryKey: ["/api/templates", selectedTemplate, "subjects"],
-    enabled: !!selectedTemplate,
-  });
-
   const surveySchema = insertSurveySchema.extend({
-    clientId: z.string().min(1, "Please select a client"),
-    templateId: z.string().min(1, "Please select a template"),
+    projectId: z.string().min(1, "Please select a project"),
+    templateId: z.string().min(1, "Template is required"),
   });
 
   const form = useForm<InsertSurvey>({
     resolver: zodResolver(surveySchema),
     defaultValues: {
-      clientId: "",
+      projectId: "",
       templateId: "",
       status: "draft",
       conductedBy: "System User",
     },
+  });
+
+  // Get the selected project and its client's template
+  const selectedProjectData = projects?.find(p => p.id === selectedProject);
+  const clientTemplate = selectedProjectData?.client?.templateId;
+
+  // Auto-set template when project is selected
+  useEffect(() => {
+    if (selectedProject && clientTemplate && selectedTemplate !== clientTemplate) {
+      setSelectedTemplate(clientTemplate);
+      form.setValue("templateId", clientTemplate);
+    }
+  }, [selectedProject, clientTemplate, selectedTemplate, form]);
+
+  const { data: subjects, isLoading: loadingSubjects } = useQuery<TemplateSubject[]>({
+    queryKey: ["/api/templates", selectedTemplate, "subjects"],
+    enabled: !!selectedTemplate,
   });
 
   const createSurveyMutation = useMutation({
@@ -228,7 +247,7 @@ export default function ConductSurvey() {
     createSurveyMutation.mutate(data);
   };
 
-  const isReady = selectedClient && selectedTemplate;
+  const isReady = selectedProject && selectedTemplate;
 
   return (
     <div className="flex-1 overflow-auto">
@@ -244,32 +263,34 @@ export default function ConductSurvey() {
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-4">
               <FormField
                 control={form.control}
-                name="clientId"
+                name="projectId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{t("common.client")}</FormLabel>
+                    <FormLabel>{t("projects.title")}</FormLabel>
                     <Select
                       value={field.value}
                       onValueChange={(value) => {
                         field.onChange(value);
-                        setSelectedClient(value);
+                        setSelectedProject(value);
+                        // Reset template when project changes
+                        setSelectedTemplate("");
                       }}
-                      data-testid="select-client"
+                      data-testid="select-project"
                     >
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder={t("reports.selectClient")} />
+                          <SelectValue placeholder="Select a project" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {clients?.map((client) => (
-                          <SelectItem key={client.id} value={client.id}>
+                        {projects?.map((project) => (
+                          <SelectItem key={project.id} value={project.id}>
                             <div className="flex items-center gap-2">
                               <Building2 className="h-4 w-4" />
-                              {client.name}
+                              {project.name} {project.client && `(${project.client.name})`}
                             </div>
                           </SelectItem>
                         ))}
@@ -280,40 +301,62 @@ export default function ConductSurvey() {
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="templateId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Survey Template</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={(value) => {
-                        field.onChange(value);
-                        setSelectedTemplate(value);
-                      }}
-                      data-testid="select-template"
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a template" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {templates?.map((template) => (
-                          <SelectItem key={template.id} value={template.id}>
-                            <div className="flex items-center gap-2">
-                              <ClipboardList className="h-4 w-4" />
-                              {template.name}
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {selectedProject && !clientTemplate && (
+                <div className="space-y-4">
+                  <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-md">
+                    <p className="text-sm text-amber-700 dark:text-amber-400">
+                      <AlertCircle className="inline h-4 w-4 mr-1" />
+                      This project's client does not have a default template. Please select a template manually.
+                    </p>
+                  </div>
+                  
+                  <FormField
+                    control={form.control}
+                    name="templateId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Survey Template *</FormLabel>
+                        <Select
+                          value={field.value}
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            setSelectedTemplate(value);
+                          }}
+                          data-testid="select-template"
+                        >
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a template" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {templates?.map((template) => (
+                              <SelectItem key={template.id} value={template.id}>
+                                <div className="flex items-center gap-2">
+                                  <ClipboardList className="h-4 w-4" />
+                                  {template.name}
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              )}
+
+              {selectedProject && clientTemplate && selectedProjectData && (
+                <div className="p-4 bg-muted rounded-md">
+                  <p className="text-sm text-muted-foreground">
+                    <span className="font-medium">Client:</span> {selectedProjectData.client?.name}
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    <span className="font-medium">Survey Template:</span> Auto-selected from client
+                  </p>
+                </div>
+              )}
             </div>
 
             {isReady && (

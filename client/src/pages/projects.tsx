@@ -958,10 +958,13 @@ function ProjectActionDialogs({
                       <div className="flex justify-between items-start">
                         <div>
                           <p className="font-semibold">Report #{report.id.substring(0, 8)}</p>
-                          {report.completedAt && (
+                          {report.date && (
                             <p className="text-sm text-muted-foreground">
-                              {format(new Date(report.completedAt), "PPP")}
+                              {format(new Date(report.date), "PPP")}
                             </p>
+                          )}
+                          {report.status && (
+                            <p className="text-sm capitalize">Status: {report.status}</p>
                           )}
                           {report.score !== null && (
                             <p className="text-sm">Score: {report.score}%</p>

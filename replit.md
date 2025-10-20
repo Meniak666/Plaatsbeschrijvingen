@@ -18,7 +18,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme. 
 
 **Technical Implementations:**
 - **Hierarchical Survey Templates:** Three-level structure (Subjects → Subsections → Selectable Texts) with weighted scoring.
-- **Survey Execution:** Supports text selection, photo uploads per subsection, and custom notes.
+- **Survey Execution:** Surveys are linked to Projects (not Clients directly). The conduct-survey page uses project-based selection, with templates auto-selected from the client or manually selected if the client has no template. Supports text selection, photo uploads per subsection, and custom notes. Backend enforces data integrity by auto-deriving clientId from the project's clientId.
 - **Automated Scoring:** Weighted scoring based on selected texts.
 - **Document Templates:** Customizable templates for reports, emails, and PDFs with dynamic placeholders.
 - **Visual Report Template Builder:** Block-based PDF report builder with drag-and-drop interface, variable substitution ({{variable}} syntax), and server-side PDF generation. Supports 7 block types and ordered zones (header, body, footer).
@@ -27,7 +27,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme. 
 - **Contact Management:** CSV import with validation.
 - **File Uploads:** Multer-based handling for photos and documents (10MB limit).
 - **Client Management:** CRUD operations with optional survey template assignment. Templates assigned at the client level are automatically used for all projects under that client. All projects belonging to the same client share the same survey template.
-- **Project Management:** Organization of surveys by project locations. Projects inherit their survey template from their parent client. Auto-generated scheduled surveys use the client's template for survey creation.
+- **Project Management:** Organization of surveys by project locations. Projects inherit their survey template from their parent client. Surveys are created for specific projects and visible in the project's reports tab. Auto-generated scheduled surveys use the client's template for survey creation. The database enforces that projectId is required for all surveys, while clientId is auto-derived from the project.
 - **Automated Scheduling:** Projects with scheduleType "weekly" or "fixed" automatically generate scheduled surveys using the client's assigned template. Updating schedule settings regenerates surveys; disabling schedules deletes existing surveys. If a client has no template assigned, scheduled surveys are not created.
 - **Geocoding Integration:** Automatic address geocoding using Nominatim (OpenStreetMap) API for project coordinates. Includes bulk "Geocode All" functionality with rate limiting (1 req/sec).
 - **Schedule Management:** Compact list view prioritizing Address → Client → Project → Date format (dates without hours). Shows only unassigned surveys. Multi-select checkbox functionality with bulk user assignment for 2+ surveys. Supports optional date selection during assignment via calendar picker to override default scheduled dates.
@@ -39,10 +39,10 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme. 
 
 **Feature Specifications:**
 - **Client Management:** CRUD operations.
-- **Project Management:** Creation, tracking, and association with clients and templates.
+- **Project Management:** Creation, tracking, and association with clients and templates. Project reports tab displays all surveys conducted for that specific project.
 - **Contact Management:** CRUD with CSV import.
 - **Survey Template Builder:** Accordion-based UI for managing templates.
-- **Survey Execution:** Guided completion with real-time validation.
+- **Survey Execution:** Project-based survey creation with template fallback logic. Guided completion with real-time validation. If a project's client has a template assigned, it auto-selects; otherwise, users manually select a template.
 - **Document Generation:** Creation of various document types from templates.
 - **Calendar Scheduling:** Assignment of daily safety surveys.
 - **Document Management:** Secure unique upload links for client submissions.

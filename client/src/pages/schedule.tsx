@@ -818,7 +818,7 @@ export default function Schedule() {
                       <SelectTrigger className="w-[180px]" data-testid="select-date-filter-map">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="z-[1000]">
                         <SelectItem value="all">All Dates</SelectItem>
                         <SelectItem value="today">Today</SelectItem>
                         <SelectItem value="tomorrow">Tomorrow</SelectItem>

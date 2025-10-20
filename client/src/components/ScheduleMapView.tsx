@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, useMap, type MarkerProps } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-routing-machine";
@@ -14,6 +14,23 @@ import {
 
 // Fix for default marker icons in Leaflet with Vite
 delete (L.Icon.Default.prototype as any)._getIconUrl;
+
+// ClickableMarker component that properly handles click events
+function ClickableMarker({ position, icon, onClick, ...props }: MarkerProps & { onClick: () => void }) {
+  const markerRef = useRef<L.Marker>(null);
+
+  useEffect(() => {
+    const marker = markerRef.current;
+    if (marker) {
+      marker.on('click', onClick);
+      return () => {
+        marker.off('click', onClick);
+      };
+    }
+  }, [onClick]);
+
+  return <Marker ref={markerRef} position={position} icon={icon} {...props} />;
+}
 
 // Create status-based colored marker icons
 const greenIcon = new L.Icon({
@@ -217,11 +234,30 @@ export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSu
   const handleMarkerClick = (projectId: string) => {
     const earliestSurvey = getEarliestSurvey(projectId);
     if (earliestSurvey) {
+      // Toggle survey selection for assignment
       onToggleSurveySelection(earliestSurvey.id);
+      
+      // Also toggle marker selection for route planning
+      setSelectedMarkers((prev) => {
+        if (prev.includes(projectId)) {
+          return prev.filter((id) => id !== projectId);
+        } else {
+          return [...prev, projectId];
+        }
+      });
     }
   };
 
   const handleClearRoute = () => {
+    // Clear all selected surveys in the parent component
+    selectedMarkers.forEach((projectId) => {
+      const earliestSurvey = getEarliestSurvey(projectId);
+      if (earliestSurvey && selectedSurveyIds.includes(earliestSurvey.id)) {
+        onToggleSurveySelection(earliestSurvey.id);
+      }
+    });
+    
+    // Clear local state
     setSelectedMarkers([]);
     setShowRoute(false);
   };
@@ -313,14 +349,11 @@ export default function ScheduleMapView({ surveys, selectedSurveyIds, onToggleSu
                 const markerIcon = getMarkerIcon(location.projectId);
                 const isSelected = isProjectSelected(location.projectId);
                 return (
-                  <Marker
+                  <ClickableMarker
                     key={`${location.projectId}-${isSelected}`}
                     position={location.position}
                     icon={markerIcon}
-                    eventHandlers={{
-                      click: () => handleMarkerClick(location.projectId),
-                    }}
-                    data-testid={`marker-${location.projectId}`}
+                    onClick={() => handleMarkerClick(location.projectId)}
                   />
                 );
               })}

@@ -736,7 +736,7 @@ export default function Schedule() {
                 <div className="flex items-center justify-between gap-4 flex-wrap">
                   <CardTitle>Map View</CardTitle>
                   <div className="flex items-center gap-4 flex-wrap">
-                    {selectedSurveyIds.length >= 2 && (
+                    {selectedSurveyIds.length >= 1 && (
                       <Dialog open={assignUserOpen} onOpenChange={setAssignUserOpen}>
                         <DialogTrigger asChild>
                           <Button variant="default" data-testid="button-add-to-user-map">

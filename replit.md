@@ -26,14 +26,16 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme. 
 - **User Management:** Role-based permissions and email invitations.
 - **Contact Management:** CSV import with validation.
 - **File Uploads:** Multer-based handling for photos and documents (10MB limit).
-- **Project Management:** Organization of surveys by project locations with client and template associations.
-- **Automated Scheduling:** Projects with scheduleType "weekly" or "fixed" automatically generate scheduled surveys. Updating schedule settings regenerates surveys; disabling schedules deletes existing surveys.
+- **Client Management:** CRUD operations with optional survey template assignment. Templates assigned at the client level are automatically used for all projects under that client. All projects belonging to the same client share the same survey template.
+- **Project Management:** Organization of surveys by project locations. Projects inherit their survey template from their parent client. Auto-generated scheduled surveys use the client's template for survey creation.
+- **Automated Scheduling:** Projects with scheduleType "weekly" or "fixed" automatically generate scheduled surveys using the client's assigned template. Updating schedule settings regenerates surveys; disabling schedules deletes existing surveys. If a client has no template assigned, scheduled surveys are not created.
 - **Geocoding Integration:** Automatic address geocoding using Nominatim (OpenStreetMap) API for project coordinates. Includes bulk "Geocode All" functionality with rate limiting (1 req/sec).
 - **Schedule Management:** Compact list view prioritizing Address → Client → Project → Date format (dates without hours). Shows only unassigned surveys. Multi-select checkbox functionality with bulk user assignment for 2+ surveys. Supports optional date selection during assignment via calendar picker to override default scheduled dates.
 - **User-Specific Agenda Management:** Individual user agenda pages accessed via collapsible Schedule submenu in sidebar. Each user agenda displays their assigned surveys grouped by date in collapsible sections (e.g., "Monday, October 21, 2024") with survey count badges. All date sections expand by default for weekly planning visibility. Surveys within each date maintain drag-and-drop reordering capability across date boundaries. Manual order persists while fresh server data (status changes, additions/deletions) flows through automatically.
 - **Route Planning:** Integrated address-based route calculation using leaflet-routing-machine (OpenStreetMap). Users can add their address in settings and view optimized routes from their location to all assigned survey sites on an interactive map with distance/duration metrics.
 - **Survey Status Tracking:** Color-coded status system for surveys with three states: "ok" (green), "need_to_call" (yellow), "no_activity" (red). Status changes apply visual color coding to entire survey rows for quick status identification. Status persists across schedule and user agenda views.
 - **Survey Reassignment:** Surveys can be reassigned between users or moved back to unassigned state via dropdown menus. Reassignments update in real-time across all views using predicate-based query invalidation for immediate UI synchronization.
+- **Scrollable Pages:** All pages (Dashboard, Clients, Projects, Contacts, Reports, Documents, Schedule, Templates) are fully scrollable with proper overflow handling for better usability with large datasets.
 
 **Feature Specifications:**
 - **Client Management:** CRUD operations.

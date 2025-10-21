@@ -1468,6 +1468,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
       
+      // Get unique project IDs from the affected surveys
+      const projectIdsSet = new Set(clientSurveys.map(s => s.projectId).filter(Boolean));
+      const projectIds = Array.from(projectIdsSet) as string[];
+      
+      // Update each project's schedule dates by adding 7 days
+      await Promise.all(
+        projectIds.map(async (projectId) => {
+          const project = await storage.getProject(projectId);
+          
+          if (project && (project.startDate || project.endDate)) {
+            const updates: any = {};
+            
+            if (project.startDate) {
+              const newStartDate = new Date(project.startDate);
+              newStartDate.setDate(newStartDate.getDate() + 7);
+              updates.startDate = newStartDate;
+            }
+            
+            if (project.endDate) {
+              const newEndDate = new Date(project.endDate);
+              newEndDate.setDate(newEndDate.getDate() + 7);
+              updates.endDate = newEndDate;
+            }
+            
+            await storage.updateProject(projectId, updates);
+          }
+        })
+      );
+      
       res.json(updatedSurveys);
     } catch (error) {
       console.error("Error pushing survey to next week:", error);

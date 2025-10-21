@@ -1457,7 +1457,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         clientSurveys.map(survey => {
           const currentDate = new Date(survey.scheduledDate);
           const newDate = new Date(currentDate.getTime() + 7 * 24 * 60 * 60 * 1000); // Add 7 days
-          return storage.updateScheduledSurvey(survey.id, { scheduledDate: newDate });
+          
+          // Reset surveyStatus to null for the target survey so it can be handled fresh next week
+          const updates: any = { scheduledDate: newDate };
+          if (survey.id === req.params.id) {
+            updates.surveyStatus = null;
+          }
+          
+          return storage.updateScheduledSurvey(survey.id, updates);
         })
       );
       

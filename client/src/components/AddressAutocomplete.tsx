@@ -132,8 +132,14 @@ export function AddressAutocomplete({
         className="w-[var(--radix-popover-trigger-width)] p-0" 
         align="start"
         onOpenAutoFocus={(e) => e.preventDefault()}
+        onWheel={(e) => {
+          e.stopPropagation();
+        }}
       >
-        <div className="max-h-80 overflow-y-scroll">
+        <div 
+          className="max-h-80 overflow-y-auto"
+          style={{ overscrollBehavior: 'contain' }}
+        >
           {suggestions.length > 0 ? (
             suggestions.map((suggestion, index) => (
               <button

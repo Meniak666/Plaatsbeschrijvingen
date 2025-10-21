@@ -181,17 +181,24 @@ export default function Settings() {
         description: data.message || t('settings.users.inviteSentDescription'),
       });
     },
-    onError: async (error: any) => {
-      // Try to extract detailed error information
+    onError: (error: any) => {
+      // Try to extract detailed error information from the error message
       let errorDetails = t('settings.users.inviteError');
       let errorSuggestion = '';
       
       try {
-        // Parse error response if available
-        const errorData = error.response ? await error.response.json() : null;
-        if (errorData) {
+        // The error message format is "STATUS: {json body}"
+        // Extract the JSON part after the status code
+        const errorMessage = error.message || '';
+        const jsonMatch = errorMessage.match(/\d+:\s*(\{.*\})/);
+        
+        if (jsonMatch && jsonMatch[1]) {
+          const errorData = JSON.parse(jsonMatch[1]);
           errorDetails = errorData.details || errorData.error || errorDetails;
           errorSuggestion = errorData.suggestion || '';
+        } else {
+          // If we can't parse JSON, use the full error message
+          errorDetails = errorMessage || errorDetails;
         }
       } catch (parseError) {
         // If parsing fails, use the error message directly

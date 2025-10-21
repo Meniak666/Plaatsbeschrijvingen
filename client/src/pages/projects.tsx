@@ -4,6 +4,7 @@ import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, Clipboar
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
@@ -336,7 +337,12 @@ export default function Projects() {
                       <FormItem>
                         <FormLabel>{t("common.address")}</FormLabel>
                         <FormControl>
-                          <Input placeholder="123 Main St, City, State 12345" {...field} value={field.value ?? ""} data-testid="input-project-address" />
+                          <AddressAutocomplete
+                            value={field.value || ""}
+                            onChange={field.onChange}
+                            placeholder="123 Main St, City, State 12345"
+                            testId="input-project-address"
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

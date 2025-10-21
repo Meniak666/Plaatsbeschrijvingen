@@ -70,6 +70,18 @@ type Project = {
   template?: SurveyTemplate;
 };
 
+function formatShortAddress(fullAddress: string | null): string {
+  if (!fullAddress) return "";
+  
+  const parts = fullAddress.split(",").map(part => part.trim());
+  
+  if (parts.length >= 3) {
+    return `${parts[0]}, ${parts[1]}, ${parts[2]}`;
+  }
+  
+  return fullAddress;
+}
+
 export default function Projects() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -636,7 +648,7 @@ export default function Projects() {
                         <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
                         <span className="text-muted-foreground flex-shrink-0">{t("common.address")}:</span>
                         <span className="text-muted-foreground flex-1" data-testid={`text-project-address-${project.id}`}>
-                          {project.address}
+                          {formatShortAddress(project.address)}
                         </span>
                       </div>
                     )}

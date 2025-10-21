@@ -50,13 +50,24 @@ export function AddressAutocomplete({
       setIsLoading(true);
       const params = new URLSearchParams({
         q: query,
-        limit: "5",
+        limit: "15",
       });
       const response = await fetch(`/api/addresses/search?${params}`);
       if (response.ok) {
         const data = await response.json();
-        setSuggestions(data);
-        setIsOpen(data.length > 0);
+        
+        // Remove duplicates based on shortAddress
+        const seen = new Set<string>();
+        const uniqueSuggestions = data.filter((suggestion: AddressSuggestion) => {
+          if (seen.has(suggestion.shortAddress)) {
+            return false;
+          }
+          seen.add(suggestion.shortAddress);
+          return true;
+        });
+        
+        setSuggestions(uniqueSuggestions);
+        setIsOpen(uniqueSuggestions.length > 0);
       } else {
         setSuggestions([]);
         setIsOpen(false);
@@ -122,7 +133,7 @@ export function AddressAutocomplete({
         align="start"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <div className="max-h-60 overflow-y-auto">
+        <div className="max-h-80 overflow-y-scroll">
           {suggestions.length > 0 ? (
             suggestions.map((suggestion, index) => (
               <button

@@ -1551,12 +1551,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } as any);
       
       // Send invitation email with plain text password
-      await sendUserInvitationEmail(user.email, user.name, tempPassword);
-      
-      res.json({ success: true, message: "Invitation email sent successfully" });
-    } catch (error) {
-      console.error("Error sending invitation email:", error);
-      res.status(500).json({ error: "Failed to send invitation email" });
+      try {
+        await sendUserInvitationEmail(user.email, user.name, tempPassword);
+        console.log(`[INVITE] Successfully sent invitation to ${user.email}`);
+        res.json({ success: true, message: "Invitation email sent successfully" });
+      } catch (emailError: any) {
+        // Log the email error but don't fail the request
+        console.error(`[INVITE] Email sending failed for ${user.email}:`, emailError);
+        
+        // Revert user status since email failed
+        await storage.updateUser(req.params.id, {
+          passwordHash: null,
+          invitationStatus: "pending"
+        } as any);
+        
+        // Return specific error message
+        const errorMessage = emailError.message || "Unknown email error";
+        return res.status(500).json({ 
+          error: "Failed to send invitation email",
+          details: errorMessage,
+          suggestion: errorMessage.includes('not authorized') 
+            ? 'Please verify your email domain in Resend or use onboarding@resend.dev for testing'
+            : errorMessage.includes('not configured')
+            ? 'Please configure the Resend integration in your Replit settings'
+            : 'Please check the server logs for more details'
+        });
+      }
+    } catch (error: any) {
+      console.error("[INVITE] Error in send-invite endpoint:", error);
+      res.status(500).json({ 
+        error: "Failed to send invitation email",
+        details: error.message || "Unknown error"
+      });
     }
   });
 

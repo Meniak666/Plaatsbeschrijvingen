@@ -649,34 +649,43 @@ export default function Schedule() {
                         <SelectItem value="next-month">Next 30 Days</SelectItem>
                       </SelectContent>
                     </Select>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
+                    <Popover>
+                      <PopoverTrigger asChild>
                         <Button variant="outline" data-testid="button-client-filter">
                           <Filter className="h-4 w-4 mr-2" />
                           Clients {selectedClientIds.length > 0 && `(${selectedClientIds.length})`}
                         </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-56">
-                        <DropdownMenuLabel>Filter by Client</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {clients && clients.length > 0 ? (
-                          clients.map((client) => (
-                            <DropdownMenuCheckboxItem
-                              key={client.id}
-                              checked={selectedClientIds.includes(client.id)}
-                              onCheckedChange={() => handleToggleClientFilter(client.id)}
-                              data-testid={`checkbox-client-${client.id}`}
-                            >
-                              {client.name}
-                            </DropdownMenuCheckboxItem>
-                          ))
-                        ) : (
-                          <div className="px-2 py-2 text-sm text-muted-foreground">
-                            No clients available
+                      </PopoverTrigger>
+                      <PopoverContent align="end" className="w-56">
+                        <div className="space-y-4">
+                          <h4 className="font-medium text-sm">Filter by Client</h4>
+                          <div className="space-y-2">
+                            {clients && clients.length > 0 ? (
+                              clients.map((client) => (
+                                <div key={client.id} className="flex items-center space-x-2">
+                                  <Checkbox
+                                    id={`client-${client.id}`}
+                                    checked={selectedClientIds.includes(client.id)}
+                                    onCheckedChange={() => handleToggleClientFilter(client.id)}
+                                    data-testid={`checkbox-client-${client.id}`}
+                                  />
+                                  <label
+                                    htmlFor={`client-${client.id}`}
+                                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                                  >
+                                    {client.name}
+                                  </label>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="text-sm text-muted-foreground">
+                                No clients available
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                   </div>
                 </div>
               </CardHeader>
@@ -912,34 +921,43 @@ export default function Schedule() {
                         <SelectItem value="next-month">Next 30 Days</SelectItem>
                       </SelectContent>
                     </Select>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
+                    <Popover>
+                      <PopoverTrigger asChild>
                         <Button variant="outline" data-testid="button-client-filter-map">
                           <Filter className="h-4 w-4 mr-2" />
                           Clients {selectedClientIds.length > 0 && `(${selectedClientIds.length})`}
                         </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-56 z-[1002]">
-                        <DropdownMenuLabel>Filter by Client</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {clients && clients.length > 0 ? (
-                          clients.map((client) => (
-                            <DropdownMenuCheckboxItem
-                              key={client.id}
-                              checked={selectedClientIds.includes(client.id)}
-                              onCheckedChange={() => handleToggleClientFilter(client.id)}
-                              data-testid={`checkbox-client-map-${client.id}`}
-                            >
-                              {client.name}
-                            </DropdownMenuCheckboxItem>
-                          ))
-                        ) : (
-                          <div className="px-2 py-2 text-sm text-muted-foreground">
-                            No clients available
+                      </PopoverTrigger>
+                      <PopoverContent align="end" className="w-56 z-[1002]">
+                        <div className="space-y-4">
+                          <h4 className="font-medium text-sm">Filter by Client</h4>
+                          <div className="space-y-2">
+                            {clients && clients.length > 0 ? (
+                              clients.map((client) => (
+                                <div key={client.id} className="flex items-center space-x-2">
+                                  <Checkbox
+                                    id={`client-map-${client.id}`}
+                                    checked={selectedClientIds.includes(client.id)}
+                                    onCheckedChange={() => handleToggleClientFilter(client.id)}
+                                    data-testid={`checkbox-client-map-${client.id}`}
+                                  />
+                                  <label
+                                    htmlFor={`client-map-${client.id}`}
+                                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                                  >
+                                    {client.name}
+                                  </label>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="text-sm text-muted-foreground">
+                                No clients available
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                   </div>
                 </div>
               </CardHeader>

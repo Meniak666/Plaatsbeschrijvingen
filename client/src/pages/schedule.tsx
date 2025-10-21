@@ -205,6 +205,31 @@ export default function Schedule() {
     },
   });
 
+  const pushToNextWeekMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("POST", `/api/scheduled-surveys/${id}/push-to-next-week`),
+    onSuccess: () => {
+      // Invalidate all scheduled surveys queries
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && 
+            (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
+        }
+      });
+      toast({ 
+        title: "Survey pushed to next week",
+        description: "All related surveys have been shifted forward by one week."
+      });
+    },
+    onError: (error) => {
+      console.error("Push to next week error:", error);
+      toast({ 
+        title: "Failed to push survey to next week",
+        variant: "destructive"
+      });
+    },
+  });
+
   const assignUserMutation = useMutation({
     mutationFn: async ({ surveyIds, userId, scheduledDate }: { surveyIds: string[]; userId: string; scheduledDate?: string }) => {
       // Use bulk assign endpoint
@@ -680,20 +705,13 @@ export default function Schedule() {
                           onClick={(e) => e.stopPropagation()}
                         />
                         
-                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2 items-center text-sm">
-                          <div className="truncate">
-                            <span className="text-muted-foreground">Address: </span>
-                            {survey.project?.address || 'N/A'}
-                          </div>
-                          
-                          <div className="truncate">
-                            <span className="text-muted-foreground">Client: </span>
-                            {survey.client?.number || survey.client?.name || 'N/A'}
-                          </div>
-                          
-                          <div className="truncate">
-                            <span className="text-muted-foreground">Project: </span>
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
+                          <div className="truncate font-medium">
                             {survey.project?.number || survey.project?.name || 'N/A'}
+                          </div>
+                          
+                          <div className="truncate text-muted-foreground">
+                            {survey.project?.address || 'N/A'}
                           </div>
                           
                           <div className="flex items-center gap-2">
@@ -706,19 +724,33 @@ export default function Schedule() {
 
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                           {survey.surveyStatus === "no_activity" && (
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDelete(survey.id);
-                              }}
-                              disabled={deleteSurveyMutation.isPending}
-                              data-testid={`button-delete-${survey.id}`}
-                            >
-                              <Trash className="h-4 w-4 mr-1" />
-                              Delete
-                            </Button>
+                            <>
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  pushToNextWeekMutation.mutate(survey.id);
+                                }}
+                                disabled={pushToNextWeekMutation.isPending}
+                                data-testid={`button-push-next-week-${survey.id}`}
+                              >
+                                Push to Next Week
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDelete(survey.id);
+                                }}
+                                disabled={deleteSurveyMutation.isPending}
+                                data-testid={`button-delete-${survey.id}`}
+                              >
+                                <Trash className="h-4 w-4 mr-1" />
+                                Delete
+                              </Button>
+                            </>
                           )}
                           
                           <Select
@@ -917,6 +949,117 @@ export default function Schedule() {
               selectedSurveyIds={selectedSurveyIds}
               onToggleSurveySelection={handleToggleSelection}
             />
+            {selectedSurveyIds.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Selected Reports ({selectedSurveyIds.length})</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {filteredSurveys.filter(s => selectedSurveyIds.includes(s.id)).map((survey) => (
+                      <div
+                        key={survey.id}
+                        className={`flex items-center gap-3 p-3 rounded-md border ${getStatusColor(survey.surveyStatus)}`}
+                        data-testid={`selected-survey-${survey.id}`}
+                      >
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
+                          <div className="truncate font-medium">
+                            {survey.project?.number || survey.project?.name || 'N/A'}
+                          </div>
+                          
+                          <div className="truncate text-muted-foreground">
+                            {survey.project?.address || 'N/A'}
+                          </div>
+                          
+                          <div className="flex items-center gap-2">
+                            <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+                            <span className="font-medium">
+                              {format(new Date(survey.scheduledDate), "MMM d, yyyy")}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {survey.surveyStatus === "no_activity" && (
+                            <>
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  pushToNextWeekMutation.mutate(survey.id);
+                                }}
+                                disabled={pushToNextWeekMutation.isPending}
+                                data-testid={`button-push-next-week-map-${survey.id}`}
+                              >
+                                Push to Next Week
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDelete(survey.id);
+                                }}
+                                disabled={deleteSurveyMutation.isPending}
+                                data-testid={`button-delete-map-${survey.id}`}
+                              >
+                                <Trash className="h-4 w-4 mr-1" />
+                                Delete
+                              </Button>
+                            </>
+                          )}
+                          
+                          <Select
+                            value={survey.assignedUserId || "unassigned"}
+                            onValueChange={(value) => {
+                              const newUserId = value === "unassigned" ? null : value;
+                              handleReassign(survey.id, newUserId);
+                            }}
+                          >
+                            <SelectTrigger 
+                              className="h-8 w-[120px]"
+                              data-testid={`select-assign-map-${survey.id}`}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="unassigned">Unassigned</SelectItem>
+                              {users?.map((user) => (
+                                <SelectItem key={user.id} value={user.id}>
+                                  {user.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+
+                          <Select
+                            value={survey.surveyStatus || "none"}
+                            onValueChange={(value) => {
+                              const newStatus = value === "none" ? null : value;
+                              handleStatusChange(survey.id, newStatus);
+                            }}
+                          >
+                            <SelectTrigger 
+                              className="h-8 w-[130px]"
+                              data-testid={`select-status-map-${survey.id}`}
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">No Status</SelectItem>
+                              <SelectItem value="ok">OK</SelectItem>
+                              <SelectItem value="need_to_call">Need to Call</SelectItem>
+                              <SelectItem value="no_activity">No Activity</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
         </Tabs>
       </div>

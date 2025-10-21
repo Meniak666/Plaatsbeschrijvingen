@@ -955,7 +955,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const surveysWithRelations = surveys.map(survey => ({
         ...survey,
-        client: clientMap.get(survey.clientId),
+        client: survey.clientId ? clientMap.get(survey.clientId) : undefined,
         template: templateMap.get(survey.templateId),
       }));
       
@@ -1436,6 +1436,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Push survey to next week and shift all related scheduled surveys
+  app.post("/api/scheduled-surveys/:id/push-to-next-week", async (req, res) => {
+    try {
+      const surveys = await storage.getScheduledSurveys();
+      const targetSurvey = surveys.find(s => s.id === req.params.id);
+      
+      if (!targetSurvey) {
+        return res.status(404).json({ error: "Scheduled survey not found" });
+      }
+      
+      // Get all surveys for the same client (to shift them all)
+      const clientSurveys = surveys.filter(s => s.clientId === targetSurvey.clientId);
+      
+      // Sort by scheduled date
+      clientSurveys.sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+      
+      // Update all surveys - push them forward by 1 week
+      const updatedSurveys = await Promise.all(
+        clientSurveys.map(survey => {
+          const currentDate = new Date(survey.scheduledDate);
+          const newDate = new Date(currentDate.getTime() + 7 * 24 * 60 * 60 * 1000); // Add 7 days
+          return storage.updateScheduledSurvey(survey.id, { scheduledDate: newDate });
+        })
+      );
+      
+      res.json(updatedSurveys);
+    } catch (error) {
+      console.error("Error pushing survey to next week:", error);
+      res.status(500).json({ error: "Failed to push survey to next week" });
+    }
+  });
+
   // Users
   app.get("/api/users", async (_req, res) => {
     try {
@@ -1539,6 +1571,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const survey = await storage.getSurvey(req.params.id);
       if (!survey) {
         return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      if (!survey.clientId) {
+        return res.status(400).json({ error: "Survey has no associated client" });
       }
       
       const client = await storage.getClient(survey.clientId);

@@ -201,6 +201,7 @@ export default function Settings() {
     form.reset({
       email: user.email,
       name: user.name,
+      address: user.address || "",
       canManageClients: user.canManageClients,
       canManageContacts: user.canManageContacts,
       canManageTemplates: user.canManageTemplates,

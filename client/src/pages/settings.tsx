@@ -60,6 +60,7 @@ export default function Settings() {
   const userFormSchema = z.object({
     email: z.string().email(t('errors.invalidEmail')),
     name: z.string().min(1, t('errors.requiredField')),
+    address: z.string().optional(),
     canManageClients: z.boolean(),
     canManageContacts: z.boolean(),
     canManageTemplates: z.boolean(),
@@ -83,6 +84,7 @@ export default function Settings() {
     defaultValues: {
       email: "",
       name: "",
+      address: "",
       canManageClients: false,
       canManageContacts: false,
       canManageTemplates: false,

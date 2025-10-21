@@ -1314,6 +1314,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const schedDate = new Date(s.scheduledDate);
           return schedDate >= startOfToday && schedDate < endOfToday;
         });
+      } else if (dateFilter === 'tomorrow') {
+        const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+        const endOfTomorrow = new Date(startOfTomorrow);
+        endOfTomorrow.setDate(endOfTomorrow.getDate() + 1);
+        surveys = surveys.filter(s => {
+          const schedDate = new Date(s.scheduledDate);
+          return schedDate >= startOfTomorrow && schedDate < endOfTomorrow;
+        });
       } else if (dateFilter === 'next-week') {
         const endOfWeek = new Date(now);
         endOfWeek.setDate(endOfWeek.getDate() + 7);

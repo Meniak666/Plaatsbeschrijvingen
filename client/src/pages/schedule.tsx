@@ -10,7 +10,8 @@ import {
   Circle,
   Calendar as CalendarIcon,
   Map,
-  Trash
+  Trash,
+  Filter
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,15 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import ScheduleMapView from "@/components/ScheduleMapView";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 type Project = {
   id: string;
@@ -88,6 +98,7 @@ export default function Schedule() {
   const [assignUserOpen, setAssignUserOpen] = useState(false);
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
   const { toast } = useToast();
 
   const { data: scheduledSurveys, isLoading } = useQuery<ScheduledSurveyWithRelations[]>({
@@ -291,8 +302,23 @@ export default function Schedule() {
     });
   };
 
+  const handleToggleClientFilter = (clientId: string) => {
+    setSelectedClientIds(prev => 
+      prev.includes(clientId) 
+        ? prev.filter(id => id !== clientId)
+        : [...prev, clientId]
+    );
+  };
+
   // Filter out surveys that are assigned to users - those appear in user agendas
-  const filteredSurveys = (scheduledSurveys || []).filter(survey => !survey.assignedUserId);
+  let filteredSurveys = (scheduledSurveys || []).filter(survey => !survey.assignedUserId);
+  
+  // Apply client filter
+  if (selectedClientIds.length > 0) {
+    filteredSurveys = filteredSurveys.filter(survey => 
+      survey.clientId && selectedClientIds.includes(survey.clientId)
+    );
+  }
 
   return (
     <div className="flex-1 overflow-auto">
@@ -598,6 +624,34 @@ export default function Schedule() {
                         <SelectItem value="next-month">Next 30 Days</SelectItem>
                       </SelectContent>
                     </Select>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" data-testid="button-client-filter">
+                          <Filter className="h-4 w-4 mr-2" />
+                          Clients {selectedClientIds.length > 0 && `(${selectedClientIds.length})`}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuLabel>Filter by Client</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {clients && clients.length > 0 ? (
+                          clients.map((client) => (
+                            <DropdownMenuCheckboxItem
+                              key={client.id}
+                              checked={selectedClientIds.includes(client.id)}
+                              onCheckedChange={() => handleToggleClientFilter(client.id)}
+                              data-testid={`checkbox-client-${client.id}`}
+                            >
+                              {client.name}
+                            </DropdownMenuCheckboxItem>
+                          ))
+                        ) : (
+                          <div className="px-2 py-2 text-sm text-muted-foreground">
+                            No clients available
+                          </div>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
               </CardHeader>
@@ -818,7 +872,7 @@ export default function Schedule() {
                       <SelectTrigger className="w-[180px]" data-testid="select-date-filter-map">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="z-[1000]">
+                      <SelectContent className="z-[1002]">
                         <SelectItem value="all">All Dates</SelectItem>
                         <SelectItem value="today">Today</SelectItem>
                         <SelectItem value="tomorrow">Tomorrow</SelectItem>
@@ -826,6 +880,34 @@ export default function Schedule() {
                         <SelectItem value="next-month">Next 30 Days</SelectItem>
                       </SelectContent>
                     </Select>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" data-testid="button-client-filter-map">
+                          <Filter className="h-4 w-4 mr-2" />
+                          Clients {selectedClientIds.length > 0 && `(${selectedClientIds.length})`}
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56 z-[1002]">
+                        <DropdownMenuLabel>Filter by Client</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {clients && clients.length > 0 ? (
+                          clients.map((client) => (
+                            <DropdownMenuCheckboxItem
+                              key={client.id}
+                              checked={selectedClientIds.includes(client.id)}
+                              onCheckedChange={() => handleToggleClientFilter(client.id)}
+                              data-testid={`checkbox-client-map-${client.id}`}
+                            >
+                              {client.name}
+                            </DropdownMenuCheckboxItem>
+                          ))
+                        ) : (
+                          <div className="px-2 py-2 text-sm text-muted-foreground">
+                            No clients available
+                          </div>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
               </CardHeader>

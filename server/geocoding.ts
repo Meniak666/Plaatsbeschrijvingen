@@ -8,6 +8,19 @@ interface GeocodeResult {
   lat: string;
   lon: string;
   display_name: string;
+  address?: {
+    road?: string;
+    house_number?: string;
+    city?: string;
+    town?: string;
+    village?: string;
+    municipality?: string;
+    state?: string;
+    province?: string;
+    region?: string;
+    county?: string;
+    country?: string;
+  };
 }
 
 interface Coordinates {
@@ -18,6 +31,7 @@ interface Coordinates {
 
 interface AddressSuggestion {
   displayName: string;
+  shortAddress: string;
   lat: string;
   lon: string;
 }
@@ -144,11 +158,47 @@ export async function searchAddresses(
 
     const data: GeocodeResult[] = await response.json();
 
-    return data.map(result => ({
-      displayName: result.display_name,
-      lat: result.lat,
-      lon: result.lon,
-    }));
+    // Helper function to extract single language from bilingual names
+    // Belgian addresses often have format "French - Dutch"
+    const extractSingleLanguage = (text: string | null | undefined): string | null => {
+      if (!text) return null;
+      // If contains " - ", take the last part (typically Dutch/Flemish)
+      if (text.includes(" - ")) {
+        const parts = text.split(" - ");
+        return parts[parts.length - 1].trim();
+      }
+      return text.trim();
+    };
+
+    return data.map(result => {
+      const addr = result.address;
+      
+      // Extract and clean up address components
+      let street = addr?.road ? addr.road : null;
+      if (street && addr?.house_number) {
+        street = `${street} ${addr.house_number}`;
+      }
+      street = extractSingleLanguage(street);
+      
+      const city = extractSingleLanguage(
+        addr?.city || addr?.town || addr?.village || addr?.municipality || null
+      );
+      
+      const province = extractSingleLanguage(
+        addr?.state || addr?.province || addr?.region || addr?.county || null
+      );
+      
+      const shortAddress = [street, city, province]
+        .filter(Boolean)
+        .join(", ");
+
+      return {
+        displayName: result.display_name,
+        shortAddress: shortAddress || result.display_name,
+        lat: result.lat,
+        lon: result.lon,
+      };
+    });
   } catch (error) {
     console.error("Address search error:", error);
     return [];

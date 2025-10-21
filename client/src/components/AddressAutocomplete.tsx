@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 interface AddressSuggestion {
   displayName: string;
+  shortAddress: string;
   lat: string;
   lon: string;
 }
@@ -85,8 +86,8 @@ export function AddressAutocomplete({
   };
 
   const handleSelectSuggestion = (suggestion: AddressSuggestion) => {
-    setInputValue(suggestion.displayName);
-    onChange(suggestion.displayName);
+    setInputValue(suggestion.shortAddress);
+    onChange(suggestion.shortAddress);
     setSuggestions([]);
     setIsOpen(false);
   };
@@ -133,7 +134,7 @@ export function AddressAutocomplete({
               >
                 <div className="flex items-start gap-2">
                   <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
-                  <span className="line-clamp-2">{suggestion.displayName}</span>
+                  <span className="line-clamp-2">{suggestion.shortAddress}</span>
                 </div>
               </button>
             ))

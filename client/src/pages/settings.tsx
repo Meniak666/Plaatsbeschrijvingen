@@ -181,10 +181,28 @@ export default function Settings() {
         description: data.message || t('settings.users.inviteSentDescription'),
       });
     },
-    onError: () => {
+    onError: async (error: any) => {
+      // Try to extract detailed error information
+      let errorDetails = t('settings.users.inviteError');
+      let errorSuggestion = '';
+      
+      try {
+        // Parse error response if available
+        const errorData = error.response ? await error.response.json() : null;
+        if (errorData) {
+          errorDetails = errorData.details || errorData.error || errorDetails;
+          errorSuggestion = errorData.suggestion || '';
+        }
+      } catch (parseError) {
+        // If parsing fails, use the error message directly
+        errorDetails = error.message || errorDetails;
+      }
+      
       toast({
         title: t('common.error'),
-        description: t('settings.users.inviteError'),
+        description: errorSuggestion 
+          ? `${errorDetails}\n\n${errorSuggestion}`
+          : errorDetails,
         variant: "destructive",
       });
     },

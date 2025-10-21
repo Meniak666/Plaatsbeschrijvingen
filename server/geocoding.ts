@@ -16,6 +16,12 @@ interface Coordinates {
   formattedAddress?: string;
 }
 
+interface AddressSuggestion {
+  displayName: string;
+  lat: string;
+  lon: string;
+}
+
 const NOMINATIM_API = "https://nominatim.openstreetmap.org/search";
 const USER_AGENT = "SafetyPro/1.0 (Safety Survey Management System)";
 
@@ -93,4 +99,58 @@ export async function batchGeocodeAddresses(
   }
 
   return results;
+}
+
+/**
+ * Search for address suggestions based on partial input
+ * @param query - The partial address to search for
+ * @param limit - Maximum number of suggestions to return (default: 5)
+ * @returns Array of address suggestions
+ */
+export async function searchAddresses(
+  query: string,
+  limit: number = 5
+): Promise<AddressSuggestion[]> {
+  if (!query || query.trim().length < 3) {
+    return [];
+  }
+
+  try {
+    // Respect rate limiting
+    const now = Date.now();
+    const timeSinceLastRequest = now - lastRequestTime;
+    if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
+      await new Promise(resolve => setTimeout(resolve, MIN_REQUEST_INTERVAL - timeSinceLastRequest));
+    }
+    lastRequestTime = Date.now();
+
+    const params = new URLSearchParams({
+      q: query.trim(),
+      format: "json",
+      limit: limit.toString(),
+      addressdetails: "1",
+    });
+
+    const response = await fetch(`${NOMINATIM_API}?${params}`, {
+      headers: {
+        "User-Agent": USER_AGENT,
+      },
+    });
+
+    if (!response.ok) {
+      console.error(`Address search failed: ${response.status} ${response.statusText}`);
+      return [];
+    }
+
+    const data: GeocodeResult[] = await response.json();
+
+    return data.map(result => ({
+      displayName: result.display_name,
+      lat: result.lat,
+      lon: result.lon,
+    }));
+  } catch (error) {
+    console.error("Address search error:", error);
+    return [];
+  }
 }

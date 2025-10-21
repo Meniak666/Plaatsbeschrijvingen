@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail } from "./email";
-import { geocodeAddress } from "./geocoding";
+import { geocodeAddress, searchAddresses } from "./geocoding";
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
@@ -2165,6 +2165,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error generating survey PDF:", error);
       res.status(500).json({ error: "Failed to generate survey PDF" });
+    }
+  });
+
+  // Search for address suggestions
+  app.get("/api/addresses/search", async (req, res) => {
+    try {
+      const query = req.query.q as string;
+      const limit = parseInt(req.query.limit as string) || 5;
+      
+      if (!query || query.trim().length < 3) {
+        return res.json([]);
+      }
+
+      const suggestions = await searchAddresses(query, limit);
+      res.json(suggestions);
+    } catch (error) {
+      console.error("Error searching addresses:", error);
+      res.status(500).json({ error: "Failed to search addresses" });
     }
   });
 

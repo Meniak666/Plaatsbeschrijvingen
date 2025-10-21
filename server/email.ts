@@ -39,17 +39,24 @@ export async function getUncachableResendClient() {
 }
 
 export async function sendUserInvitationEmail(to: string, userName: string, tempPassword: string) {
-  const { client, fromEmail } = await getUncachableResendClient();
-  
-  const appUrl = process.env.REPL_SLUG 
-    ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-    : 'http://localhost:5000';
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+    
+    // Log email configuration for debugging
+    console.log('[EMAIL] Sending invitation email:');
+    console.log(`  From: ${fromEmail}`);
+    console.log(`  To: ${to}`);
+    console.log(`  User: ${userName}`);
+    
+    const appUrl = process.env.REPL_SLUG 
+      ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+      : 'http://localhost:5000';
 
-  const result = await client.emails.send({
-    from: fromEmail,
-    to,
-    subject: 'Welcome to SafetyPro - Your Account Has Been Created',
-    html: `
+    const result = await client.emails.send({
+      from: fromEmail,
+      to,
+      subject: 'Welcome to SafetyPro - Your Account Has Been Created',
+      html: `
       <!DOCTYPE html>
       <html xmlns="http://www.w3.org/1999/xhtml">
       <head>
@@ -108,9 +115,35 @@ export async function sendUserInvitationEmail(to: string, userName: string, temp
       </body>
       </html>
     `
-  });
+    });
 
-  return result;
+    // Log successful send
+    if (result.error) {
+      console.error('[EMAIL] Resend API error:', result.error);
+      throw new Error(`Email sending failed: ${JSON.stringify(result.error)}`);
+    }
+    
+    console.log('[EMAIL] Invitation email sent successfully');
+    console.log(`  Email ID: ${result.data?.id}`);
+    
+    return result;
+  } catch (error: any) {
+    // Log detailed error information
+    console.error('[EMAIL] Failed to send invitation email:');
+    console.error(`  Error type: ${error.constructor.name}`);
+    console.error(`  Error message: ${error.message}`);
+    
+    if (error.message?.includes('Resend not connected')) {
+      throw new Error('Resend integration not configured. Please check your Resend connection settings.');
+    }
+    
+    if (error.message?.includes('not authorized')) {
+      throw new Error('Email domain not authorized. Please verify your domain in Resend or use onboarding@resend.dev for testing.');
+    }
+    
+    // Re-throw with more context
+    throw error;
+  }
 }
 
 export async function sendSurveyNotificationEmail(

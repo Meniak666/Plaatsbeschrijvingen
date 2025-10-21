@@ -41,6 +41,7 @@ export function AddressAutocomplete({
     if (!query || query.trim().length < 3) {
       setSuggestions([]);
       setIsLoading(false);
+      setIsOpen(false);
       return;
     }
 
@@ -57,10 +58,12 @@ export function AddressAutocomplete({
         setIsOpen(data.length > 0);
       } else {
         setSuggestions([]);
+        setIsOpen(false);
       }
     } catch (error) {
       console.error("Error searching addresses:", error);
       setSuggestions([]);
+      setIsOpen(false);
     } finally {
       setIsLoading(false);
     }
@@ -123,6 +126,7 @@ export function AddressAutocomplete({
             suggestions.map((suggestion, index) => (
               <button
                 key={index}
+                type="button"
                 onClick={() => handleSelectSuggestion(suggestion)}
                 className="w-full px-3 py-2 text-left text-sm hover-elevate active-elevate-2 border-b last:border-b-0"
                 data-testid={`address-suggestion-${index}`}

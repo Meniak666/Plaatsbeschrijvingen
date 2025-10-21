@@ -58,5 +58,11 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme. 
 ## External Dependencies
 - **PostgreSQL (Neon):** Primary database.
 - **Resend:** Email service for transactional emails.
+  - **Configuration:** Configured via Replit Connectors integration.
+  - **From Email:** Currently set to `onboarding@resend.dev` (Resend's test email).
+  - **Testing Limitation:** The `onboarding@resend.dev` address can ONLY send emails to the account owner's verified email (`frederik.vancoillie@gmail.com`). It cannot send to other recipients.
+  - **Production Setup:** To send emails to all users, verify a custom domain at https://resend.com/domains and update the "From Email" in the Resend connector to use your verified domain (e.g., `noreply@ab-solid.be`).
+  - **Error Logging:** Comprehensive error logging implemented with `[EMAIL]` and `[INVITE]` prefixes showing from/to addresses and detailed Resend API errors for debugging.
+  - **Frontend Error Display:** Toast notifications display detailed error messages with actionable suggestions when email sending fails.
 - **Multer:** Middleware for file uploads.
 - **Papaparse:** JavaScript library for parsing CSV files.

@@ -707,7 +707,7 @@ export default function Schedule() {
                         
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
                           <div className="truncate font-medium">
-                            {survey.project?.number || survey.project?.name || 'N/A'}
+                            {survey.project?.name || 'N/A'}
                           </div>
                           
                           <div className="truncate text-muted-foreground">
@@ -964,7 +964,7 @@ export default function Schedule() {
                       >
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
                           <div className="truncate font-medium">
-                            {survey.project?.number || survey.project?.name || 'N/A'}
+                            {survey.project?.name || 'N/A'}
                           </div>
                           
                           <div className="truncate text-muted-foreground">

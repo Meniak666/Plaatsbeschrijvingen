@@ -81,21 +81,39 @@ export default function ConductSurveyMobileV2() {
     return value[lang];
   }
   
-  // Get current location and reverse geocode to street address
+  // Cache location for the session
+  const [cachedStreetAddress, setCachedStreetAddress] = useState<string | null>(null);
+  const [locationRequested, setLocationRequested] = useState(false);
+  
+  // Get current location and reverse geocode to street address (with caching)
   async function getCurrentStreetAddress(): Promise<string | null> {
+    // Return cached address if available
+    if (cachedStreetAddress !== null) {
+      console.log('[GEOLOCATION] Using cached address:', cachedStreetAddress);
+      return cachedStreetAddress;
+    }
+    
+    // Only request once
+    if (locationRequested) {
+      console.log('[GEOLOCATION] Already requested, waiting...');
+      return null;
+    }
+    
+    setLocationRequested(true);
+    
     try {
       console.log('[GEOLOCATION] Requesting location...');
-      // Get geolocation with timeout
+      // Get geolocation with timeout and long cache (24 hours)
       const position = await Promise.race([
         new Promise<GeolocationPosition>((resolve, reject) => {
           navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: false, // Changed to false for faster response
-            timeout: 5000, // Reduced timeout
-            maximumAge: 60000 // Allow cached location
+            enableHighAccuracy: false, // Faster response
+            timeout: 8000, // Longer timeout for permission dialog
+            maximumAge: 86400000 // Cache for 24 hours
           });
         }),
         new Promise<GeolocationPosition>((_, reject) => 
-          setTimeout(() => reject(new Error('Geolocation timeout')), 5000)
+          setTimeout(() => reject(new Error('Geolocation timeout')), 8000)
         )
       ]);
       
@@ -114,6 +132,7 @@ export default function ConductSurveyMobileV2() {
       
       if (!response.ok) {
         console.log('[GEOLOCATION] Geocoding API error:', response.status);
+        setCachedStreetAddress(null);
         return null;
       }
       
@@ -136,12 +155,25 @@ export default function ConductSurveyMobileV2() {
       }
       
       console.log('[GEOLOCATION] Street address built:', street);
-      return street || null;
+      const finalAddress = street || null;
+      setCachedStreetAddress(finalAddress);
+      return finalAddress;
     } catch (error) {
       console.error('[GEOLOCATION] Error:', error);
+      setCachedStreetAddress(null);
       return null;
     }
   }
+  
+  // Request location permission early (when survey starts)
+  useEffect(() => {
+    if (selectedProject && currentPage === 0 && !locationRequested) {
+      console.log('[GEOLOCATION] Pre-requesting location for survey...');
+      getCurrentStreetAddress().catch(() => {
+        console.log('[GEOLOCATION] Pre-request failed, will try again on photo capture');
+      });
+    }
+  }, [selectedProject, currentPage]);
   
   // Page 1: Overview
   const [overview, setOverview] = useState<OverviewData>({

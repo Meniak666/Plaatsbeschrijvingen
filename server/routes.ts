@@ -1297,8 +1297,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
           
           // Create the feedback entry
+          // Note: surveyId is null for V2 surveys since they're in surveysV2 table, not surveys table
           await storage.createAiFeedback({
-            surveyId: survey.id,
+            surveyId: null, // V2 surveys are in surveysV2 table, not the old surveys table
             subsectionId: null, // V2 surveys don't use templates
             templateId: null,   // V2 surveys don't use templates
             photoUrl: photoData.photoUrl,

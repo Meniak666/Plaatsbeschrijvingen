@@ -68,7 +68,7 @@ interface SubsectionResponse {
 
 export default function ConductSurveyMobile() {
   const { toast } = useToast();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const [selectedProject, setSelectedProject] = useState<string>("");
   const [selectedTemplate, setSelectedTemplate] = useState<string>("");
   const [currentSubsectionIndex, setCurrentSubsectionIndex] = useState(0);
@@ -96,6 +96,23 @@ export default function ConductSurveyMobile() {
     queryKey: ["/api/templates", selectedTemplate, "subjects"],
     enabled: !!selectedTemplate,
   });
+
+  // Auto-select project from URL query parameter
+  useEffect(() => {
+    const params = new URLSearchParams(location.split('?')[1] || '');
+    const projectId = params.get('projectId');
+    
+    if (projectId && projects && projects.length > 0 && !selectedProject) {
+      const project = projects.find(p => p.id === projectId);
+      if (project) {
+        setSelectedProject(projectId);
+        toast({
+          title: "Project Selected",
+          description: `Survey ready for: ${project.name}`,
+        });
+      }
+    }
+  }, [location, projects, selectedProject, toast]);
 
   // Auto-select template when project changes
   useEffect(() => {

@@ -30,7 +30,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Automated Scheduling:** Projects with "weekly" or "fixed" schedule types automatically generate surveys using client templates.
 - **Geocoding & Address Autocomplete:** Automatic address geocoding and real-time suggestions using Nominatim (OpenStreetMap) API.
 - **Schedule Management:** Dual-view (List/Map) system for unassigned surveys with date/client filtering, bulk assignment, and route planning. "Push to Next Week" feature for "no_activity" surveys.
-- **User-Specific Agenda Management:** Individual user agenda pages showing assigned surveys grouped by date with drag-and-drop reordering.
+- **User-Specific Agenda Management:** Individual user agenda pages showing assigned surveys grouped by date with drag-and-drop reordering. Surveys are clickable and open a confirmation dialog to navigate directly to the mobile PWA with the project pre-selected via URL parameter.
 - **Route Planning:** Integrated address-based route calculation using leaflet-routing-machine.
 - **Survey Status Tracking:** Color-coded status system ("ok", "need_to_call", "no_activity").
 - **Survey Reassignment:** Surveys can be reassigned between users or to an unassigned state.

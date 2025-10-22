@@ -84,25 +84,41 @@ export default function ConductSurveyMobileV2() {
   // Get current location and reverse geocode to street address
   async function getCurrentStreetAddress(): Promise<string | null> {
     try {
-      // Get geolocation
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0
-        });
-      });
+      console.log('[GEOLOCATION] Requesting location...');
+      // Get geolocation with timeout
+      const position = await Promise.race([
+        new Promise<GeolocationPosition>((resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: false, // Changed to false for faster response
+            timeout: 5000, // Reduced timeout
+            maximumAge: 60000 // Allow cached location
+          });
+        }),
+        new Promise<GeolocationPosition>((_, reject) => 
+          setTimeout(() => reject(new Error('Geolocation timeout')), 5000)
+        )
+      ]);
       
       const { latitude, longitude } = position.coords;
+      console.log('[GEOLOCATION] Location obtained:', { latitude, longitude });
       
-      // Reverse geocode using Nominatim
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&accept-language=nl`
-      );
+      // Reverse geocode using Nominatim with timeout
+      const response = await Promise.race([
+        fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&accept-language=nl`
+        ),
+        new Promise<Response>((_, reject) => 
+          setTimeout(() => reject(new Error('Geocoding timeout')), 3000)
+        )
+      ]);
       
-      if (!response.ok) return null;
+      if (!response.ok) {
+        console.log('[GEOLOCATION] Geocoding API error:', response.status);
+        return null;
+      }
       
       const data = await response.json();
+      console.log('[GEOLOCATION] Geocoding response:', data);
       const address = data.address;
       
       // Build street address
@@ -119,9 +135,10 @@ export default function ConductSurveyMobileV2() {
         street = address.city || address.town || address.village;
       }
       
+      console.log('[GEOLOCATION] Street address built:', street);
       return street || null;
     } catch (error) {
-      console.error('Geolocation error:', error);
+      console.error('[GEOLOCATION] Error:', error);
       return null;
     }
   }

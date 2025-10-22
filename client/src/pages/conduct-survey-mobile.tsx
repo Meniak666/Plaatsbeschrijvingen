@@ -1140,11 +1140,16 @@ export default function ConductSurveyMobile() {
               )}
             </div>
 
-            {/* AI Analysis */}
+            {/* AI Analysis Status */}
             {analyzing && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing photo with AI...
+              <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
+                <div className="flex items-center gap-3">
+                  <Loader2 className="h-5 w-5 animate-spin text-blue-600 dark:text-blue-400 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-blue-900 dark:text-blue-100">AI Analyzing Photo...</p>
+                    <p className="text-xs text-blue-700 dark:text-blue-300 mt-0.5">You can continue to next section while processing</p>
+                  </div>
+                </div>
               </div>
             )}
 

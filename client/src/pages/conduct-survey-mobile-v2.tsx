@@ -845,13 +845,18 @@ export default function ConductSurveyMobileV2() {
       
       stopCamera();
       
-      // Import compression utility
-      const { compressImage } = await import("@/lib/image-compression");
-      
       try {
+        console.log('[CAMERA] Starting image processing...');
+        // Import compression utility
+        const { compressImage } = await import("@/lib/image-compression");
+        console.log('[CAMERA] Compression module loaded');
+        
         // Compress image
         const compressedBlob = await compressImage(blob, 800, 600, 0.7);
+        console.log('[CAMERA] Image compressed, size:', compressedBlob.size);
+        
         const photoUrl = URL.createObjectURL(compressedBlob);
+        console.log('[CAMERA] Photo URL created');
         
         const photoData: PhotoData = {
           id: `photo-${Date.now()}`,
@@ -862,6 +867,8 @@ export default function ConductSurveyMobileV2() {
           selectedViolationIndices: [],
           customViolations: [],
         };
+        
+        console.log('[CAMERA] PhotoData created, processing target:', cameraTarget);
         
         // Add photo to appropriate location
         if (cameraTarget === 'global' || cameraTarget === 'contractor') {

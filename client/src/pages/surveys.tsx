@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Survey, Client, SurveyTemplate, ReportTemplate } from "@shared/schema";
+import type { Survey, Client, SurveyTemplate, ReportTemplate, Project } from "@shared/schema";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
@@ -27,6 +27,7 @@ import { useLocation } from "wouter";
 type SurveyWithRelations = Survey & {
   client?: Client;
   template?: SurveyTemplate;
+  project?: Project;
 };
 
 export default function Surveys() {
@@ -195,7 +196,7 @@ export default function Surveys() {
                       <CardDescription className="flex items-center gap-4 flex-wrap">
                         <span className="flex items-center gap-1">
                           <Building2 className="h-4 w-4" />
-                          {survey.client?.name || "Unknown Client"}
+                          {survey.project?.name || "Unknown Project"}
                         </span>
                         <span className="flex items-center gap-1">
                           <Calendar className="h-4 w-4" />

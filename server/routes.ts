@@ -952,13 +952,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const surveys = await storage.getSurveys();
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
+      const projects = await storage.getProjects();
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const templateMap = new Map(templates.map(t => [t.id, t]));
+      const projectMap = new Map(projects.map(p => [p.id, p]));
       
       const surveysWithRelations = surveys.map(survey => ({
         ...survey,
         client: survey.clientId ? clientMap.get(survey.clientId) : undefined,
         template: templateMap.get(survey.templateId),
+        project: projectMap.get(survey.projectId),
       }));
       
       res.json(surveysWithRelations);

@@ -904,15 +904,15 @@ export default function ConductSurveyMobile() {
 
       {/* Camera View */}
       {showCamera && (
-        <div className="fixed inset-0 bg-black z-50 flex flex-col">
+        <div className="fixed inset-0 bg-black z-50">
           <video
             ref={videoRef}
             autoPlay
             playsInline
-            className="flex-1 object-cover w-full"
+            className="w-full h-full object-cover"
           />
           <canvas ref={canvasRef} className="hidden" />
-          <div className="flex-shrink-0 p-4 flex gap-2 justify-center bg-black/80 border-t border-white/10">
+          <div className="fixed bottom-0 left-0 right-0 p-4 pb-8 flex gap-2 justify-center bg-gradient-to-t from-black via-black/80 to-transparent">
             <Button
               size="lg"
               variant="outline"

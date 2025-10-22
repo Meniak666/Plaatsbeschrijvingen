@@ -37,6 +37,14 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme. 
 - **Survey Status Tracking:** Color-coded status system for surveys with three states: "ok" (green), "need_to_call" (yellow), "no_activity" (red). Status changes apply visual color coding to entire survey rows for quick status identification. Status persists across schedule and user agenda views.
 - **Survey Reassignment:** Surveys can be reassigned between users or moved back to unassigned state via dropdown menus. Reassignments update in real-time across all views using predicate-based query invalidation for immediate UI synchronization.
 - **Scrollable Pages:** All pages (Dashboard, Clients, Projects, Contacts, Reports, Documents, Schedule, Templates) are fully scrollable with proper overflow handling for better usability with large datasets.
+- **Mobile PWA with AI Vision:** Progressive Web App for field workers to conduct mobile surveys with AI-powered safety violation detection. Accessible at `/surveys/mobile` with camera-first workflow, offline support, and real-time AI analysis using OpenAI Vision (GPT-4o).
+  - **AI Vision Integration:** OpenAI Vision API integration via Replit AI Integrations (no API key required, billed to Replit credits at ~$0.01-0.03 per image). Server-side analysis service (`server/ai-vision.ts`) processes safety photos and returns structured violation data with categories, severity levels, and confidence scores.
+  - **Mobile Survey Workflow:** Project selection → template auto-loads → camera captures photos per subsection → AI analyzes for violations → worker reviews/adjusts → submits. Built with responsive UI optimized for tablets/smartphones.
+  - **Offline Support:** Service Worker (`public/service-worker.js`) provides cache-first strategy for app shell and runtime resources. IndexedDB storage (`client/src/lib/offline-storage.ts`) persists survey drafts and photos locally with auto-save (1-second throttle). Stable draft IDs generated once per survey session.
+  - **Background Sync:** Automatic sync of unsynced surveys when connection is restored. System detects online/offline events and attempts to upload locally stored surveys. Visual progress toasts inform users of sync status.
+  - **Offline Indicators:** WiFi/WifiOff badges in both project selection and survey headers show current connection status. Visual feedback helps users understand when they're working offline.
+  - **Photo Storage:** Camera-captured photos saved to IndexedDB as data URLs for offline access. Photos persist with stable IDs and are linked to survey drafts. Cleanup on successful submission removes both drafts and associated photos.
+  - **PWA Manifest:** Installable app experience with custom manifest (`public/manifest.json`) defining app name, icons, theme colors, and standalone display mode for mobile devices.
 
 **Feature Specifications:**
 - **Client Management:** CRUD operations.

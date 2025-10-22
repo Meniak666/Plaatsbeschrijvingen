@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, Check, X, Loader2, AlertCircle, ChevronRight, Save } from "lucide-react";
+import { Camera, Check, X, Loader2, AlertCircle, ChevronRight, Save, WifiOff, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -16,6 +16,17 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { SurveyTemplate, TemplateSubject, TemplateSubsection, TemplateText } from "@shared/schema";
+import { 
+  saveSurveyDraft, 
+  getSurveyDraft, 
+  getAllSurveyDrafts,
+  deleteSurveyDraft,
+  savePhoto,
+  getPhotosForSurvey,
+  getUnsyncedSurveys,
+  markSurveyAsSynced,
+  type OfflineSurvey 
+} from "@/lib/offline-storage";
 
 type Project = {
   id: string;
@@ -66,6 +77,8 @@ export default function ConductSurveyMobile() {
   const [responses, setResponses] = useState<Record<string, SubsectionResponse>>({});
   const [showCamera, setShowCamera] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [surveyDraftId, setSurveyDraftId] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -147,6 +160,259 @@ export default function ConductSurveyMobile() {
     loadSubsections();
   }, [selectedTemplate, subjects]);
 
+  // Online/offline detection with background sync
+  useEffect(() => {
+    async function syncUnsyncedSurveys() {
+      const unsynced = await getUnsyncedSurveys();
+      
+      if (unsynced.length === 0) return;
+      
+      console.log(`[SYNC] Found ${unsynced.length} unsynced surveys`);
+      toast({
+        title: "Syncing Surveys",
+        description: `Uploading ${unsynced.length} offline survey(s)...`,
+      });
+      
+      let successCount = 0;
+      let failCount = 0;
+      
+      for (const draft of unsynced) {
+        try {
+          console.log('[SYNC] Submitting survey:', draft.id);
+          
+          // Create survey
+          const surveyRes = await apiRequest("POST", "/api/surveys", {
+            projectId: draft.projectId,
+            templateId: draft.templateId,
+            status: "completed",
+            conductedBy: "Mobile User", // TODO: Get from auth
+          });
+          
+          const survey = await surveyRes.json();
+          console.log('[SYNC] Created survey:', survey.id);
+          
+          // Get photos from IndexedDB for this draft
+          const draftPhotos = await getPhotosForSurvey(draft.id);
+          console.log(`[SYNC] Found ${draftPhotos.length} photos for survey`);
+          
+          // Upload subsection responses
+          for (const subsection of draft.subsections) {
+            let photoUrls: string[] = [];
+            
+            // Find photos for this subsection
+            const subsectionPhotos = draftPhotos.filter(p => p.subsectionId === subsection.subsectionId);
+            
+            // Upload each photo
+            for (const photo of subsectionPhotos) {
+              try {
+                // Convert data URL back to blob
+                const response = await fetch(photo.dataUrl);
+                const blob = await response.blob();
+                
+                const formData = new FormData();
+                formData.append("file", blob, `${subsection.subsectionId}-${Date.now()}.jpg`);
+                
+                const uploadRes = await fetch("/api/upload", {
+                  method: "POST",
+                  body: formData,
+                });
+                
+                if (uploadRes.ok) {
+                  const uploadResult = await uploadRes.json();
+                  photoUrls.push(uploadResult.url);
+                  console.log('[SYNC] Uploaded photo:', uploadResult.url);
+                }
+              } catch (photoError) {
+                console.error('[SYNC] Failed to upload photo:', photoError);
+              }
+            }
+            
+            // Create subsection response
+            await apiRequest("POST", `/api/surveys/${survey.id}/subsection-responses`, {
+              subsectionId: subsection.subsectionId,
+              selectedTextIds: subsection.selectedTexts,
+              notes: subsection.notes,
+              photoUrls,
+              status: "neutral",
+            });
+          }
+          
+          // Mark as synced and delete
+          await deleteSurveyDraft(draft.id);
+          console.log('[SYNC] Successfully synced and deleted:', draft.id);
+          
+          successCount++;
+        } catch (error) {
+          console.error('[SYNC] Failed to sync survey:', draft.id, error);
+          failCount++;
+        }
+      }
+      
+      if (successCount > 0) {
+        toast({
+          title: "Sync Complete",
+          description: `Successfully uploaded ${successCount} survey(s)${failCount > 0 ? `, ${failCount} failed` : ''}`,
+        });
+        
+        // Invalidate surveys cache to show new surveys
+        queryClient.invalidateQueries({ queryKey: ["/api/surveys"] });
+      } else if (failCount > 0) {
+        toast({
+          title: "Sync Failed",
+          description: `Failed to upload ${failCount} survey(s). Will retry when online.`,
+          variant: "destructive",
+        });
+      }
+    }
+    
+    function handleOnline() {
+      setIsOnline(true);
+      console.log('[OFFLINE] Back online');
+      toast({
+        title: "Connection Restored",
+        description: "You're back online",
+      });
+      
+      // Trigger background sync when coming back online
+      syncUnsyncedSurveys();
+    }
+    
+    function handleOffline() {
+      setIsOnline(false);
+      console.log('[OFFLINE] Went offline');
+      toast({
+        title: "Offline Mode",
+        description: "Working offline - changes saved locally",
+      });
+    }
+    
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    
+    // Sync on mount if already online
+    if (navigator.onLine) {
+      console.log('[OFFLINE] Already online, checking for unsynced surveys');
+      syncUnsyncedSurveys();
+    }
+    
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [toast]);
+
+  // Find and set draft ID when project/template selected
+  useEffect(() => {
+    async function findOrCreateDraft() {
+      if (!selectedProject || !selectedTemplate || surveyDraftId) return;
+      
+      // Check for existing draft
+      const allDrafts = await getAllSurveyDrafts();
+      const existingDraft = allDrafts.find(d => d.projectId === selectedProject && d.templateId === selectedTemplate && !d.synced);
+      
+      if (existingDraft) {
+        console.log('[OFFLINE] Found existing draft:', existingDraft.id);
+        setSurveyDraftId(existingDraft.id);
+      } else {
+        // No existing draft, create new one
+        const stableDraftId = `draft-${selectedProject}-${Date.now()}`;
+        setSurveyDraftId(stableDraftId);
+        console.log('[OFFLINE] Generated new draft ID:', stableDraftId);
+      }
+    }
+    
+    findOrCreateDraft();
+  }, [selectedProject, selectedTemplate, surveyDraftId]);
+
+  // Restore responses from draft when both subsections and draft ID are ready
+  useEffect(() => {
+    async function restoreResponses() {
+      if (!surveyDraftId || subsections.length === 0 || Object.keys(responses).length > 0) return;
+      
+      const draft = await getSurveyDraft(surveyDraftId);
+      if (!draft || draft.subsections.length === 0) return;
+      
+      console.log('[OFFLINE] Restoring responses from draft:', surveyDraftId);
+      
+      const restoredResponses: Record<string, SubsectionResponse> = {};
+      const draftPhotos = await getPhotosForSurvey(surveyDraftId);
+      
+      for (const subsection of draft.subsections) {
+        // Find photos for this subsection
+        const subsectionPhotos = draftPhotos.filter(p => p.subsectionId === subsection.subsectionId);
+        const photoDataUrl = subsectionPhotos[0]?.dataUrl || null;
+        
+        // Convert data URL back to blob for submission
+        let photoBlob: Blob | null = null;
+        if (photoDataUrl) {
+          try {
+            const response = await fetch(photoDataUrl);
+            photoBlob = await response.blob();
+          } catch (error) {
+            console.error('[OFFLINE] Failed to convert photo data URL to blob:', error);
+          }
+        }
+        
+        restoredResponses[subsection.subsectionId] = {
+          subsectionId: subsection.subsectionId,
+          photoUrl: photoDataUrl,
+          photoBlob,
+          aiSuggestions: [],
+          selectedTextIds: subsection.selectedTexts,
+          notes: subsection.notes,
+          status: "neutral",
+        };
+      }
+      
+      setResponses(restoredResponses);
+      
+      // Restore subsection index
+      if (draft.currentSubsectionIndex !== undefined) {
+        setCurrentSubsectionIndex(draft.currentSubsectionIndex);
+        console.log(`[OFFLINE] Restored subsection index: ${draft.currentSubsectionIndex}`);
+      }
+      
+      console.log(`[OFFLINE] Restored ${Object.keys(restoredResponses).length} responses`);
+      
+      toast({
+        title: "Draft Restored",
+        description: "Resuming your in-progress survey",
+      });
+    }
+    
+    restoreResponses();
+  }, [surveyDraftId, subsections, responses, toast]);
+
+  // Auto-save draft to IndexedDB (throttled)
+  useEffect(() => {
+    if (!selectedProject || !selectedTemplate || !surveyDraftId || subsections.length === 0) return;
+    
+    const timeoutId = setTimeout(async () => {
+      const draft: OfflineSurvey = {
+        id: surveyDraftId,
+        projectId: selectedProject,
+        templateId: selectedTemplate,
+        currentSubsectionIndex,
+        subsections: subsections.map(sub => {
+          const response = responses[sub.id];
+          return {
+            subsectionId: sub.id,
+            photos: response?.photoUrl ? [response.photoUrl] : [],
+            selectedTexts: response?.selectedTextIds || [],
+            notes: response?.notes || "",
+          };
+        }),
+        timestamp: Date.now(),
+        synced: false,
+      };
+      
+      await saveSurveyDraft(draft);
+      console.log('[OFFLINE] Auto-saved draft:', surveyDraftId);
+    }, 1000); // Throttle to 1 second
+    
+    return () => clearTimeout(timeoutId);
+  }, [selectedProject, selectedTemplate, subsections, responses, surveyDraftId, currentSubsectionIndex]);
+
   const currentSubsection = subsections[currentSubsectionIndex];
   const currentResponse = currentSubsection ? responses[currentSubsection.id] : null;
 
@@ -210,12 +476,29 @@ export default function ConductSurveyMobile() {
       setAnalyzing(true);
       
       try {
-        // Convert to base64 for AI
+        // Convert to base64 for AI and offline storage
         const reader = new FileReader();
         reader.readAsDataURL(blob);
         
         reader.onloadend = async () => {
           const base64 = (reader.result as string).split(",")[1];
+          const dataUrl = reader.result as string;
+          
+          // Save photo to IndexedDB for offline access
+          if (surveyDraftId) {
+            try {
+              await savePhoto({
+                id: `photo-${currentSubsection.id}-${Date.now()}`,
+                surveyId: surveyDraftId,
+                subsectionId: currentSubsection.id,
+                dataUrl,
+                timestamp: Date.now(),
+              });
+              console.log('[OFFLINE] Saved photo to IndexedDB');
+            } catch (error) {
+              console.error('[OFFLINE] Failed to save photo to IndexedDB:', error);
+            }
+          }
           
           try {
             const response = await apiRequest("POST", "/api/ai/analyze-photo", {
@@ -389,6 +672,16 @@ export default function ConductSurveyMobile() {
         description: "Safety inspection completed successfully",
       });
       
+      // Delete draft and photos from IndexedDB after successful submission
+      if (surveyDraftId) {
+        try {
+          await deleteSurveyDraft(surveyDraftId);
+          console.log('[OFFLINE] Deleted draft and photos after submission:', surveyDraftId);
+        } catch (error) {
+          console.error('[OFFLINE] Failed to delete draft:', error);
+        }
+      }
+      
       queryClient.invalidateQueries({ queryKey: ["/api/surveys"] });
       navigate("/surveys");
     } catch (error) {
@@ -406,7 +699,13 @@ export default function ConductSurveyMobile() {
       <div className="min-h-screen bg-background p-4">
         <Card className="max-w-md mx-auto">
           <CardHeader>
-            <CardTitle>Mobile Survey</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Mobile Survey</CardTitle>
+              <Badge variant={isOnline ? "default" : "secondary"} className="gap-1">
+                {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+                {isOnline ? "Online" : "Offline"}
+              </Badge>
+            </div>
             <CardDescription>Select a project to start inspection</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -462,7 +761,13 @@ export default function ConductSurveyMobile() {
       {/* Header */}
       <div className="bg-card border-b px-4 py-3 sticky top-0 z-10">
         <div className="flex items-center justify-between mb-2">
-          <h1 className="font-semibold">Safety Inspection</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="font-semibold">Safety Inspection</h1>
+            <Badge variant={isOnline ? "default" : "secondary"} className="gap-1">
+              {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+              {isOnline ? "Online" : "Offline"}
+            </Badge>
+          </div>
           <Badge variant="outline">
             {currentSubsectionIndex + 1} / {subsections.length}
           </Badge>

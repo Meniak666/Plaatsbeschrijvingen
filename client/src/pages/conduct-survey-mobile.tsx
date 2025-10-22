@@ -1137,14 +1137,14 @@ export default function ConductSurveyMobile() {
             )}
 
             {currentResponse?.aiSuggestions && currentResponse.aiSuggestions.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 <p className="text-sm font-medium">AI Detected Issues (Select to Include):</p>
                 {currentResponse.aiSuggestions.map((violation, idx) => {
                   const isSelected = currentResponse.selectedAiSuggestionIndices.includes(idx);
                   return (
                     <div
                       key={idx}
-                      className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                      className={`p-4 rounded-lg border cursor-pointer transition-colors active:scale-[0.98] ${
                         isSelected ? 'bg-primary/10 border-primary' :
                         violation.severity === "critical" ? "bg-destructive/10 border-destructive" :
                         violation.severity === "high" ? "bg-orange-500/10 border-orange-500" :
@@ -1154,21 +1154,21 @@ export default function ConductSurveyMobile() {
                       onClick={() => toggleAiSuggestion(idx)}
                       data-testid={`ai-suggestion-${idx}`}
                     >
-                      <div className="flex items-start gap-3">
+                      <div className="flex items-start gap-4">
                         <Checkbox
                           checked={isSelected}
                           onCheckedChange={() => toggleAiSuggestion(idx)}
-                          className="mt-0.5"
+                          className="mt-1 h-5 w-5"
                           data-testid={`checkbox-ai-suggestion-${idx}`}
                         />
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-0">
                           <p className="font-medium text-sm">{violation.category}</p>
                           <p className="text-xs text-muted-foreground mt-1">{violation.description}</p>
                           {violation.suggestedText && (
                             <p className="text-xs font-medium mt-2 text-primary">"{violation.suggestedText}"</p>
                           )}
                         </div>
-                        <Badge variant="outline" className="text-xs">
+                        <Badge variant="outline" className="text-xs shrink-0">
                           {Math.round(violation.confidence * 100)}%
                         </Badge>
                       </div>

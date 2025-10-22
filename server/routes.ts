@@ -1217,6 +1217,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     aiIntroText: z.object({ nl: z.string(), fr: z.string() }).nullable().optional(),
     sitePhotoUrls: z.array(z.string()).default([]),
     findings: z.array(z.any()).default([]),
+    sitePhotosData: z.array(z.object({
+      photoUrl: z.string(),
+      aiPrediction: z.array(z.object({
+        category: z.string(),
+        description: z.any(), // Can be string or { nl: string, fr: string }
+        isPositive: z.boolean(),
+        severity: z.string().optional(),
+        confidence: z.number().optional(),
+      })),
+      selectedIndices: z.array(z.number()),
+      customViolations: z.array(z.string()),
+    })).optional(),
     notes: z.string().optional(),
   });
 
@@ -1264,6 +1276,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       console.log("[SURVEYS V2] Created survey:", survey.id);
+      
+      // Create AI feedback entries for each site photo
+      if (surveyData.sitePhotosData && surveyData.sitePhotosData.length > 0) {
+        const userId = (req as any).user?.id || null;
+        
+        for (const photoData of surveyData.sitePhotosData) {
+          // Determine feedback type based on user selections
+          let feedbackType: 'confirmation' | 'correction' | 'rejection' = 'confirmation';
+          
+          // If user selected different violations than AI predicted, it's a correction
+          const hasCustomViolations = photoData.customViolations.length > 0;
+          const selectedAllAIPredictions = photoData.selectedIndices.length === photoData.aiPrediction.length;
+          const selectedNoAIPredictions = photoData.selectedIndices.length === 0 && !hasCustomViolations;
+          
+          if (hasCustomViolations || (!selectedAllAIPredictions && !selectedNoAIPredictions)) {
+            feedbackType = 'correction';
+          } else if (selectedNoAIPredictions && photoData.aiPrediction.length > 0) {
+            feedbackType = 'rejection';
+          }
+          
+          // Create the feedback entry
+          await storage.createAiFeedback({
+            surveyId: survey.id,
+            subsectionId: null, // V2 surveys don't use templates
+            templateId: null,   // V2 surveys don't use templates
+            photoUrl: photoData.photoUrl,
+            aiPrediction: photoData.aiPrediction,
+            userCorrection: photoData.selectedIndices.map(idx => idx.toString()),
+            feedbackType,
+            userId,
+            notes: hasCustomViolations ? `Custom violations: ${photoData.customViolations.join(', ')}` : null,
+          });
+        }
+        
+        console.log("[SURVEYS V2] Created", surveyData.sitePhotosData.length, "AI feedback entries");
+      }
       
       res.status(201).json(survey);
     } catch (error) {

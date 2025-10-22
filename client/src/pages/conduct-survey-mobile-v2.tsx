@@ -756,17 +756,19 @@ export default function ConductSurveyMobileV2() {
 
   // Camera functions
   async function startCamera(target: 'global' | 'contractor' | 'site') {
+    console.log('[CAMERA] Starting camera for target:', target);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false,
       });
       
+      console.log('[CAMERA] Camera stream acquired successfully');
       streamRef.current = stream;
       setCameraTarget(target);
       setShowCamera(true);
     } catch (error: any) {
-      console.error("Camera error:", error);
+      console.error("[CAMERA] Camera error:", error);
       let description = "Unable to access camera. Please check permissions.";
       
       if (error.name === "NotAllowedError") {
@@ -802,12 +804,17 @@ export default function ConductSurveyMobileV2() {
   }
 
   async function capturePhoto() {
-    if (!videoRef.current || !canvasRef.current || !cameraTarget) return;
+    console.log('[CAMERA] capturePhoto called, target:', cameraTarget);
+    if (!videoRef.current || !canvasRef.current || !cameraTarget) {
+      console.error('[CAMERA] Missing refs:', { video: !!videoRef.current, canvas: !!canvasRef.current, target: cameraTarget });
+      return;
+    }
     
     const video = videoRef.current;
     const canvas = canvasRef.current;
     
     if (video.videoWidth === 0 || video.videoHeight === 0) {
+      console.error('[CAMERA] Video not ready:', { width: video.videoWidth, height: video.videoHeight });
       toast({
         title: "Camera Not Ready",
         description: "Please wait for the camera to fully load.",
@@ -816,16 +823,25 @@ export default function ConductSurveyMobileV2() {
       return;
     }
     
+    console.log('[CAMERA] Capturing photo from video:', { width: video.videoWidth, height: video.videoHeight });
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) {
+      console.error('[CAMERA] Failed to get canvas context');
+      return;
+    }
     
     ctx.drawImage(video, 0, 0);
+    console.log('[CAMERA] Image drawn to canvas, creating blob...');
     
     canvas.toBlob(async (blob) => {
-      if (!blob) return;
+      if (!blob) {
+        console.error('[CAMERA] Failed to create blob from canvas');
+        return;
+      }
+      console.log('[CAMERA] Blob created, size:', blob.size);
       
       stopCamera();
       
@@ -863,15 +879,19 @@ export default function ConductSurveyMobileV2() {
           }
           
           if (cameraTarget === 'global') {
+            console.log('[CAMERA] Setting global photo');
             setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
             // Trigger overview AI analysis when both photos are captured
             if (overview.contractorPhoto) {
+              console.log('[CAMERA] Both photos available, analyzing...');
               analyzeOverviewPhotos(photoData, overview.contractorPhoto, streetAddress);
             }
           } else {
+            console.log('[CAMERA] Setting contractor photo');
             setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
             // Trigger overview AI analysis when both photos are captured
             if (overview.globalPhoto) {
+              console.log('[CAMERA] Both photos available, analyzing...');
               analyzeOverviewPhotos(overview.globalPhoto, photoData, streetAddress);
             }
           }

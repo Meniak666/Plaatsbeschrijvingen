@@ -1,0 +1,662 @@
+import { useState, useRef, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { Camera, Check, X, Loader2, AlertCircle, ChevronRight, Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { SurveyTemplate, TemplateSubject, TemplateSubsection, TemplateText } from "@shared/schema";
+
+type Project = {
+  id: string;
+  name: string;
+  clientId: string;
+  client?: { templateId?: string };
+};
+
+interface SubsectionData {
+  id: string;
+  name: string;
+  weight: number;
+  texts: TemplateText[];
+}
+
+interface AIViolation {
+  category: string;
+  description: string;
+  severity: "low" | "medium" | "high" | "critical";
+  confidence: number;
+  suggestedText?: string;
+}
+
+interface AIAnalysisResult {
+  violations: AIViolation[];
+  summary: string;
+  hasViolations: boolean;
+}
+
+interface SubsectionResponse {
+  subsectionId: string;
+  photoUrl: string | null;
+  photoBlob: Blob | null;
+  aiSuggestions: AIViolation[];
+  selectedTextIds: string[];
+  notes: string;
+  status: string;
+}
+
+export default function ConductSurveyMobile() {
+  const { toast } = useToast();
+  const [, navigate] = useLocation();
+  const [selectedProject, setSelectedProject] = useState<string>("");
+  const [selectedTemplate, setSelectedTemplate] = useState<string>("");
+  const [currentSubsectionIndex, setCurrentSubsectionIndex] = useState(0);
+  const [subsections, setSubsections] = useState<SubsectionData[]>([]);
+  const [loadingSubsections, setLoadingSubsections] = useState(false);
+  const [responses, setResponses] = useState<Record<string, SubsectionResponse>>({});
+  const [showCamera, setShowCamera] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const { data: projects } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+  });
+
+  const { data: templates } = useQuery<SurveyTemplate[]>({
+    queryKey: ["/api/templates"],
+  });
+
+  const { data: subjects } = useQuery<TemplateSubject[]>({
+    queryKey: ["/api/templates", selectedTemplate, "subjects"],
+    enabled: !!selectedTemplate,
+  });
+
+  // Auto-select template when project changes
+  useEffect(() => {
+    if (selectedProject) {
+      const project = projects?.find(p => p.id === selectedProject);
+      if (project?.client?.templateId) {
+        setSelectedTemplate(project.client.templateId);
+      }
+    }
+  }, [selectedProject, projects]);
+
+  // Load all subsections when template is selected
+  useEffect(() => {
+    async function loadSubsections() {
+      if (!selectedTemplate || !subjects) return;
+      
+      setLoadingSubsections(true);
+      
+      try {
+        const allSubsections: SubsectionData[] = [];
+        
+        for (const subject of subjects) {
+          const subsectionsRes = await fetch(`/api/subjects/${subject.id}/subsections`);
+          
+          if (!subsectionsRes.ok) {
+            throw new Error(`Failed to fetch subsections: ${subsectionsRes.status}`);
+          }
+          
+          const subjectSubsections = await subsectionsRes.json();
+          
+          for (const subsection of subjectSubsections) {
+            const textsRes = await fetch(`/api/subsections/${subsection.id}/texts`);
+            
+            if (!textsRes.ok) {
+              throw new Error(`Failed to fetch texts: ${textsRes.status}`);
+            }
+            
+            const texts = await textsRes.json();
+            
+            allSubsections.push({
+              id: subsection.id,
+              name: subsection.name,
+              weight: subsection.weight,
+              texts: texts,
+            });
+          }
+        }
+        
+        setSubsections(allSubsections);
+        console.log(`[MOBILE] Loaded ${allSubsections.length} subsections`);
+      } catch (error) {
+        console.error("Error loading subsections:", error);
+        toast({
+          title: "Loading Error",
+          description: "Failed to load survey template. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setLoadingSubsections(false);
+      }
+    }
+    
+    loadSubsections();
+  }, [selectedTemplate, subjects]);
+
+  const currentSubsection = subsections[currentSubsectionIndex];
+  const currentResponse = currentSubsection ? responses[currentSubsection.id] : null;
+
+  // Start camera
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false,
+      });
+      
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        streamRef.current = stream;
+      }
+      setShowCamera(true);
+    } catch (error) {
+      console.error("Camera error:", error);
+      toast({
+        title: "Camera Error",
+        description: "Unable to access camera. Please check permissions.",
+        variant: "destructive",
+      });
+    }
+  }
+
+  // Stop camera
+  function stopCamera() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    setShowCamera(false);
+  }
+
+  // Capture photo and analyze
+  async function capturePhoto() {
+    if (!videoRef.current || !canvasRef.current || !currentSubsection) return;
+    
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    
+    ctx.drawImage(video, 0, 0);
+    
+    // Convert to blob
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      
+      // Create preview URL
+      const photoUrl = URL.createObjectURL(blob);
+      
+      // Stop camera
+      stopCamera();
+      
+      // Start AI analysis
+      setAnalyzing(true);
+      
+      try {
+        // Convert to base64 for AI
+        const reader = new FileReader();
+        reader.readAsDataURL(blob);
+        
+        reader.onloadend = async () => {
+          const base64 = (reader.result as string).split(",")[1];
+          
+          try {
+            const response = await apiRequest("POST", "/api/ai/analyze-photo", {
+              imageBase64: base64,
+              subsectionName: currentSubsection.name,
+            });
+            
+            const aiResult: AIAnalysisResult = await response.json();
+            
+            // Update response with photo and AI suggestions
+            setResponses(prev => ({
+              ...prev,
+              [currentSubsection.id]: {
+                subsectionId: currentSubsection.id,
+                photoUrl,
+                photoBlob: blob,
+                aiSuggestions: aiResult.violations,
+                selectedTextIds: [],
+                notes: aiResult.summary,
+                status: aiResult.hasViolations ? "warning" : "neutral",
+              },
+            }));
+            
+            toast({
+              title: "Photo Analyzed",
+              description: aiResult.hasViolations 
+                ? `Found ${aiResult.violations.length} potential issue(s)` 
+                : "No violations detected",
+            });
+          } catch (error) {
+            console.error("AI analysis error:", error);
+            toast({
+              title: "Analysis Warning",
+              description: "Photo saved but AI analysis failed. You can still continue.",
+              variant: "destructive",
+            });
+            
+            // Still save the photo
+            setResponses(prev => ({
+              ...prev,
+              [currentSubsection.id]: {
+                subsectionId: currentSubsection.id,
+                photoUrl,
+                photoBlob: blob,
+                aiSuggestions: [],
+                selectedTextIds: [],
+                notes: "",
+                status: "neutral",
+              },
+            }));
+          }
+          
+          setAnalyzing(false);
+        };
+      } catch (error) {
+        console.error("Capture error:", error);
+        setAnalyzing(false);
+      }
+    }, "image/jpeg", 0.9);
+  }
+
+  // Toggle text selection
+  function toggleText(textId: string) {
+    if (!currentSubsection) return;
+    
+    setResponses(prev => {
+      const current = prev[currentSubsection.id] || {
+        subsectionId: currentSubsection.id,
+        photoUrl: null,
+        photoBlob: null,
+        aiSuggestions: [],
+        selectedTextIds: [],
+        notes: "",
+        status: "neutral",
+      };
+      
+      const isSelected = current.selectedTextIds.includes(textId);
+      
+      return {
+        ...prev,
+        [currentSubsection.id]: {
+          ...current,
+          selectedTextIds: isSelected
+            ? current.selectedTextIds.filter(id => id !== textId)
+            : [...current.selectedTextIds, textId],
+        },
+      };
+    });
+  }
+
+  // Update notes
+  function updateNotes(notes: string) {
+    if (!currentSubsection) return;
+    
+    setResponses(prev => ({
+      ...prev,
+      [currentSubsection.id]: {
+        ...(prev[currentSubsection.id] || {
+          subsectionId: currentSubsection.id,
+          photoUrl: null,
+          photoBlob: null,
+          aiSuggestions: [],
+          selectedTextIds: [],
+          notes: "",
+          status: "neutral",
+        }),
+        notes,
+      },
+    }));
+  }
+
+  // Navigate subsections
+  function goToNext() {
+    if (currentSubsectionIndex < subsections.length - 1) {
+      setCurrentSubsectionIndex(prev => prev + 1);
+    } else {
+      // All done - submit survey
+      submitSurvey();
+    }
+  }
+
+  function goToPrevious() {
+    if (currentSubsectionIndex > 0) {
+      setCurrentSubsectionIndex(prev => prev - 1);
+    }
+  }
+
+  // Submit survey
+  async function submitSurvey() {
+    if (!selectedProject || !selectedTemplate) return;
+    
+    try {
+      // Create survey
+      const surveyRes = await apiRequest("POST", "/api/surveys", {
+        projectId: selectedProject,
+        templateId: selectedTemplate,
+        status: "completed",
+        conductedBy: "Mobile User", // TODO: Get from auth
+      });
+      
+      const survey = await surveyRes.json();
+      
+      // Upload photos and create responses
+      for (const response of Object.values(responses)) {
+        let photoUrls: string[] = [];
+        
+        if (response.photoBlob) {
+          const formData = new FormData();
+          formData.append("file", response.photoBlob, `${response.subsectionId}-${Date.now()}.jpg`);
+          
+          const uploadRes = await fetch("/api/upload", {
+            method: "POST",
+            body: formData,
+          });
+          
+          const uploadResult = await uploadRes.json();
+          photoUrls = [uploadResult.url];
+        }
+        
+        await apiRequest("POST", `/api/surveys/${survey.id}/subsection-responses`, {
+          subsectionId: response.subsectionId,
+          selectedTextIds: response.selectedTextIds,
+          notes: response.notes,
+          photoUrls,
+          status: response.status,
+        });
+      }
+      
+      toast({
+        title: "Survey Submitted",
+        description: "Safety inspection completed successfully",
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/surveys"] });
+      navigate("/surveys");
+    } catch (error) {
+      console.error("Submit error:", error);
+      toast({
+        title: "Submission Error",
+        description: "Failed to submit survey. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }
+
+  if (!selectedProject || !selectedTemplate) {
+    return (
+      <div className="min-h-screen bg-background p-4">
+        <Card className="max-w-md mx-auto">
+          <CardHeader>
+            <CardTitle>Mobile Survey</CardTitle>
+            <CardDescription>Select a project to start inspection</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Project</label>
+              <Select value={selectedProject} onValueChange={setSelectedProject}>
+                <SelectTrigger data-testid="select-project">
+                  <SelectValue placeholder="Choose project..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {projects?.map((project) => (
+                    <SelectItem key={project.id} value={project.id}>
+                      {project.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {selectedProject && !selectedTemplate && (
+              <p className="text-sm text-destructive">
+                <AlertCircle className="inline h-4 w-4 mr-1" />
+                This project has no template assigned
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (loadingSubsections || (selectedTemplate && subsections.length === 0 && !loadingSubsections)) {
+    return (
+      <div className="min-h-screen bg-background p-4 flex items-center justify-center">
+        {loadingSubsections ? (
+          <div className="text-center space-y-4">
+            <Loader2 className="h-8 w-8 animate-spin mx-auto" />
+            <p className="text-sm text-muted-foreground">Loading survey...</p>
+          </div>
+        ) : (
+          <Card className="max-w-md">
+            <CardContent className="pt-6">
+              <p className="text-center text-muted-foreground">No survey sections found for this template.</p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <div className="bg-card border-b px-4 py-3 sticky top-0 z-10">
+        <div className="flex items-center justify-between mb-2">
+          <h1 className="font-semibold">Safety Inspection</h1>
+          <Badge variant="outline">
+            {currentSubsectionIndex + 1} / {subsections.length}
+          </Badge>
+        </div>
+        <div className="h-1 bg-muted rounded-full overflow-hidden">
+          <div
+            className="h-full bg-primary transition-all"
+            style={{ width: `${((currentSubsectionIndex + 1) / subsections.length) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Camera View */}
+      {showCamera && (
+        <div className="fixed inset-0 bg-black z-50 flex flex-col">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            className="flex-1 object-cover"
+          />
+          <canvas ref={canvasRef} className="hidden" />
+          <div className="p-4 flex gap-2 justify-center bg-black/50">
+            <Button
+              size="lg"
+              variant="outline"
+              onClick={stopCamera}
+              data-testid="button-cancel-photo"
+            >
+              <X className="h-5 w-5 mr-2" />
+              Cancel
+            </Button>
+            <Button
+              size="lg"
+              onClick={capturePhoto}
+              data-testid="button-capture-photo"
+            >
+              <Camera className="h-5 w-5 mr-2" />
+              Capture
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="p-4 space-y-4 pb-24">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">{currentSubsection.name}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Photo Section */}
+            <div>
+              {currentResponse?.photoUrl ? (
+                <div className="space-y-2">
+                  <img
+                    src={currentResponse.photoUrl}
+                    alt="Captured"
+                    className="w-full rounded-lg"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={startCamera}
+                    className="w-full"
+                    data-testid="button-retake-photo"
+                  >
+                    <Camera className="h-4 w-4 mr-2" />
+                    Retake Photo
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  size="lg"
+                  onClick={startCamera}
+                  className="w-full h-32"
+                  data-testid="button-take-photo"
+                >
+                  <Camera className="h-8 w-8 mr-3" />
+                  Take Photo
+                </Button>
+              )}
+            </div>
+
+            {/* AI Analysis */}
+            {analyzing && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Analyzing photo with AI...
+              </div>
+            )}
+
+            {currentResponse?.aiSuggestions && currentResponse.aiSuggestions.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">AI Detected Issues:</p>
+                {currentResponse.aiSuggestions.map((violation, idx) => (
+                  <div
+                    key={idx}
+                    className={`p-3 rounded-lg border ${
+                      violation.severity === "critical" ? "bg-destructive/10 border-destructive" :
+                      violation.severity === "high" ? "bg-orange-500/10 border-orange-500" :
+                      violation.severity === "medium" ? "bg-yellow-500/10 border-yellow-500" :
+                      "bg-blue-500/10 border-blue-500"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{violation.category}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{violation.description}</p>
+                      </div>
+                      <Badge variant="outline" className="text-xs">
+                        {Math.round(violation.confidence * 100)}%
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Violation Selection */}
+            {currentSubsection.texts.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Select Violations:</p>
+                {currentSubsection.texts.map((text) => {
+                  const isSelected = currentResponse?.selectedTextIds.includes(text.id) || false;
+                  return (
+                    <button
+                      key={text.id}
+                      onClick={() => toggleText(text.id)}
+                      className={`w-full p-3 rounded-lg border text-left transition-colors ${
+                        isSelected
+                          ? "bg-primary/10 border-primary"
+                          : "bg-card border-border hover-elevate"
+                      }`}
+                      data-testid={`button-toggle-text-${text.id}`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <div className={`mt-0.5 ${isSelected ? "text-primary" : "text-muted-foreground"}`}>
+                          {isSelected ? <Check className="h-5 w-5" /> : <div className="h-5 w-5 rounded border-2" />}
+                        </div>
+                        <span className="flex-1 text-sm">{text.text}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Notes */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Notes</label>
+              <Textarea
+                value={currentResponse?.notes || ""}
+                onChange={(e) => updateNotes(e.target.value)}
+                placeholder="Add any additional observations..."
+                rows={3}
+                data-testid="textarea-notes"
+              />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Navigation Footer */}
+      <div className="fixed bottom-0 left-0 right-0 bg-card border-t p-4">
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={goToPrevious}
+            disabled={currentSubsectionIndex === 0}
+            className="flex-1"
+            data-testid="button-previous"
+          >
+            Previous
+          </Button>
+          <Button
+            onClick={goToNext}
+            className="flex-1"
+            data-testid="button-next"
+          >
+            {currentSubsectionIndex === subsections.length - 1 ? (
+              <>
+                <Save className="h-4 w-4 mr-2" />
+                Submit
+              </>
+            ) : (
+              <>
+                Next
+                <ChevronRight className="h-4 w-4 ml-2" />
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

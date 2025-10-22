@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
+import { analyzeSafetyPhoto } from "./ai-vision";
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
@@ -1134,6 +1135,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ url: fileUrl, filename: req.file.filename });
     } catch (error) {
       res.status(500).json({ error: "Failed to upload file" });
+    }
+  });
+
+  // AI Vision Analysis for Safety Photos
+  app.post("/api/ai/analyze-photo", async (req, res) => {
+    try {
+      const { imageBase64, subsectionName } = req.body;
+      
+      if (!imageBase64) {
+        return res.status(400).json({ error: "Image data is required" });
+      }
+      
+      console.log("[AI VISION] Analyzing photo", subsectionName ? `for ${subsectionName}` : "");
+      
+      const result = await analyzeSafetyPhoto(imageBase64, subsectionName);
+      
+      console.log("[AI VISION] Analysis complete:", {
+        hasViolations: result.hasViolations,
+        violationCount: result.violations.length
+      });
+      
+      res.json(result);
+    } catch (error) {
+      console.error("[AI VISION] Analysis failed:", error);
+      res.status(500).json({ 
+        error: "Failed to analyze photo",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
     }
   });
 

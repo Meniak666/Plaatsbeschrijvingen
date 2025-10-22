@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { 
   Calendar as CalendarIcon,
@@ -9,11 +9,22 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -52,6 +63,7 @@ type User = {
 
 export default function UserAgenda() {
   const { userId } = useParams<{ userId: string }>();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [editMode, setEditMode] = useState(false);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -59,6 +71,8 @@ export default function UserAgenda() {
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [routeInfo, setRouteInfo] = useState<{ distance: number; duration: number } | null>(null);
   const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set()); // Track expanded date sections
+  const [showMobileSurveyDialog, setShowMobileSurveyDialog] = useState(false);
+  const [selectedSurvey, setSelectedSurvey] = useState<ScheduledSurveyWithRelations | null>(null);
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, surveyStatus }: { id: string; surveyStatus: string | null }) =>
@@ -257,6 +271,20 @@ export default function UserAgenda() {
     return `${minutes}m`;
   };
 
+  const handleSurveyClick = (survey: ScheduledSurveyWithRelations) => {
+    // Don't open dialog in edit mode (for drag and drop)
+    if (editMode) return;
+    
+    setSelectedSurvey(survey);
+    setShowMobileSurveyDialog(true);
+  };
+
+  const handleOpenMobileSurvey = () => {
+    if (selectedSurvey?.project?.id) {
+      setLocation(`/surveys/mobile?projectId=${selectedSurvey.project.id}`);
+    }
+  };
+
   if (!userId) {
     return <div className="p-6">Invalid user ID</div>;
   }
@@ -349,8 +377,9 @@ export default function UserAgenda() {
                                   draggable={editMode}
                                   onDragStart={() => handleDragStart(globalIndex)}
                                   onDragOver={(e) => handleDragOver(e, globalIndex)}
-                                  className={`flex items-center gap-3 p-3 rounded-md border hover-elevate ${
-                                    editMode ? 'cursor-move' : 'cursor-default'
+                                  onClick={() => handleSurveyClick(survey)}
+                                  className={`flex items-center gap-3 p-3 rounded-md border hover-elevate active-elevate-2 ${
+                                    editMode ? 'cursor-move' : 'cursor-pointer'
                                   } ${getStatusColor(survey.surveyStatus)}`}
                                   data-testid={`agenda-survey-${survey.id}`}
                                 >
@@ -448,6 +477,48 @@ export default function UserAgenda() {
             </div>
           </DialogContent>
         </Dialog>
+
+        {/* Mobile Survey Confirmation Dialog */}
+        <AlertDialog open={showMobileSurveyDialog} onOpenChange={setShowMobileSurveyDialog}>
+          <AlertDialogContent data-testid="dialog-mobile-survey-confirm">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2">
+                <Smartphone className="h-5 w-5 text-primary" />
+                Conduct Survey on Mobile?
+              </AlertDialogTitle>
+              <AlertDialogDescription className="space-y-2">
+                <p>
+                  Open the mobile survey app for this project?
+                </p>
+                {selectedSurvey && (
+                  <div className="mt-3 p-3 bg-muted rounded-md space-y-1 text-sm">
+                    <div>
+                      <span className="font-medium">Project:</span> {selectedSurvey.project?.name || selectedSurvey.project?.number || 'N/A'}
+                    </div>
+                    <div>
+                      <span className="font-medium">Client:</span> {selectedSurvey.client?.name || selectedSurvey.client?.number || 'N/A'}
+                    </div>
+                    <div>
+                      <span className="font-medium">Address:</span> {selectedSurvey.project?.address || 'N/A'}
+                    </div>
+                    <div>
+                      <span className="font-medium">Date:</span> {format(new Date(selectedSurvey.scheduledDate), "MMMM d, yyyy")}
+                    </div>
+                  </div>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel data-testid="button-cancel-mobile-survey">Cancel</AlertDialogCancel>
+              <AlertDialogAction 
+                onClick={handleOpenMobileSurvey}
+                data-testid="button-open-mobile-survey"
+              >
+                Open Mobile Survey
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   );

@@ -181,6 +181,8 @@ export const surveySubsectionResponses = pgTable("survey_subsection_responses", 
   notes: text("notes"),
   photoUrls: text("photo_urls").array(),
   assignedContactId: varchar("assigned_contact_id").references(() => contacts.id, { onDelete: "set null" }),
+  aiSuggestions: jsonb("ai_suggestions"), // Array of {text: string, selected: boolean} - AI-generated violation text
+  customViolations: text("custom_violations").array(), // User-added custom violation text
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -210,6 +212,7 @@ export const surveys = pgTable("surveys", {
   score: numeric("score"),
   status: text("status").default("draft").notNull(),
   notes: text("notes"),
+  aiLanguage: text("ai_language").default("nl").notNull(), // 'nl' (Dutch) or 'fr' (French) for AI suggestions
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

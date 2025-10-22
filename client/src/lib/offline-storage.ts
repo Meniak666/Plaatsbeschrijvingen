@@ -7,11 +7,18 @@ interface SafetyProDB extends DBSchema {
       id: string;
       projectId: string;
       templateId: string;
+      aiLanguage: 'nl' | 'fr';
       currentSubsectionIndex: number;
       subsections: Array<{
         subsectionId: string;
         photos: string[];
         selectedTexts: string[];
+        selectedAiSuggestionIndices: number[];
+        aiSuggestions: Array<{
+          text: string;
+          selected: boolean;
+        }>;
+        customViolations: string[];
         notes: string;
       }>;
       timestamp: number;
@@ -34,14 +41,16 @@ let dbPromise: Promise<IDBPDatabase<SafetyProDB>> | null = null;
 
 export function getDB() {
   if (!dbPromise) {
-    dbPromise = openDB<SafetyProDB>('safetypro-offline', 1, {
-      upgrade(db) {
+    dbPromise = openDB<SafetyProDB>('safetypro-offline', 2, {
+      upgrade(db, oldVersion) {
         if (!db.objectStoreNames.contains('surveys')) {
           db.createObjectStore('surveys', { keyPath: 'id' });
         }
         if (!db.objectStoreNames.contains('photos')) {
           db.createObjectStore('photos', { keyPath: 'id' });
         }
+        // Version 2: Added AI language, AI suggestions, and custom violations fields
+        // Existing data will be compatible as these fields are optional in the upgrade
       },
     });
   }
@@ -52,11 +61,18 @@ export interface OfflineSurvey {
   id: string;
   projectId: string;
   templateId: string;
+  aiLanguage: 'nl' | 'fr';
   currentSubsectionIndex: number;
   subsections: Array<{
     subsectionId: string;
     photos: string[];
     selectedTexts: string[];
+    selectedAiSuggestionIndices: number[];
+    aiSuggestions: Array<{
+      text: string;
+      selected: boolean;
+    }>;
+    customViolations: string[];
     notes: string;
   }>;
   timestamp: number;

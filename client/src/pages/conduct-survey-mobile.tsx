@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, Check, X, Loader2, AlertCircle, ChevronRight, Save, WifiOff, Wifi, ThumbsUp, ThumbsDown } from "lucide-react";
+import { Camera, Check, X, Loader2, AlertCircle, ChevronRight, Save, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { SurveyTemplate, TemplateSubject, TemplateSubsection, TemplateText } from "@shared/schema";
@@ -61,6 +63,8 @@ interface SubsectionResponse {
   photoUrl: string | null;
   photoBlob: Blob | null;
   aiSuggestions: AIViolation[];
+  selectedAiSuggestionIndices: number[];
+  customViolations: string[];
   selectedTextIds: string[];
   notes: string;
   status: string;
@@ -81,6 +85,7 @@ export default function ConductSurveyMobile() {
   const [surveyDraftId, setSurveyDraftId] = useState<string | null>(null);
   const [aiFeedbackGiven, setAiFeedbackGiven] = useState<Record<string, boolean>>({});
   const [autoLoadingFromUrl, setAutoLoadingFromUrl] = useState(false);
+  const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr'>('nl'); // Dutch by default
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -220,6 +225,7 @@ export default function ConductSurveyMobile() {
             templateId: draft.templateId,
             status: "completed",
             conductedBy: "Mobile User", // TODO: Get from auth
+            aiLanguage: draft.aiLanguage || 'nl', // Use stored language preference or default to Dutch
           });
           
           const survey = await surveyRes.json();
@@ -261,13 +267,17 @@ export default function ConductSurveyMobile() {
               }
             }
             
-            // Create subsection response
+            // Create subsection response (backward compatible with old drafts)
+            const subsectionData = subsection as any;
             await apiRequest("POST", `/api/surveys/${survey.id}/subsection-responses`, {
               subsectionId: subsection.subsectionId,
               selectedTextIds: subsection.selectedTexts,
               notes: subsection.notes,
               photoUrls,
               status: "neutral",
+              // New fields (with defaults for backward compatibility)
+              aiSuggestions: subsectionData.aiSuggestions || undefined,
+              customViolations: subsectionData.customViolations || undefined,
             });
           }
           
@@ -392,6 +402,8 @@ export default function ConductSurveyMobile() {
           photoUrl: photoDataUrl,
           photoBlob,
           aiSuggestions: [],
+          selectedAiSuggestionIndices: [],
+          customViolations: [],
           selectedTextIds: subsection.selectedTexts,
           notes: subsection.notes,
           status: "neutral",
@@ -426,13 +438,23 @@ export default function ConductSurveyMobile() {
         id: surveyDraftId,
         projectId: selectedProject,
         templateId: selectedTemplate,
+        aiLanguage: aiLanguage,
         currentSubsectionIndex,
         subsections: subsections.map(sub => {
           const response = responses[sub.id];
+          // Prepare AI suggestions with selection metadata
+          const aiSuggestionsWithSelection = response?.aiSuggestions?.map((violation, idx) => ({
+            text: violation.suggestedText || violation.description,
+            selected: response.selectedAiSuggestionIndices.includes(idx),
+          })) || [];
+          
           return {
             subsectionId: sub.id,
             photos: response?.photoUrl ? [response.photoUrl] : [],
             selectedTexts: response?.selectedTextIds || [],
+            selectedAiSuggestionIndices: response?.selectedAiSuggestionIndices || [],
+            aiSuggestions: aiSuggestionsWithSelection,
+            customViolations: response?.customViolations || [],
             notes: response?.notes || "",
           };
         }),
@@ -445,7 +467,7 @@ export default function ConductSurveyMobile() {
     }, 1000); // Throttle to 1 second
     
     return () => clearTimeout(timeoutId);
-  }, [selectedProject, selectedTemplate, subsections, responses, surveyDraftId, currentSubsectionIndex]);
+  }, [selectedProject, selectedTemplate, subsections, responses, surveyDraftId, currentSubsectionIndex, aiLanguage]);
 
   const currentSubsection = subsections[currentSubsectionIndex];
   const currentResponse = currentSubsection ? responses[currentSubsection.id] : null;
@@ -576,6 +598,7 @@ export default function ConductSurveyMobile() {
             const response = await apiRequest("POST", "/api/ai/analyze-photo", {
               imageBase64: base64,
               subsectionName: currentSubsection.name,
+              language: aiLanguage, // Pass selected language to AI
             });
             
             const aiResult: AIAnalysisResult = await response.json();
@@ -588,6 +611,8 @@ export default function ConductSurveyMobile() {
                 photoUrl,
                 photoBlob: blob,
                 aiSuggestions: aiResult.violations,
+                selectedAiSuggestionIndices: [],
+                customViolations: [],
                 selectedTextIds: [],
                 notes: aiResult.summary,
                 status: aiResult.hasViolations ? "warning" : "neutral",
@@ -616,6 +641,8 @@ export default function ConductSurveyMobile() {
                 photoUrl,
                 photoBlob: blob,
                 aiSuggestions: [],
+                selectedAiSuggestionIndices: [],
+                customViolations: [],
                 selectedTextIds: [],
                 notes: "",
                 status: "neutral",
@@ -642,6 +669,8 @@ export default function ConductSurveyMobile() {
         photoUrl: null,
         photoBlob: null,
         aiSuggestions: [],
+        selectedAiSuggestionIndices: [],
+        customViolations: [],
         selectedTextIds: [],
         notes: "",
         status: "neutral",
@@ -660,6 +689,82 @@ export default function ConductSurveyMobile() {
       };
     });
   }
+  
+  // Toggle AI suggestion selection
+  function toggleAiSuggestion(index: number) {
+    if (!currentSubsection) return;
+    
+    setResponses(prev => {
+      const current = prev[currentSubsection.id] || {
+        subsectionId: currentSubsection.id,
+        photoUrl: null,
+        photoBlob: null,
+        aiSuggestions: [],
+        selectedAiSuggestionIndices: [],
+        customViolations: [],
+        selectedTextIds: [],
+        notes: "",
+        status: "neutral",
+      };
+      
+      const isSelected = current.selectedAiSuggestionIndices.includes(index);
+      
+      return {
+        ...prev,
+        [currentSubsection.id]: {
+          ...current,
+          selectedAiSuggestionIndices: isSelected
+            ? current.selectedAiSuggestionIndices.filter(i => i !== index)
+            : [...current.selectedAiSuggestionIndices, index],
+        },
+      };
+    });
+  }
+  
+  // Add custom violation text
+  function addCustomViolation(text: string) {
+    if (!currentSubsection || !text.trim()) return;
+    
+    setResponses(prev => {
+      const current = prev[currentSubsection.id] || {
+        subsectionId: currentSubsection.id,
+        photoUrl: null,
+        photoBlob: null,
+        aiSuggestions: [],
+        selectedAiSuggestionIndices: [],
+        customViolations: [],
+        selectedTextIds: [],
+        notes: "",
+        status: "neutral",
+      };
+      
+      return {
+        ...prev,
+        [currentSubsection.id]: {
+          ...current,
+          customViolations: [...current.customViolations, text.trim()],
+        },
+      };
+    });
+  }
+  
+  // Remove custom violation
+  function removeCustomViolation(index: number) {
+    if (!currentSubsection) return;
+    
+    setResponses(prev => {
+      const current = prev[currentSubsection.id];
+      if (!current) return prev;
+      
+      return {
+        ...prev,
+        [currentSubsection.id]: {
+          ...current,
+          customViolations: current.customViolations.filter((_, i) => i !== index),
+        },
+      };
+    });
+  }
 
   // Update notes
   function updateNotes(notes: string) {
@@ -673,6 +778,8 @@ export default function ConductSurveyMobile() {
           photoUrl: null,
           photoBlob: null,
           aiSuggestions: [],
+          selectedAiSuggestionIndices: [],
+          customViolations: [],
           selectedTextIds: [],
           notes: "",
           status: "neutral",
@@ -696,14 +803,23 @@ export default function ConductSurveyMobile() {
     }
     
     try {
+      // Create detailed feedback about which AI suggestions were accepted
+      const aiPredictionWithSelection = currentResponse.aiSuggestions.map((violation, idx) => ({
+        ...violation,
+        wasSelected: currentResponse.selectedAiSuggestionIndices.includes(idx),
+      }));
+      
       await apiRequest("POST", "/api/ai-feedback", {
         subsectionId: currentSubsection.id,
         templateId: selectedTemplate,
         photoUrl: currentResponse.photoUrl || "",
-        aiPrediction: currentResponse.aiSuggestions,
-        userCorrection: currentResponse.selectedTextIds,
+        aiPrediction: aiPredictionWithSelection,
+        userCorrection: [
+          ...currentResponse.selectedTextIds, // Template text IDs
+          ...currentResponse.customViolations, // Custom violation text
+        ],
         feedbackType,
-        notes: `User ${feedbackType} for AI suggestions`,
+        notes: `User ${feedbackType} for AI suggestions. Selected ${currentResponse.selectedAiSuggestionIndices.length}/${currentResponse.aiSuggestions.length} AI suggestions, added ${currentResponse.customViolations.length} custom violations`,
       });
       
       // Mark as feedback given for this subsection
@@ -746,6 +862,7 @@ export default function ConductSurveyMobile() {
         templateId: selectedTemplate,
         status: "completed",
         conductedBy: "Mobile User", // TODO: Get from auth
+        aiLanguage: aiLanguage, // Store selected language preference
       });
       
       const survey = await surveyRes.json();
@@ -767,12 +884,23 @@ export default function ConductSurveyMobile() {
           photoUrls = [uploadResult.url];
         }
         
+        // Prepare AI suggestions (only selected ones) for storage
+        const selectedAiSuggestions = response.selectedAiSuggestionIndices
+          .map(idx => response.aiSuggestions[idx])
+          .filter(Boolean)
+          .map(violation => ({
+            text: violation.suggestedText || violation.description,
+            selected: true
+          }));
+        
         await apiRequest("POST", `/api/surveys/${survey.id}/subsection-responses`, {
           subsectionId: response.subsectionId,
           selectedTextIds: response.selectedTextIds,
           notes: response.notes,
           photoUrls,
           status: response.status,
+          aiSuggestions: selectedAiSuggestions.length > 0 ? selectedAiSuggestions : undefined,
+          customViolations: response.customViolations.length > 0 ? response.customViolations : undefined,
         });
       }
       
@@ -890,9 +1018,35 @@ export default function ConductSurveyMobile() {
               {isOnline ? "Online" : "Offline"}
             </Badge>
           </div>
-          <Badge variant="outline">
-            {currentSubsectionIndex + 1} / {subsections.length}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <div className="flex bg-muted rounded-md p-0.5">
+              <button
+                onClick={() => setAiLanguage('nl')}
+                className={`px-2 py-1 text-xs font-medium rounded transition-colors ${
+                  aiLanguage === 'nl'
+                    ? 'bg-background shadow-sm'
+                    : 'hover:bg-background/50'
+                }`}
+                data-testid="button-language-nl"
+              >
+                NL
+              </button>
+              <button
+                onClick={() => setAiLanguage('fr')}
+                className={`px-2 py-1 text-xs font-medium rounded transition-colors ${
+                  aiLanguage === 'fr'
+                    ? 'bg-background shadow-sm'
+                    : 'hover:bg-background/50'
+                }`}
+                data-testid="button-language-fr"
+              >
+                FR
+              </button>
+            </div>
+            <Badge variant="outline">
+              {currentSubsectionIndex + 1} / {subsections.length}
+            </Badge>
+          </div>
         </div>
         <div className="h-1 bg-muted rounded-full overflow-hidden">
           <div
@@ -984,28 +1138,43 @@ export default function ConductSurveyMobile() {
 
             {currentResponse?.aiSuggestions && currentResponse.aiSuggestions.length > 0 && (
               <div className="space-y-2">
-                <p className="text-sm font-medium">AI Detected Issues:</p>
-                {currentResponse.aiSuggestions.map((violation, idx) => (
-                  <div
-                    key={idx}
-                    className={`p-3 rounded-lg border ${
-                      violation.severity === "critical" ? "bg-destructive/10 border-destructive" :
-                      violation.severity === "high" ? "bg-orange-500/10 border-orange-500" :
-                      violation.severity === "medium" ? "bg-yellow-500/10 border-yellow-500" :
-                      "bg-blue-500/10 border-blue-500"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1">
-                        <p className="font-medium text-sm">{violation.category}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{violation.description}</p>
+                <p className="text-sm font-medium">AI Detected Issues (Select to Include):</p>
+                {currentResponse.aiSuggestions.map((violation, idx) => {
+                  const isSelected = currentResponse.selectedAiSuggestionIndices.includes(idx);
+                  return (
+                    <div
+                      key={idx}
+                      className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                        isSelected ? 'bg-primary/10 border-primary' :
+                        violation.severity === "critical" ? "bg-destructive/10 border-destructive" :
+                        violation.severity === "high" ? "bg-orange-500/10 border-orange-500" :
+                        violation.severity === "medium" ? "bg-yellow-500/10 border-yellow-500" :
+                        "bg-blue-500/10 border-blue-500"
+                      }`}
+                      onClick={() => toggleAiSuggestion(idx)}
+                      data-testid={`ai-suggestion-${idx}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => toggleAiSuggestion(idx)}
+                          className="mt-0.5"
+                          data-testid={`checkbox-ai-suggestion-${idx}`}
+                        />
+                        <div className="flex-1">
+                          <p className="font-medium text-sm">{violation.category}</p>
+                          <p className="text-xs text-muted-foreground mt-1">{violation.description}</p>
+                          {violation.suggestedText && (
+                            <p className="text-xs font-medium mt-2 text-primary">"{violation.suggestedText}"</p>
+                          )}
+                        </div>
+                        <Badge variant="outline" className="text-xs">
+                          {Math.round(violation.confidence * 100)}%
+                        </Badge>
                       </div>
-                      <Badge variant="outline" className="text-xs">
-                        {Math.round(violation.confidence * 100)}%
-                      </Badge>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 
                 {/* AI Feedback - Help improve AI accuracy */}
                 {!aiFeedbackGiven[currentSubsection.id] && (
@@ -1084,6 +1253,57 @@ export default function ConductSurveyMobile() {
                 })}
               </div>
             )}
+
+            {/* Custom Violations */}
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Custom Violations</p>
+              {currentResponse?.customViolations && currentResponse.customViolations.length > 0 && (
+                <div className="space-y-2">
+                  {currentResponse.customViolations.map((customText, idx) => (
+                    <div key={idx} className="flex items-start gap-2 p-2 bg-muted rounded-lg">
+                      <Check className="h-4 w-4 text-primary mt-0.5" />
+                      <span className="flex-1 text-sm">{customText}</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeCustomViolation(idx)}
+                        className="h-6 w-6 p-0"
+                        data-testid={`button-remove-custom-violation-${idx}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-2">
+                <Input
+                  id="custom-violation-input"
+                  placeholder="Add custom violation text..."
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && e.currentTarget.value.trim()) {
+                      addCustomViolation(e.currentTarget.value);
+                      e.currentTarget.value = '';
+                    }
+                  }}
+                  data-testid="input-custom-violation"
+                />
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => {
+                    const input = document.getElementById('custom-violation-input') as HTMLInputElement;
+                    if (input && input.value.trim()) {
+                      addCustomViolation(input.value);
+                      input.value = '';
+                    }
+                  }}
+                  data-testid="button-add-custom-violation"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
 
             {/* Notes */}
             <div className="space-y-2">

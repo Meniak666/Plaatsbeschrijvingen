@@ -21,9 +21,14 @@ export interface ViolationAnalysisResult {
 
 export async function analyzeSafetyPhoto(
   imageBase64: string,
-  subsectionName?: string
+  subsectionName?: string,
+  language: 'nl' | 'fr' = 'nl'
 ): Promise<ViolationAnalysisResult> {
   try {
+    const languageInstructions = language === 'nl' 
+      ? 'Provide all text in Dutch (Nederlands). Use clear, professional safety terminology.'
+      : 'Provide all text in French (Français). Use clear, professional safety terminology.';
+
     const prompt = `You are a construction safety inspector AI. Analyze this photo for safety violations.
 
 ${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
@@ -37,18 +42,20 @@ Look for common safety violations such as:
 - Equipment issues: damaged tools, improper storage
 - Fire safety: blocked exits, improper storage of flammable materials
 
+IMPORTANT: ${languageInstructions}
+
 Return your analysis as a JSON object with this structure:
 {
   "violations": [
     {
       "category": "PPE" | "Fall Hazard" | "Trench Safety" | "Electrical" | "Housekeeping" | "Equipment" | "Fire Safety" | "Other",
-      "description": "Detailed description of the violation",
+      "description": "Detailed description of the violation in ${language === 'nl' ? 'Dutch' : 'French'}",
       "severity": "low" | "medium" | "high" | "critical",
       "confidence": 0.0-1.0,
-      "suggestedText": "Brief text suitable for a safety report checkbox"
+      "suggestedText": "Brief text in ${language === 'nl' ? 'Dutch' : 'French'} suitable for a safety report"
     }
   ],
-  "summary": "Overall summary of the photo",
+  "summary": "Overall summary in ${language === 'nl' ? 'Dutch' : 'French'}",
   "hasViolations": true/false
 }
 

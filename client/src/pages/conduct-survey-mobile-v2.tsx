@@ -348,21 +348,52 @@ export default function ConductSurveyMobileV2() {
       let contractorPhotoUrl: string | undefined;
       const sitePhotoUrls: string[] = [];
       
+      // Helper function to convert dataUrl to blob if needed
+      const ensureBlob = async (photo: PhotoData): Promise<Blob> => {
+        console.log('[UPLOAD] ensureBlob called with photo:', { id: photo.id, hasBlob: !!photo.blob, hasUrl: !!photo.url, blobType: photo.blob?.constructor?.name });
+        
+        if (photo.blob && photo.blob instanceof Blob) {
+          console.log('[UPLOAD] Using existing blob, size:', photo.blob.size);
+          return photo.blob;
+        }
+        
+        // If blob is missing, try to create from URL
+        if (photo.url) {
+          console.log('[UPLOAD] Converting from URL:', photo.url.substring(0, 50));
+          const fetchedBlob = await (await fetch(photo.url)).blob();
+          console.log('[UPLOAD] Converted blob size:', fetchedBlob.size);
+          return fetchedBlob;
+        }
+        
+        console.error('[UPLOAD] Photo has no blob or URL!', photo);
+        throw new Error("Photo has no blob or dataUrl");
+      };
+      
       // Upload overview photos
       if (overview.globalPhoto) {
+        const blob = await ensureBlob(overview.globalPhoto);
         const formData = new FormData();
-        formData.append('file', overview.globalPhoto.blob, `global-${Date.now()}.jpg`);
+        const filename = `global-${Date.now()}.jpg`;
+        formData.append('file', blob, filename);
+        console.log('[UPLOAD] Uploading global photo, blob size:', blob.size, 'filename:', filename);
         const response = await apiRequest('POST', '/api/upload', formData);
+        console.log('[UPLOAD] Global photo response status:', response.status);
         const result = await response.json();
         globalPhotoUrl = result.url;
+        console.log('[UPLOAD] Global photo URL:', globalPhotoUrl);
       }
       
       if (overview.contractorPhoto) {
+        const blob = await ensureBlob(overview.contractorPhoto);
         const formData = new FormData();
-        formData.append('file', overview.contractorPhoto.blob, `contractor-${Date.now()}.jpg`);
+        const filename = `contractor-${Date.now()}.jpg`;
+        formData.append('file', blob, filename);
+        console.log('[UPLOAD] Uploading contractor photo, blob size:', blob.size, 'filename:', filename);
         const response = await apiRequest('POST', '/api/upload', formData);
+        console.log('[UPLOAD] Contractor photo response status:', response.status);
         const result = await response.json();
         contractorPhotoUrl = result.url;
+        console.log('[UPLOAD] Contractor photo URL:', contractorPhotoUrl);
       }
       
       // Guard: Require both overview photos
@@ -373,8 +404,9 @@ export default function ConductSurveyMobileV2() {
       // Upload site photos
       for (let i = 0; i < sitePhotos.length; i++) {
         const photo = sitePhotos[i];
+        const blob = await ensureBlob(photo);
         const formData = new FormData();
-        formData.append('file', photo.blob, `site-${i + 1}-${Date.now()}.jpg`);
+        formData.append('file', blob, `site-${i + 1}-${Date.now()}.jpg`);
         const response = await apiRequest('POST', '/api/upload', formData);
         const result = await response.json();
         sitePhotoUrls.push(result.url);

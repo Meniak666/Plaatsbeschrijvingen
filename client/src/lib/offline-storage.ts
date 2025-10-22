@@ -227,6 +227,7 @@ export interface OfflinePhotoV2 {
     isPositive?: boolean;
   }>;
   selectedViolationIndices: number[];
+  autoSelectedIndices?: number[]; // Optional for backwards compatibility
   customViolations: string[];
   timestamp: number;
 }

@@ -1371,6 +1371,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get AI training accuracy by category and sentiment
+  app.get("/api/ai/training-accuracy", async (req, res) => {
+    try {
+      const trainingExamples = await storage.getAiTraining();
+
+      // Simplified accuracy calculation based on training examples count
+      // For now, if there are 3+ training examples for a category/sentiment, consider it 100% trained
+      const accuracyMap: Record<string, number> = {};
+      
+      // Group training examples by category and sentiment
+      const trainingGroups: Record<string, typeof trainingExamples> = {};
+      trainingExamples.forEach((example) => {
+        const key = `${example.category}:${example.isGoodPractice}`;
+        if (!trainingGroups[key]) {
+          trainingGroups[key] = [];
+        }
+        trainingGroups[key].push(example);
+      });
+
+      // Calculate accuracy based on number of training examples
+      // 3+ examples = 100% (fully trained)
+      // 2 examples = 66%
+      // 1 example = 33%
+      // 0 examples = 0%
+      Object.entries(trainingGroups).forEach(([key, examples]) => {
+        const count = examples.length;
+        if (count >= 3) {
+          accuracyMap[key] = 100;
+        } else if (count === 2) {
+          accuracyMap[key] = 66;
+        } else if (count === 1) {
+          accuracyMap[key] = 33;
+        } else {
+          accuracyMap[key] = 0;
+        }
+      });
+
+      res.json(accuracyMap);
+    } catch (error) {
+      console.error("[AI] Failed to calculate training accuracy:", error);
+      res.status(500).json({ error: "Failed to calculate training accuracy" });
+    }
+  });
+
   // Get V2 Survey report context (for preview page)
   app.get("/api/surveys-v2/:id/report-context", async (req, res) => {
     try {

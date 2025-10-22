@@ -51,6 +51,7 @@ interface PhotoData {
   aiAnalyzing: boolean;
   aiViolations: AIViolation[];
   selectedViolationIndices: number[];
+  autoSelectedIndices: number[]; // Findings auto-selected by AI (100% trained)
   customViolations: string[];
 }
 
@@ -241,6 +242,7 @@ export default function ConductSurveyMobileV2() {
                 aiAnalyzing: false,
                 aiViolations: [],
                 selectedViolationIndices: [],
+                autoSelectedIndices: [],
                 customViolations: [],
               },
             }));
@@ -260,6 +262,7 @@ export default function ConductSurveyMobileV2() {
                 aiAnalyzing: false,
                 aiViolations: [],
                 selectedViolationIndices: [],
+                autoSelectedIndices: [],
                 customViolations: [],
               },
             }));
@@ -286,6 +289,7 @@ export default function ConductSurveyMobileV2() {
               aiAnalyzing: false,
               aiViolations: photo.aiViolations as AIViolation[],
               selectedViolationIndices: photo.selectedViolationIndices,
+              autoSelectedIndices: photo.autoSelectedIndices || [],
               customViolations: photo.customViolations,
             });
           }
@@ -365,6 +369,7 @@ export default function ConductSurveyMobileV2() {
               isPositive: v.isPositive,
             })),
             selectedViolationIndices: sitePhoto.selectedViolationIndices,
+            autoSelectedIndices: sitePhoto.autoSelectedIndices,
             customViolations: sitePhoto.customViolations,
             timestamp: Date.now(),
           });
@@ -739,6 +744,17 @@ export default function ConductSurveyMobileV2() {
       // Get language for AI
       const lang = aiLanguage === 'both' ? 'nl' : aiLanguage;
       
+      // Fetch training accuracy if online
+      let trainingAccuracy: Record<string, number> = {};
+      if (isOnline) {
+        try {
+          const accuracyResponse = await apiRequest("GET", "/api/ai/training-accuracy");
+          trainingAccuracy = await accuracyResponse.json();
+        } catch (err) {
+          console.warn("Failed to fetch training accuracy, continuing without auto-selection", err);
+        }
+      }
+      
       // Analyze with AI
       const response = await apiRequest("POST", "/api/ai/analyze-photo", {
         imageBase64: base64,
@@ -748,13 +764,18 @@ export default function ConductSurveyMobileV2() {
       
       const result: AIAnalysisResult = await response.json();
       
-      // Auto-select hazards that have been thumbs-upped 5+ times
+      // Auto-select findings with 100% training accuracy
       const autoSelectedIndices: number[] = [];
+      const manualSelectedIndices: number[] = [];
+      
       result.violations.forEach((violation, idx) => {
         const category = getStringValue(violation.category, lang);
-        const description = getStringValue(violation.description, lang);
-        const hazardKey = `${category}-${description.substring(0, 50)}`;
-        if ((hazardLearning[hazardKey] || 0) >= 5) {
+        const isPositive = violation.isPositive || false;
+        const accuracyKey = `${category}:${isPositive}`;
+        const accuracy = trainingAccuracy[accuracyKey] || 0;
+        
+        if (accuracy >= 100) {
+          // Auto-select if 100% trained
           autoSelectedIndices.push(idx);
         }
       });
@@ -765,14 +786,21 @@ export default function ConductSurveyMobileV2() {
           ...p,
           aiAnalyzing: false,
           aiViolations: result.violations,
-          selectedViolationIndices: autoSelectedIndices,
+          selectedViolationIndices: autoSelectedIndices, // Start with auto-selected ones
+          autoSelectedIndices: autoSelectedIndices, // Track which were auto-selected
         } : p
       ));
+      
+      const autoSelectedCount = autoSelectedIndices.length;
+      const totalCount = result.violations.length;
+      const manualCount = totalCount - autoSelectedCount;
       
       toast({
         title: "AI Analysis Complete",
         description: result.hasViolations 
-          ? `Found ${result.violations.length} finding(s)` 
+          ? autoSelectedCount > 0
+            ? `Found ${totalCount} finding(s) - ${autoSelectedCount} auto-selected, ${manualCount} need review`
+            : `Found ${totalCount} finding(s) - review and confirm each one`
           : "No issues detected",
       });
     } catch (error) {
@@ -1048,6 +1076,7 @@ export default function ConductSurveyMobileV2() {
           aiAnalyzing: false,
           aiViolations: [],
           selectedViolationIndices: [],
+          autoSelectedIndices: [],
           customViolations: [],
         };
         
@@ -1144,6 +1173,7 @@ export default function ConductSurveyMobileV2() {
         aiAnalyzing: false,
         aiViolations: [],
         selectedViolationIndices: [],
+        autoSelectedIndices: [],
         customViolations: [],
       };
       
@@ -1425,6 +1455,7 @@ export default function ConductSurveyMobileV2() {
                       <p className="text-sm font-medium">AI Detected Findings:</p>
                       {photo.aiViolations.map((violation, violationIndex) => {
                         const isSelected = photo.selectedViolationIndices.includes(violationIndex);
+                        const isAutoSelected = photo.autoSelectedIndices.includes(violationIndex);
                         const isPositive = violation.isPositive;
                         
                         return (
@@ -1437,28 +1468,42 @@ export default function ConductSurveyMobileV2() {
                             }`}
                           >
                             <div className="flex items-start gap-2">
-                              <Checkbox
-                                checked={isSelected}
-                                onCheckedChange={() => toggleViolation(photoIndex, violationIndex)}
-                                className="mt-1"
-                                data-testid={`checkbox-violation-${photoIndex}-${violationIndex}`}
-                              />
+                              {!isAutoSelected && (
+                                <Checkbox
+                                  checked={isSelected}
+                                  onCheckedChange={() => toggleViolation(photoIndex, violationIndex)}
+                                  className="mt-1"
+                                  data-testid={`checkbox-violation-${photoIndex}-${violationIndex}`}
+                                />
+                              )}
+                              {isAutoSelected && (
+                                <div className="mt-1 flex items-center justify-center w-4 h-4 rounded-sm bg-primary text-primary-foreground">
+                                  <Check className="w-3 h-3" />
+                                </div>
+                              )}
                               <div className="flex-1 space-y-1">
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="flex-1">
-                                    <p className={`text-xs font-semibold ${
-                                      isPositive ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'
-                                    }`}>
-                                      {aiLanguage === 'both' ? (
-                                        <>
-                                          🇳🇱 {getStringValue(violation.category, 'nl')}
-                                          <br />
-                                          🇫🇷 {getStringValue(violation.category, 'fr')}
-                                        </>
-                                      ) : (
-                                        getStringValue(violation.category, aiLanguage === 'fr' ? 'fr' : 'nl')
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <p className={`text-xs font-semibold ${
+                                        isPositive ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'
+                                      }`}>
+                                        {aiLanguage === 'both' ? (
+                                          <>
+                                            🇳🇱 {getStringValue(violation.category, 'nl')}
+                                            <br />
+                                            🇫🇷 {getStringValue(violation.category, 'fr')}
+                                          </>
+                                        ) : (
+                                          getStringValue(violation.category, aiLanguage === 'fr' ? 'fr' : 'nl')
+                                        )}
+                                      </p>
+                                      {isAutoSelected && (
+                                        <Badge variant="secondary" className="text-xs">
+                                          Auto-selected
+                                        </Badge>
                                       )}
-                                    </p>
+                                    </div>
                                     <p className="text-sm mt-1">
                                       {aiLanguage === 'both' ? (
                                         <>

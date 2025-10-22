@@ -3,6 +3,14 @@
 ## Overview
 SafetyPro is a comprehensive client safety survey management application designed to streamline safety inspections and reporting. It provides a robust system for managing clients, projects, contacts, and hierarchical survey templates. Key capabilities include weighted scoring, document generation, automated reporting, granular user permissions, and a mobile Progressive Web App (PWA) with AI-powered safety violation detection, offering a complete solution for safety professionals.
 
+## Recent Changes (October 22, 2025)
+- **PDF Report Generation Fixes:**
+  - Fixed logo and site images not loading in PDFs by converting relative URLs to absolute URLs for Puppeteer
+  - Implemented comprehensive fallback logic for site images (settings → content → reportData)
+  - Fixed V2 survey data rendering in PDF reports to show actual findings instead of placeholders
+  - Fixed company info spacing using div elements with proper margins
+  - Extended ReportDataContext type to include siteImage, globalPhotoUrl, and contractorPhotoUrl fields
+
 ## User Preferences
 I prefer clear and concise communication. When explaining technical concepts, please use simple language and avoid excessive jargon. I value an iterative development approach, where we can build features incrementally and gather feedback. Please ask before making any major architectural changes or significant modifications to existing features. Ensure all new features are thoroughly tested. I prefer detailed explanations for complex issues or decisions. Do not make changes to the `shared/` folder unless explicitly instructed.
 

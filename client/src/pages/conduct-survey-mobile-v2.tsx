@@ -560,6 +560,20 @@ export default function ConductSurveyMobileV2() {
         return [...selectedViolations, ...customObs];
       }).flat();
       
+      // Prepare complete AI prediction data for feedback creation
+      const sitePhotosData = sitePhotos.map((photo, photoIndex) => ({
+        photoUrl: sitePhotoUrls[photoIndex],
+        aiPrediction: photo.aiViolations.map((v) => ({
+          category: v.category,
+          description: v.description,
+          isPositive: v.isPositive || false,
+          severity: v.severity,
+          confidence: v.confidence || 0.8,
+        })),
+        selectedIndices: photo.selectedViolationIndices,
+        customViolations: photo.customViolations,
+      }));
+      
       // Get client ID from project
       const project = projects?.find(p => p.id === selectedProject);
       
@@ -573,6 +587,7 @@ export default function ConductSurveyMobileV2() {
         aiIntroText: overview.aiIntroText,
         sitePhotoUrls,
         findings: findingsData,
+        sitePhotosData,
         notes: surveyNotes,
       });
       

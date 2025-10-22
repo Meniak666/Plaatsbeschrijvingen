@@ -362,9 +362,9 @@ export default function ReportTemplates() {
                 <CardContent className="space-y-3">
                   <div className="flex items-center gap-2 text-sm">
                     <Badge variant="outline">
-                      {template.defaultLocale?.toUpperCase() || 'EN'}
+                      {(template.defaultLocale || 'en').toUpperCase()}
                     </Badge>
-                    {template.allowedVariables && Array.isArray(template.allowedVariables) && template.allowedVariables.length > 0 && (
+                    {Array.isArray(template.allowedVariables) && template.allowedVariables.length > 0 && (
                       <span className="text-muted-foreground text-xs">
                         {template.allowedVariables.length} {template.allowedVariables.length === 1 ? 'variable' : 'variables'}
                       </span>

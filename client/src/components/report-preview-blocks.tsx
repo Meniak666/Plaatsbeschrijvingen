@@ -240,9 +240,16 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
   
   const contacts = reportData?.contacts || [];
   
+  console.log('[CONTACTS BLOCK] contacts:', contacts, 'settings:', settings);
+  
   if (contacts.length === 0) {
     return <div className="text-muted-foreground italic">No contacts available</div>;
   }
+  
+  // Default to showing all fields if not explicitly set to false
+  const showRole = settings.showRole !== false;
+  const showEmail = settings.showEmail !== false;
+  const showPhone = settings.showPhone !== false;
   
   return (
     <div className="space-y-3">
@@ -251,16 +258,16 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
         {contacts.map((contact: any, idx: number) => (
           <div key={idx} className="space-y-1 pb-2 border-b border-border last:border-0">
             <div className="font-medium">{contact.name}</div>
-            {settings.showRole && contact.role && (
+            {showRole && contact.role && (
               <div className="text-sm text-muted-foreground">{contact.role}</div>
             )}
-            {settings.showEmail && contact.email && (
+            {showEmail && contact.email && (
               <div className="flex items-center gap-2 text-sm">
                 <Mail className="w-3 h-3 text-muted-foreground" />
                 <span>{contact.email}</span>
               </div>
             )}
-            {settings.showPhone && contact.phone && (
+            {showPhone && contact.phone && (
               <div className="flex items-center gap-2 text-sm">
                 <Phone className="w-3 h-3 text-muted-foreground" />
                 <span>{contact.phone}</span>
@@ -281,6 +288,8 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
   // Check if this is a V2 survey (has findings instead of surveyResponses)
   const isV2Survey = !surveyResponses && (reportData?.totalFindings || reportData?.violations || reportData?.goodPractices);
   
+  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey);
+  
   if (!surveyResponses && !isV2Survey) {
     return <div className="text-muted-foreground italic">No survey data available</div>;
   }
@@ -291,11 +300,15 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
     const totalViolations = parseInt(reportData?.totalViolations || '0');
     const totalGoodPractices = parseInt(reportData?.totalGoodPractices || '0');
     
+    // Default to showing both summary and details if not explicitly set to false
+    const showSummary = settings.showSummary !== false;
+    const showDetails = settings.showDetails !== false;
+    
     return (
       <div className="space-y-4">
         <h3 className="font-bold text-lg">{settings.title || 'Survey Results'}</h3>
         
-        {settings.showSummary && (
+        {showSummary && (
           <div className="grid grid-cols-3 gap-4 p-4 bg-muted/30 rounded-md">
             <div className="text-center">
               <div className="text-2xl font-bold">{totalFindings}</div>
@@ -312,7 +325,7 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
           </div>
         )}
         
-        {settings.showDetails && (
+        {showDetails && (
           <div className="space-y-3">
             {totalViolations > 0 && (
               <div>

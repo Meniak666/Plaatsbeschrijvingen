@@ -41,6 +41,14 @@ export default function SurveyReportPreview() {
     console.error('Query errors:', { contextError, templateError, blocksError });
   }
 
+  // Debug logging
+  if (reportContext) {
+    console.log('[PREVIEW] Report context data:', reportContext);
+    console.log('[PREVIEW] Contacts:', reportContext.contacts);
+    console.log('[PREVIEW] Total findings:', reportContext.totalFindings);
+    console.log('[PREVIEW] Violations:', reportContext.violations);
+  }
+
   const isLoading = isLoadingContext || isLoadingTemplate || isLoadingBlocks;
 
   const handleGeneratePDF = async () => {

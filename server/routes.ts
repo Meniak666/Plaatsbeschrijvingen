@@ -1883,6 +1883,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // Filter to show only the first unassigned visit per project
+      // This ensures we don't put too-future visits in agendas
+      const assignedSurveys = surveys.filter(s => s.assignedUserId);
+      const unassignedSurveys = surveys.filter(s => !s.assignedUserId);
+      
+      // Separate surveys with and without projects
+      const surveysWithProjects = unassignedSurveys.filter(s => s.projectId);
+      const surveysWithoutProjects = unassignedSurveys.filter(s => !s.projectId);
+      
+      // Group unassigned surveys by project
+      const surveysByProject = new Map<string, typeof surveys>();
+      surveysWithProjects.forEach(survey => {
+        const projectId = survey.projectId!;
+        if (!surveysByProject.has(projectId)) {
+          surveysByProject.set(projectId, []);
+        }
+        surveysByProject.get(projectId)!.push(survey);
+      });
+      
+      // For each project, keep only the earliest scheduled survey
+      const filteredProjectSurveys: typeof surveys = [];
+      surveysByProject.forEach((projectSurveys) => {
+        // Sort by scheduled date (earliest first)
+        const sortedSurveys = projectSurveys.sort((a, b) => 
+          new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime()
+        );
+        // Only keep the first (earliest) survey
+        if (sortedSurveys.length > 0) {
+          filteredProjectSurveys.push(sortedSurveys[0]);
+        }
+      });
+      
+      // Combine all surveys: assigned (for user agendas), filtered project surveys, and all non-project surveys
+      surveys = [...assignedSurveys, ...filteredProjectSurveys, ...surveysWithoutProjects];
+      
+      // Sort the final list by scheduled date (earliest first) to maintain chronological order
+      surveys.sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+      
       const surveysWithRelations = surveys.map(survey => ({
         ...survey,
         client: clientMap.get(survey.clientId),

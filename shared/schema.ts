@@ -277,6 +277,40 @@ export const surveyPartiesRelations = relations(surveyParties, ({ one }) => ({
   }),
 }));
 
+// AI Feedback table (for training and improving AI predictions)
+export const aiFeedback = pgTable("ai_feedback", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  surveyId: varchar("survey_id").references(() => surveys.id, { onDelete: "cascade" }),
+  subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "cascade" }).notNull(),
+  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }).notNull(),
+  photoUrl: text("photo_url").notNull(),
+  aiPrediction: jsonb("ai_prediction").notNull(), // Array of AI-detected violations
+  userCorrection: text("user_correction").array(), // Array of text IDs user selected
+  feedbackType: text("feedback_type").notNull(), // 'correction' | 'confirmation' | 'rejection'
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  notes: text("notes"), // Optional notes about why the correction was made
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
+  survey: one(surveys, {
+    fields: [aiFeedback.surveyId],
+    references: [surveys.id],
+  }),
+  subsection: one(templateSubsections, {
+    fields: [aiFeedback.subsectionId],
+    references: [templateSubsections.id],
+  }),
+  template: one(surveyTemplates, {
+    fields: [aiFeedback.templateId],
+    references: [surveyTemplates.id],
+  }),
+  user: one(users, {
+    fields: [aiFeedback.userId],
+    references: [users.id],
+  }),
+}));
+
 // Document Templates table (for emails, PDFs, client-facing documents)
 export const documentTemplates = pgTable("document_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -485,6 +519,7 @@ export const insertReportTemplateSchema = createInsertSchema(reportTemplates).om
 export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZones).omit({ id: true, createdAt: true });
 export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true });
 export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });
+export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -529,3 +564,5 @@ export type ReportTemplateBlock = typeof reportTemplateBlocks.$inferSelect;
 export type InsertReportTemplateBlock = z.infer<typeof insertReportTemplateBlockSchema>;
 export type ReportAsset = typeof reportAssets.$inferSelect;
 export type InsertReportAsset = z.infer<typeof insertReportAssetSchema>;
+export type AiFeedback = typeof aiFeedback.$inferSelect;
+export type InsertAiFeedback = z.infer<typeof insertAiFeedbackSchema>;

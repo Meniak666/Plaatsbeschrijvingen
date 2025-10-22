@@ -65,6 +65,9 @@ import {
   type InsertReportTemplateBlock,
   type ReportAsset,
   type InsertReportAsset,
+  aiFeedback,
+  type AiFeedback,
+  type InsertAiFeedback,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -211,6 +214,11 @@ export interface IStorage {
     scheduledSurveys: number;
     averageScore: number;
   }>;
+  
+  // AI Feedback - For training and improving AI predictions
+  createAiFeedback(feedback: InsertAiFeedback): Promise<AiFeedback>;
+  getAiFeedback(filters?: { templateId?: string; subsectionId?: string; feedbackType?: string; limit?: number }): Promise<AiFeedback[]>;
+  getAiFeedbackStats(): Promise<{ total: number; byType: Record<string, number>; byTemplate: Record<string, number> }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -848,6 +856,69 @@ export class DatabaseStorage implements IStorage {
       totalSurveys: allSurveys.filter(s => s.status === "completed").length,
       scheduledSurveys: scheduled.length,
       averageScore: avgScore,
+    };
+  }
+
+  // AI Feedback - For training and improving AI predictions
+  async createAiFeedback(feedback: InsertAiFeedback): Promise<AiFeedback> {
+    const [created] = await db.insert(aiFeedback).values(feedback).returning();
+    return created;
+  }
+
+  async getAiFeedback(filters?: { 
+    templateId?: string; 
+    subsectionId?: string; 
+    feedbackType?: string; 
+    limit?: number 
+  }): Promise<AiFeedback[]> {
+    let query = db.select().from(aiFeedback);
+    
+    const conditions = [];
+    if (filters?.templateId) {
+      conditions.push(eq(aiFeedback.templateId, filters.templateId));
+    }
+    if (filters?.subsectionId) {
+      conditions.push(eq(aiFeedback.subsectionId, filters.subsectionId));
+    }
+    if (filters?.feedbackType) {
+      conditions.push(eq(aiFeedback.feedbackType, filters.feedbackType));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(conditions[0]); // Apply first condition
+    }
+    
+    const results = await query.orderBy(desc(aiFeedback.createdAt));
+    
+    if (filters?.limit) {
+      return results.slice(0, filters.limit);
+    }
+    
+    return results;
+  }
+
+  async getAiFeedbackStats(): Promise<{ 
+    total: number; 
+    byType: Record<string, number>; 
+    byTemplate: Record<string, number> 
+  }> {
+    const allFeedback = await db.select().from(aiFeedback);
+    
+    const byType: Record<string, number> = {};
+    const byTemplate: Record<string, number> = {};
+    
+    for (const feedback of allFeedback) {
+      // Count by type
+      byType[feedback.feedbackType] = (byType[feedback.feedbackType] || 0) + 1;
+      
+      // Count by template
+      byTemplate[feedback.templateId] = (byTemplate[feedback.templateId] || 0) + 1;
+    }
+    
+    return {
+      total: allFeedback.length,
+      byType,
+      byTemplate,
     };
   }
 }

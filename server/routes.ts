@@ -32,6 +32,7 @@ import {
   insertReportTemplateZoneSchema,
   insertReportTemplateBlockSchema,
   insertReportAssetSchema,
+  insertAiFeedbackSchema,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -1163,6 +1164,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: "Failed to analyze photo",
         details: error instanceof Error ? error.message : "Unknown error"
       });
+    }
+  });
+
+  // AI Feedback - Save user corrections to improve AI predictions
+  app.post("/api/ai-feedback", async (req, res) => {
+    try {
+      const data = insertAiFeedbackSchema.parse(req.body);
+      const feedback = await storage.createAiFeedback(data);
+      
+      console.log("[AI FEEDBACK] Saved feedback:", {
+        feedbackType: feedback.feedbackType,
+        subsectionId: feedback.subsectionId,
+        templateId: feedback.templateId
+      });
+      
+      res.status(201).json(feedback);
+    } catch (error) {
+      console.error("[AI FEEDBACK] Failed to save feedback:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to save AI feedback" });
+    }
+  });
+
+  // AI Feedback - Get all feedback for review/training
+  app.get("/api/ai-feedback", async (req, res) => {
+    try {
+      const { templateId, subsectionId, feedbackType, limit } = req.query;
+      
+      const feedback = await storage.getAiFeedback({
+        templateId: templateId as string | undefined,
+        subsectionId: subsectionId as string | undefined,
+        feedbackType: feedbackType as string | undefined,
+        limit: limit ? parseInt(limit as string) : undefined,
+      });
+      
+      res.json(feedback);
+    } catch (error) {
+      console.error("[AI FEEDBACK] Failed to fetch feedback:", error);
+      res.status(500).json({ error: "Failed to fetch AI feedback" });
+    }
+  });
+
+  // AI Feedback - Get statistics about AI accuracy
+  app.get("/api/ai-feedback/stats", async (req, res) => {
+    try {
+      const stats = await storage.getAiFeedbackStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("[AI FEEDBACK] Failed to fetch stats:", error);
+      res.status(500).json({ error: "Failed to fetch AI feedback stats" });
     }
   });
 

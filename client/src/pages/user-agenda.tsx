@@ -25,13 +25,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -74,11 +67,10 @@ export default function UserAgenda() {
   const [showMobileSurveyDialog, setShowMobileSurveyDialog] = useState(false);
   const [selectedSurvey, setSelectedSurvey] = useState<ScheduledSurveyWithRelations | null>(null);
 
-  const updateStatusMutation = useMutation({
-    mutationFn: ({ id, surveyStatus }: { id: string; surveyStatus: string | null }) =>
-      apiRequest("PATCH", `/api/scheduled-surveys/${id}`, { surveyStatus }),
+  const unassignSurveyMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest("PATCH", `/api/scheduled-surveys/${id}`, { assignedUserId: null }),
     onSuccess: () => {
-      // Invalidate all scheduled surveys queries
       queryClient.invalidateQueries({ 
         predicate: (query) => {
           const key = query.queryKey[0];
@@ -86,7 +78,7 @@ export default function UserAgenda() {
             (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
         }
       });
-      toast({ title: "Survey status updated successfully" });
+      toast({ title: "Survey moved to unassigned" });
     },
   });
 
@@ -217,10 +209,6 @@ export default function UserAgenda() {
     toast({ title: "Order saved successfully" });
   };
 
-  const handleStatusChange = (id: string, surveyStatus: string | null) => {
-    updateStatusMutation.mutate({ id, surveyStatus });
-  };
-
   const getStatusColor = (surveyStatus: string | null | undefined) => {
     switch (surveyStatus) {
       case 'ok':
@@ -232,6 +220,24 @@ export default function UserAgenda() {
       default:
         return '';
     }
+  };
+
+  const getStatusBadge = (surveyStatus: string | null | undefined) => {
+    switch (surveyStatus) {
+      case 'ok':
+        return { label: 'OK', className: 'bg-chart-2/20 text-chart-2 border-chart-2/40' };
+      case 'need_to_call':
+        return { label: 'Need to Call', className: 'bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/40' };
+      case 'no_activity':
+        return { label: 'No Activity', className: 'bg-destructive/20 text-destructive border-destructive/40' };
+      default:
+        return null;
+    }
+  };
+
+  const handleUnassignSurvey = (e: React.MouseEvent, surveyId: string) => {
+    e.stopPropagation(); // Prevent opening the dialog
+    unassignSurveyMutation.mutate(surveyId);
   };
 
   // Calculate route
@@ -378,55 +384,59 @@ export default function UserAgenda() {
                                   onDragStart={() => handleDragStart(globalIndex)}
                                   onDragOver={(e) => handleDragOver(e, globalIndex)}
                                   onClick={() => handleSurveyClick(survey)}
-                                  className={`flex items-center gap-3 p-3 rounded-md border hover-elevate active-elevate-2 ${
+                                  className={`flex flex-col sm:flex-row items-start sm:items-center gap-3 p-3 rounded-md border hover-elevate active-elevate-2 ${
                                     editMode ? 'cursor-move' : 'cursor-pointer'
                                   } ${getStatusColor(survey.surveyStatus)}`}
                                   data-testid={`agenda-survey-${survey.id}`}
                                 >
-                                  {editMode && (
-                                    <GripVertical className="h-4 w-4 text-muted-foreground" />
-                                  )}
-                                  
-                                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
-                                    <div className="truncate">
-                                      <span className="text-muted-foreground">Address: </span>
-                                      {survey.project?.address || 'N/A'}
-                                    </div>
+                                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                                    {editMode && (
+                                      <GripVertical className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                                    )}
                                     
-                                    <div className="truncate">
-                                      <span className="text-muted-foreground">Client: </span>
-                                      {survey.client?.number || survey.client?.name || 'N/A'}
-                                    </div>
-                                    
-                                    <div className="truncate">
-                                      <span className="text-muted-foreground">Project: </span>
-                                      {survey.project?.number || survey.project?.name || 'N/A'}
+                                    <div className="flex-1 space-y-1 text-sm min-w-0">
+                                      <div className="break-words">
+                                        <span className="text-muted-foreground font-medium">Address: </span>
+                                        <span className="font-medium">{survey.project?.address || 'N/A'}</span>
+                                      </div>
+                                      
+                                      <div className="flex flex-wrap gap-x-4 gap-y-1">
+                                        <div>
+                                          <span className="text-muted-foreground">Client: </span>
+                                          {survey.client?.number || survey.client?.name || 'N/A'}
+                                        </div>
+                                        
+                                        <div>
+                                          <span className="text-muted-foreground">Project: </span>
+                                          {survey.project?.number || survey.project?.name || 'N/A'}
+                                        </div>
+                                      </div>
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-2">
-                                    <Select
-                                      value={survey.surveyStatus || "none"}
-                                      onValueChange={(value) => {
-                                        const newStatus = value === "none" ? null : value;
-                                        handleStatusChange(survey.id, newStatus);
-                                      }}
-                                    >
-                                      <SelectTrigger 
-                                        className="h-8 w-[130px]"
-                                        data-testid={`select-status-${survey.id}`}
+                                  <div className="flex items-center gap-2 ml-auto">
+                                    {getStatusBadge(survey.surveyStatus) && (
+                                      <Badge 
+                                        variant="outline" 
+                                        className={getStatusBadge(survey.surveyStatus)!.className}
+                                        data-testid={`badge-status-${survey.id}`}
                                       >
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        <SelectItem value="none">No Status</SelectItem>
-                                        <SelectItem value="ok">OK</SelectItem>
-                                        <SelectItem value="need_to_call">Need to Call</SelectItem>
-                                        <SelectItem value="no_activity">No Activity</SelectItem>
-                                      </SelectContent>
-                                    </Select>
+                                        {getStatusBadge(survey.surveyStatus)!.label}
+                                      </Badge>
+                                    )}
                                     {survey.project?.latitude && survey.project?.longitude && (
-                                      <MapPin className="h-4 w-4 text-primary" />
+                                      <MapPin className="h-4 w-4 text-primary flex-shrink-0" />
+                                    )}
+                                    {editMode && (
+                                      <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        onClick={(e) => handleUnassignSurvey(e, survey.id)}
+                                        className="h-8 w-8 flex-shrink-0"
+                                        data-testid={`button-unassign-${survey.id}`}
+                                      >
+                                        <X className="h-4 w-4" />
+                                      </Button>
                                     )}
                                   </div>
                                 </div>

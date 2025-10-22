@@ -22,20 +22,24 @@ export default function SurveyReportPreview() {
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const { data: reportContext, isLoading: isLoadingContext } = useQuery({
+  const { data: reportContext, isLoading: isLoadingContext, error: contextError } = useQuery({
     queryKey: [`/api/surveys-v2/${params.surveyId}/report-context`],
     enabled: !!params.surveyId,
   });
 
-  const { data: template, isLoading: isLoadingTemplate } = useQuery<ReportTemplate>({
+  const { data: template, isLoading: isLoadingTemplate, error: templateError } = useQuery<ReportTemplate>({
     queryKey: [`/api/report-templates/${params.templateId}`],
     enabled: !!params.templateId,
   });
 
-  const { data: blocks, isLoading: isLoadingBlocks } = useQuery<ReportTemplateBlock[]>({
+  const { data: blocks, isLoading: isLoadingBlocks, error: blocksError } = useQuery<ReportTemplateBlock[]>({
     queryKey: [`/api/report-templates/${params.templateId}/blocks`],
     enabled: !!params.templateId,
   });
+
+  if (contextError || templateError || blocksError) {
+    console.error('Query errors:', { contextError, templateError, blocksError });
+  }
 
   const isLoading = isLoadingContext || isLoadingTemplate || isLoadingBlocks;
 
@@ -135,6 +139,14 @@ export default function SurveyReportPreview() {
   }
 
   if (!reportContext || !template || !blocks) {
+    console.log('Missing data:', { 
+      hasReportContext: !!reportContext, 
+      hasTemplate: !!template, 
+      hasBlocks: !!blocks,
+      reportContext,
+      template,
+      blocks
+    });
     return (
       <div className="flex-1 overflow-auto">
         <div className="max-w-5xl mx-auto p-6">

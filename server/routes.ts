@@ -1219,6 +1219,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Feedback - Get time series data for trend analysis
+  app.get("/api/ai-feedback/timeseries", async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const timeSeries = await storage.getAiFeedbackTimeSeries(days);
+      res.json(timeSeries);
+    } catch (error) {
+      console.error("[AI FEEDBACK] Failed to fetch time series:", error);
+      res.status(500).json({ error: "Failed to fetch AI feedback time series" });
+    }
+  });
+
   // Document Templates (for emails, PDFs, client-facing documents)
   app.get("/api/document-templates", async (_req, res) => {
     try {

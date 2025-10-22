@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ThumbsUp, ThumbsDown, AlertCircle, Camera } from "lucide-react";
+import { ThumbsUp, ThumbsDown, AlertCircle, Camera, TrendingUp, TrendingDown } from "lucide-react";
+import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import type { AiFeedback } from "@shared/schema";
 
 interface FeedbackStats {
@@ -22,8 +23,17 @@ interface FeedbackStats {
   accuracyRate: number;
 }
 
+interface TimeSeriesData {
+  date: string;
+  confirmations: number;
+  corrections: number;
+  rejections: number;
+  accuracyRate: number;
+}
+
 export default function AIFeedbackPage() {
   const [filterType, setFilterType] = useState<string>("all");
+  const [timeRange, setTimeRange] = useState<number>(30);
 
   const { data: feedbackList, isLoading: loadingFeedback } = useQuery<AiFeedback[]>({
     queryKey: ["/api/ai-feedback"],
@@ -31,6 +41,17 @@ export default function AIFeedbackPage() {
 
   const { data: stats } = useQuery<FeedbackStats>({
     queryKey: ["/api/ai-feedback/stats"],
+  });
+
+  const { data: timeSeries } = useQuery<TimeSeriesData[]>({
+    queryKey: ["/api/ai-feedback/timeseries", timeRange],
+    queryFn: async () => {
+      const response = await fetch(`/api/ai-feedback/timeseries?days=${timeRange}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch time series data");
+      }
+      return response.json();
+    },
   });
 
   const filteredFeedback = feedbackList?.filter((feedback) => {
@@ -105,6 +126,110 @@ export default function AIFeedbackPage() {
               <CardDescription>Accuracy Rate</CardDescription>
               <CardTitle className="text-2xl" data-testid="stat-accuracy-rate">{stats.accuracyRate.toFixed(1)}%</CardTitle>
             </CardHeader>
+          </Card>
+        </div>
+      )}
+
+      {/* Trend Charts */}
+      {timeSeries && timeSeries.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Accuracy Rate Trend */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Accuracy Trend</CardTitle>
+                  <CardDescription>AI accuracy rate over time</CardDescription>
+                </div>
+                <Select value={timeRange.toString()} onValueChange={(val) => setTimeRange(Number(val))}>
+                  <SelectTrigger className="w-[120px]" data-testid="select-time-range">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="7">Last 7 days</SelectItem>
+                    <SelectItem value="14">Last 14 days</SelectItem>
+                    <SelectItem value="30">Last 30 days</SelectItem>
+                    <SelectItem value="60">Last 60 days</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={timeSeries}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis 
+                    dataKey="date" 
+                    tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  />
+                  <YAxis domain={[0, 100]} />
+                  <Tooltip 
+                    labelFormatter={(value) => new Date(value).toLocaleDateString()}
+                    formatter={(value: number) => `${value.toFixed(1)}%`}
+                  />
+                  <Legend />
+                  <Line 
+                    type="monotone" 
+                    dataKey="accuracyRate" 
+                    stroke="hsl(var(--primary))" 
+                    strokeWidth={2}
+                    name="Accuracy Rate"
+                    dot={{ fill: "hsl(var(--primary))" }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          {/* Feedback Distribution Over Time */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Feedback Distribution</CardTitle>
+              <CardDescription>Feedback types over time</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <AreaChart data={timeSeries}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis 
+                    dataKey="date" 
+                    tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  />
+                  <YAxis />
+                  <Tooltip 
+                    labelFormatter={(value) => new Date(value).toLocaleDateString()}
+                  />
+                  <Legend />
+                  <Area 
+                    type="monotone" 
+                    dataKey="confirmations" 
+                    stackId="1"
+                    stroke="#22c55e" 
+                    fill="#22c55e"
+                    fillOpacity={0.6}
+                    name="Confirmations"
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="corrections" 
+                    stackId="1"
+                    stroke="#eab308" 
+                    fill="#eab308"
+                    fillOpacity={0.6}
+                    name="Corrections"
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="rejections" 
+                    stackId="1"
+                    stroke="#ef4444" 
+                    fill="#ef4444"
+                    fillOpacity={0.6}
+                    name="Rejections"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </CardContent>
           </Card>
         </div>
       )}

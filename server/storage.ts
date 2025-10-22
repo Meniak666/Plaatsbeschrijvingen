@@ -218,7 +218,8 @@ export interface IStorage {
   // AI Feedback - For training and improving AI predictions
   createAiFeedback(feedback: InsertAiFeedback): Promise<AiFeedback>;
   getAiFeedback(filters?: { templateId?: string; subsectionId?: string; feedbackType?: string; limit?: number }): Promise<AiFeedback[]>;
-  getAiFeedbackStats(): Promise<{ total: number; byType: Record<string, number>; byTemplate: Record<string, number> }>;
+  getAiFeedbackStats(): Promise<{ total: number; confirmations: number; corrections: number; rejections: number; accuracyRate: number }>;
+  getAiFeedbackTimeSeries(days?: number): Promise<Array<{ date: string; confirmations: number; corrections: number; rejections: number; accuracyRate: number }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -898,28 +899,81 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAiFeedbackStats(): Promise<{ 
-    total: number; 
-    byType: Record<string, number>; 
-    byTemplate: Record<string, number> 
+    total: number;
+    confirmations: number;
+    corrections: number;
+    rejections: number;
+    accuracyRate: number;
   }> {
     const allFeedback = await db.select().from(aiFeedback);
     
-    const byType: Record<string, number> = {};
-    const byTemplate: Record<string, number> = {};
+    const confirmations = allFeedback.filter(f => f.feedbackType === 'confirmation').length;
+    const corrections = allFeedback.filter(f => f.feedbackType === 'correction').length;
+    const rejections = allFeedback.filter(f => f.feedbackType === 'rejection').length;
     
-    for (const feedback of allFeedback) {
-      // Count by type
-      byType[feedback.feedbackType] = (byType[feedback.feedbackType] || 0) + 1;
-      
-      // Count by template
-      byTemplate[feedback.templateId] = (byTemplate[feedback.templateId] || 0) + 1;
-    }
+    // Accuracy rate = (confirmations / (confirmations + corrections + rejections)) * 100
+    // If AI was correct (confirmation), it's a success. Corrections and rejections are failures.
+    const totalFeedback = confirmations + corrections + rejections;
+    const accuracyRate = totalFeedback > 0 ? (confirmations / totalFeedback) * 100 : 0;
     
     return {
       total: allFeedback.length,
-      byType,
-      byTemplate,
+      confirmations,
+      corrections,
+      rejections,
+      accuracyRate,
     };
+  }
+
+  async getAiFeedbackTimeSeries(days: number = 30): Promise<Array<{
+    date: string;
+    confirmations: number;
+    corrections: number;
+    rejections: number;
+    accuracyRate: number;
+  }>> {
+    const allFeedback = await db.select().from(aiFeedback).orderBy(desc(aiFeedback.createdAt));
+    
+    // Group feedback by date
+    const feedbackByDate: Record<string, { confirmations: number; corrections: number; rejections: number }> = {};
+    
+    for (const feedback of allFeedback) {
+      const dateKey = new Date(feedback.createdAt).toISOString().split('T')[0]; // YYYY-MM-DD
+      
+      if (!feedbackByDate[dateKey]) {
+        feedbackByDate[dateKey] = { confirmations: 0, corrections: 0, rejections: 0 };
+      }
+      
+      if (feedback.feedbackType === 'confirmation') {
+        feedbackByDate[dateKey].confirmations++;
+      } else if (feedback.feedbackType === 'correction') {
+        feedbackByDate[dateKey].corrections++;
+      } else if (feedback.feedbackType === 'rejection') {
+        feedbackByDate[dateKey].rejections++;
+      }
+    }
+    
+    // Create time series for the last N days
+    const result = [];
+    const today = new Date();
+    
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(date.getDate() - i);
+      const dateKey = date.toISOString().split('T')[0];
+      
+      const dayData = feedbackByDate[dateKey] || { confirmations: 0, corrections: 0, rejections: 0 };
+      const total = dayData.confirmations + dayData.corrections + dayData.rejections;
+      const accuracyRate = total > 0 ? (dayData.confirmations / total) * 100 : 0;
+      
+      result.push({
+        date: dateKey,
+        ...dayData,
+        accuracyRate,
+      });
+    }
+    
+    return result;
   }
 }
 

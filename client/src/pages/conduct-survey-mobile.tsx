@@ -560,19 +560,45 @@ export default function ConductSurveyMobile() {
     canvas.toBlob(async (blob) => {
       if (!blob) return;
       
-      // Create preview URL
-      const photoUrl = URL.createObjectURL(blob);
-      
-      // Stop camera
+      // Stop camera immediately
       stopCamera();
       
-      // Start AI analysis
-      setAnalyzing(true);
+      // Import compression utility dynamically
+      const { compressImage, formatFileSize } = await import("@/lib/image-compression");
       
       try {
-        // Convert to base64 for AI and offline storage
+        // Compress image for faster upload (800x600, 70% quality)
+        const originalSize = blob.size;
+        const compressedBlob = await compressImage(blob, 800, 600, 0.7);
+        const compressedSize = compressedBlob.size;
+        
+        console.log(`[COMPRESSION] Original: ${formatFileSize(originalSize)} → Compressed: ${formatFileSize(compressedSize)} (${Math.round((1 - compressedSize / originalSize) * 100)}% reduction)`);
+        
+        // Create preview URL from compressed image
+        const photoUrl = URL.createObjectURL(compressedBlob);
+        
+        // Save photo immediately (non-blocking UI)
+        setResponses(prev => ({
+          ...prev,
+          [currentSubsection.id]: {
+            subsectionId: currentSubsection.id,
+            photoUrl,
+            photoBlob: compressedBlob,
+            aiSuggestions: [],
+            selectedAiSuggestionIndices: [],
+            customViolations: [],
+            selectedTextIds: prev[currentSubsection.id]?.selectedTextIds || [],
+            notes: prev[currentSubsection.id]?.notes || "",
+            status: "neutral",
+          },
+        }));
+        
+        // Start AI analysis in background (non-blocking)
+        setAnalyzing(true);
+        
+        // Convert compressed image to base64
         const reader = new FileReader();
-        reader.readAsDataURL(blob);
+        reader.readAsDataURL(compressedBlob);
         
         reader.onloadend = async () => {
           const base64 = (reader.result as string).split(",")[1];
@@ -594,33 +620,30 @@ export default function ConductSurveyMobile() {
             }
           }
           
+          // AI Analysis (background - doesn't block UI)
           try {
             const response = await apiRequest("POST", "/api/ai/analyze-photo", {
               imageBase64: base64,
               subsectionName: currentSubsection.name,
-              language: aiLanguage, // Pass selected language to AI
+              language: aiLanguage,
             });
             
             const aiResult: AIAnalysisResult = await response.json();
             
-            // Update response with photo and AI suggestions
+            // Update with AI results
             setResponses(prev => ({
               ...prev,
               [currentSubsection.id]: {
-                subsectionId: currentSubsection.id,
-                photoUrl,
-                photoBlob: blob,
+                ...prev[currentSubsection.id],
                 aiSuggestions: aiResult.violations,
                 selectedAiSuggestionIndices: [],
-                customViolations: [],
-                selectedTextIds: [],
-                notes: aiResult.summary,
+                notes: prev[currentSubsection.id]?.notes || aiResult.summary,
                 status: aiResult.hasViolations ? "warning" : "neutral",
               },
             }));
             
             toast({
-              title: "Photo Analyzed",
+              title: "AI Analysis Complete",
               description: aiResult.hasViolations 
                 ? `Found ${aiResult.violations.length} potential issue(s)` 
                 : "No violations detected",
@@ -628,32 +651,21 @@ export default function ConductSurveyMobile() {
           } catch (error) {
             console.error("AI analysis error:", error);
             toast({
-              title: "Analysis Warning",
-              description: "Photo saved but AI analysis failed. You can still continue.",
+              title: "AI Analysis Failed",
+              description: "Photo saved. You can continue without AI suggestions.",
               variant: "destructive",
             });
-            
-            // Still save the photo
-            setResponses(prev => ({
-              ...prev,
-              [currentSubsection.id]: {
-                subsectionId: currentSubsection.id,
-                photoUrl,
-                photoBlob: blob,
-                aiSuggestions: [],
-                selectedAiSuggestionIndices: [],
-                customViolations: [],
-                selectedTextIds: [],
-                notes: "",
-                status: "neutral",
-              },
-            }));
+          } finally {
+            setAnalyzing(false);
           }
-          
-          setAnalyzing(false);
         };
       } catch (error) {
-        console.error("Capture error:", error);
+        console.error("Compression error:", error);
+        toast({
+          title: "Photo Error",
+          description: "Failed to process photo. Please try again.",
+          variant: "destructive",
+        });
         setAnalyzing(false);
       }
     }, "image/jpeg", 0.9);

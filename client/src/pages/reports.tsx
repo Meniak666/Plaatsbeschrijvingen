@@ -42,7 +42,7 @@ type SurveyWithRelations = Survey & {
   project?: Project;
 };
 
-export default function Surveys() {
+export default function Reports() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const [, setLocation] = useLocation();

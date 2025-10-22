@@ -14,7 +14,7 @@ import Clients from "@/pages/clients";
 import Projects from "@/pages/projects";
 import Contacts from "@/pages/contacts";
 import SurveyTemplates from "@/pages/survey-templates";
-import Surveys from "@/pages/surveys";
+import Reports from "@/pages/reports";
 import ConductSurvey from "@/pages/conduct-survey";
 import ConductSurveyMobile from "@/pages/conduct-survey-mobile";
 import ConductSurveyMobileV2 from "@/pages/conduct-survey-mobile-v2";
@@ -39,7 +39,7 @@ function Router() {
       <Route path="/contacts" component={Contacts} />
       <Route path="/survey-templates" component={SurveyTemplates} />
       <Route path="/templates" component={SurveyTemplates} /> {/* Legacy redirect */}
-      <Route path="/surveys" component={Surveys} />
+      <Route path="/surveys" component={Reports} />
       <Route path="/surveys/new" component={ConductSurvey} />
       <Route path="/surveys/mobile" component={ConductSurveyMobileV2} />
       <Route path="/surveys/mobile-legacy" component={ConductSurveyMobile} />

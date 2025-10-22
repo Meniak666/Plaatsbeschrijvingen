@@ -15,6 +15,7 @@ import {
   FileStack,
   FilePlus2,
   User,
+  Brain,
 } from "lucide-react";
 import {
   Sidebar,
@@ -73,6 +74,12 @@ const menuItems = [
     url: "/documents",
     icon: FolderOpen,
     testId: "documents",
+  },
+  {
+    titleKey: "nav.aiFeedback",
+    url: "/ai-feedback",
+    icon: Brain,
+    testId: "ai-feedback",
   },
 ];
 

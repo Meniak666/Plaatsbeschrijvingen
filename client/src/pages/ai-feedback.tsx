@@ -1,0 +1,237 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ThumbsUp, ThumbsDown, AlertCircle, Camera } from "lucide-react";
+import type { AiFeedback } from "@shared/schema";
+
+interface FeedbackStats {
+  total: number;
+  confirmations: number;
+  corrections: number;
+  rejections: number;
+  accuracyRate: number;
+}
+
+export default function AIFeedbackPage() {
+  const [filterType, setFilterType] = useState<string>("all");
+
+  const { data: feedbackList, isLoading: loadingFeedback } = useQuery<AiFeedback[]>({
+    queryKey: ["/api/ai-feedback"],
+  });
+
+  const { data: stats } = useQuery<FeedbackStats>({
+    queryKey: ["/api/ai-feedback/stats"],
+  });
+
+  const filteredFeedback = feedbackList?.filter((feedback) => {
+    if (filterType === "all") return true;
+    return feedback.feedbackType === filterType;
+  }) || [];
+
+  const getFeedbackIcon = (type: string) => {
+    switch (type) {
+      case 'confirmation':
+        return <ThumbsUp className="h-4 w-4 text-green-600" />;
+      case 'rejection':
+        return <ThumbsDown className="h-4 w-4 text-red-600" />;
+      case 'correction':
+        return <AlertCircle className="h-4 w-4 text-yellow-600" />;
+      default:
+        return null;
+    }
+  };
+
+  const getFeedbackBadgeVariant = (type: string) => {
+    switch (type) {
+      case 'confirmation':
+        return 'default';
+      case 'rejection':
+        return 'destructive';
+      case 'correction':
+        return 'secondary';
+      default:
+        return 'outline';
+    }
+  };
+
+  return (
+    <div className="container mx-auto p-6 space-y-6 overflow-y-auto h-screen">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">AI Training Feedback</h1>
+          <p className="text-muted-foreground">Review user corrections to improve AI accuracy</p>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      {stats && (
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Total Feedback</CardDescription>
+              <CardTitle className="text-2xl" data-testid="stat-total-feedback">{stats.total}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Confirmations</CardDescription>
+              <CardTitle className="text-2xl text-green-600" data-testid="stat-confirmations">{stats.confirmations}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Corrections Needed</CardDescription>
+              <CardTitle className="text-2xl text-yellow-600" data-testid="stat-corrections">{stats.corrections}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Rejections</CardDescription>
+              <CardTitle className="text-2xl text-red-600" data-testid="stat-rejections">{stats.rejections}</CardTitle>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Accuracy Rate</CardDescription>
+              <CardTitle className="text-2xl" data-testid="stat-accuracy-rate">{stats.accuracyRate.toFixed(1)}%</CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
+      )}
+
+      {/* Filters */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <CardTitle>Feedback Entries</CardTitle>
+            <div className="flex gap-2">
+              <Select value={filterType} onValueChange={setFilterType}>
+                <SelectTrigger className="w-[180px]" data-testid="select-feedback-filter">
+                  <SelectValue placeholder="Filter by type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Feedback</SelectItem>
+                  <SelectItem value="confirmation">Confirmations</SelectItem>
+                  <SelectItem value="correction">Corrections</SelectItem>
+                  <SelectItem value="rejection">Rejections</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loadingFeedback && (
+            <div className="text-center py-8 text-muted-foreground">
+              Loading feedback...
+            </div>
+          )}
+
+          {!loadingFeedback && filteredFeedback.length === 0 && (
+            <div className="text-center py-8 text-muted-foreground">
+              No feedback entries found
+            </div>
+          )}
+
+          <div className="space-y-4">
+            {filteredFeedback.map((feedback) => {
+              // Type-cast aiPrediction from unknown to array
+              const aiPredictions = (Array.isArray(feedback.aiPrediction) ? feedback.aiPrediction : []) as Array<{
+                category: string;
+                description: string;
+                severity: string;
+                confidence: number;
+              }>;
+              
+              return (
+                <Card key={feedback.id} className="overflow-hidden" data-testid={`feedback-entry-${feedback.id}`}>
+                  <CardContent className="p-4">
+                    <div className="flex gap-4">
+                      {/* Photo or Placeholder */}
+                      <div className="flex-shrink-0">
+                        {feedback.photoUrl ? (
+                          <img
+                            src={feedback.photoUrl}
+                            alt="Survey photo"
+                            className="w-32 h-32 object-cover rounded-lg border"
+                            data-testid="feedback-photo"
+                          />
+                        ) : (
+                          <Avatar className="w-32 h-32 rounded-lg">
+                            <AvatarFallback className="rounded-lg bg-muted">
+                              <Camera className="h-12 w-12 text-muted-foreground" />
+                            </AvatarFallback>
+                          </Avatar>
+                        )}
+                      </div>
+
+                      {/* Feedback Details */}
+                      <div className="flex-1 space-y-3">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-2">
+                            {getFeedbackIcon(feedback.feedbackType)}
+                            <Badge variant={getFeedbackBadgeVariant(feedback.feedbackType)} data-testid="feedback-type-badge">
+                              {feedback.feedbackType}
+                            </Badge>
+                            <span className="text-sm text-muted-foreground" data-testid="feedback-date">
+                              {new Date(feedback.createdAt).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* AI Predictions */}
+                        {aiPredictions.length > 0 && (
+                          <div>
+                            <p className="text-sm font-medium mb-1">AI Detected:</p>
+                            <div className="space-y-1">
+                              {aiPredictions.map((violation, idx: number) => (
+                                <div key={idx} className="text-sm pl-4 border-l-2 border-primary" data-testid={`ai-prediction-${idx}`}>
+                                  <span className="font-medium">{violation.category}</span>
+                                  {" - "}
+                                  <span className="text-muted-foreground">{violation.description}</span>
+                                  <Badge variant="outline" className="ml-2 text-xs">
+                                    {violation.severity}
+                                  </Badge>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* User Corrections */}
+                        {feedback.userCorrection && feedback.userCorrection.length > 0 && (
+                          <div>
+                            <p className="text-sm font-medium mb-1">User Selected:</p>
+                            <div className="text-sm text-muted-foreground pl-4" data-testid="user-correction-count">
+                              {feedback.userCorrection.length} violation(s) selected
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Notes */}
+                        {feedback.notes && (
+                          <div className="text-sm text-muted-foreground italic" data-testid="feedback-notes">
+                            {feedback.notes}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

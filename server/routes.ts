@@ -1241,7 +1241,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get V2 Surveys by Project
   app.get("/api/projects/:projectId/surveys-v2", async (req, res) => {
     try {
+      console.log("[SURVEYS V2] Getting surveys for project:", req.params.projectId);
       const surveys = await storage.getSurveysV2ByProject(req.params.projectId);
+      console.log("[SURVEYS V2] Found surveys:", surveys.length);
       res.json(surveys);
     } catch (error) {
       console.error("[SURVEYS V2] Failed to get surveys:", error);

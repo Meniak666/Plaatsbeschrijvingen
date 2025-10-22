@@ -849,10 +849,17 @@ export default function ConductSurveyMobileV2() {
         
         // Add photo to appropriate location
         if (cameraTarget === 'global' || cameraTarget === 'contractor') {
-          // Get street address on first overview photo
+          // Get street address on first overview photo (non-blocking)
           let streetAddress = overview.streetAddress;
           if (!streetAddress) {
-            streetAddress = await getCurrentStreetAddress();
+            try {
+              streetAddress = await getCurrentStreetAddress();
+              console.log('[GEOLOCATION] Got street address:', streetAddress);
+            } catch (error) {
+              console.error('[GEOLOCATION] Failed to get address:', error);
+              // Continue without street address - photo capture should not fail
+              streetAddress = null;
+            }
           }
           
           if (cameraTarget === 'global') {
@@ -919,10 +926,17 @@ export default function ConductSurveyMobileV2() {
       };
       
       if (cameraTarget === 'global' || cameraTarget === 'contractor') {
-        // Get street address on first overview photo
+        // Get street address on first overview photo (non-blocking)
         let streetAddress = overview.streetAddress;
         if (!streetAddress) {
-          streetAddress = await getCurrentStreetAddress();
+          try {
+            streetAddress = await getCurrentStreetAddress();
+            console.log('[GEOLOCATION] Got street address from gallery:', streetAddress);
+          } catch (error) {
+            console.error('[GEOLOCATION] Failed to get address from gallery:', error);
+            // Continue without street address - photo upload should not fail
+            streetAddress = null;
+          }
         }
         
         if (cameraTarget === 'global') {

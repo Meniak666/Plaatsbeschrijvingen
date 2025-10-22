@@ -92,7 +92,13 @@ Return your analysis as a JSON object with this structure:
   "hasViolations": true/false
 }
 
-Include BOTH positive and negative findings. Vary the wording slightly each time to make reports more dynamic.
+Include BOTH positive and negative findings. 
+
+IMPORTANT - TEXT VARIATION: Vary your wording each time while keeping the same professional tone. Use different sentence structures, synonyms, and phrasings to make each report unique and dynamic. Keep category titles consistent but vary descriptions and suggested text significantly. Examples:
+- Instead of always saying "Worker is wearing...", alternate with "Individual has on...", "Person is equipped with...", "Operator utilizes..."
+- Vary severity language: "potential hazard", "safety concern", "risk factor", "danger present"
+- Mix description styles: direct observations, contextual descriptions, detailed explanations
+
 Be specific and detailed. Only flag clear findings with high confidence.`;
 
     const response = await openai.chat.completions.create({
@@ -173,6 +179,11 @@ Return your analysis as a JSON object with this structure:
 
 Example tone (DO USE): "Aannemer ABC uit Brussel voert wegenwerken uit in de Wetstraat 123, Brussel."
 Example tone (DON'T USE): "We zijn verheugd om met de gerespecteerde firma ABC te werken..."
+
+IMPORTANT - TEXT VARIATION: Vary your sentence structure and phrasing each time while maintaining the same professional, factual tone. Examples of variation:
+- "Aannemer X voert werken uit..." OR "X is actief met werken..." OR "De firma X verricht werkzaamheden..."
+- "Contractor X performs work..." OR "X carries out operations..." OR "Company X is conducting work..."
+Keep the facts the same but vary how you present them to make each report feel unique.
 
 Be concise and vary the sentence structure. Use neutral, professional inspection language.`;
 

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -803,6 +803,26 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
+  function toggleFindingType(photoIndex: number, violationIndex: number) {
+    setSitePhotos(prev => prev.map((photo, pIdx) => {
+      if (pIdx === photoIndex) {
+        return {
+          ...photo,
+          aiViolations: photo.aiViolations.map((violation, vIdx) => {
+            if (vIdx === violationIndex) {
+              return {
+                ...violation,
+                isPositive: !violation.isPositive,
+              };
+            }
+            return violation;
+          }),
+        };
+      }
+      return photo;
+    }));
+  }
+
   // Camera functions
   async function startCamera(target: 'global' | 'contractor' | 'site') {
     console.log('[CAMERA] Starting camera for target:', target);
@@ -892,7 +912,11 @@ export default function ConductSurveyMobileV2() {
       }
       console.log('[CAMERA] Blob created, size:', blob.size);
       
-      stopCamera();
+      // Only stop camera for overview photos, keep it open for site photos
+      const isOverviewPhoto = cameraTarget === 'global' || cameraTarget === 'contractor';
+      if (isOverviewPhoto) {
+        stopCamera();
+      }
       
       try {
         console.log('[CAMERA] Starting image processing...');
@@ -920,7 +944,7 @@ export default function ConductSurveyMobileV2() {
         console.log('[CAMERA] PhotoData created, processing target:', cameraTarget);
         
         // Add photo to appropriate location
-        if (cameraTarget === 'global' || cameraTarget === 'contractor') {
+        if (isOverviewPhoto) {
           // Get street address on first overview photo (non-blocking)
           let streetAddress = overview.streetAddress;
           if (!streetAddress) {
@@ -1342,6 +1366,16 @@ export default function ConductSurveyMobileV2() {
                                       size="icon"
                                       variant="ghost"
                                       className="h-8 w-8"
+                                      onClick={() => toggleFindingType(photoIndex, violationIndex)}
+                                      data-testid={`button-flip-${photoIndex}-${violationIndex}`}
+                                      title="I'm not OK with this"
+                                    >
+                                      <RefreshCw className={`h-4 w-4 ${isPositive ? 'text-green-600' : 'text-red-600'}`} />
+                                    </Button>
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      className="h-8 w-8"
                                       onClick={() => recordHazardFeedback(photoIndex, violationIndex, true)}
                                       data-testid={`button-thumbsup-${photoIndex}-${violationIndex}`}
                                     >
@@ -1584,6 +1618,12 @@ export default function ConductSurveyMobileV2() {
             autoPlay
             muted
           />
+          {/* Photo Counter (for site photos only) */}
+          {cameraTarget === 'site' && (
+            <div className="absolute top-4 right-4 bg-black/70 text-white px-4 py-2 rounded-lg text-lg font-semibold shadow-lg">
+              {sitePhotos.length} / 10
+            </div>
+          )}
           <div className="absolute bottom-0 left-0 right-0 pb-8 pt-12 px-6 bg-gradient-to-t from-black via-black/60 to-transparent">
             <div className="flex items-center justify-center gap-6">
               <Button 

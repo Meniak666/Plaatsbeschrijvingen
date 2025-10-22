@@ -344,7 +344,9 @@ export default function ConductSurveyMobileV2() {
       }
       
       // Upload photos to server
-      const uploadedPhotoUrls: string[] = [];
+      let globalPhotoUrl: string | undefined;
+      let contractorPhotoUrl: string | undefined;
+      const sitePhotoUrls: string[] = [];
       
       // Upload overview photos
       if (overview.globalPhoto) {
@@ -352,7 +354,7 @@ export default function ConductSurveyMobileV2() {
         formData.append('file', overview.globalPhoto.blob, `global-${Date.now()}.jpg`);
         const response = await apiRequest('POST', '/api/upload', formData);
         const result = await response.json();
-        uploadedPhotoUrls.push(result.url);
+        globalPhotoUrl = result.url;
       }
       
       if (overview.contractorPhoto) {
@@ -360,7 +362,12 @@ export default function ConductSurveyMobileV2() {
         formData.append('file', overview.contractorPhoto.blob, `contractor-${Date.now()}.jpg`);
         const response = await apiRequest('POST', '/api/upload', formData);
         const result = await response.json();
-        uploadedPhotoUrls.push(result.url);
+        contractorPhotoUrl = result.url;
+      }
+      
+      // Guard: Require both overview photos
+      if (!globalPhotoUrl || !contractorPhotoUrl) {
+        throw new Error("Failed to upload overview photos");
       }
       
       // Upload site photos
@@ -370,7 +377,7 @@ export default function ConductSurveyMobileV2() {
         formData.append('file', photo.blob, `site-${i + 1}-${Date.now()}.jpg`);
         const response = await apiRequest('POST', '/api/upload', formData);
         const result = await response.json();
-        uploadedPhotoUrls.push(result.url);
+        sitePhotoUrls.push(result.url);
       }
       
       // Gather all selected violations and custom notes
@@ -397,28 +404,53 @@ export default function ConductSurveyMobileV2() {
         surveyNotes += 'Findings:\n' + allFindings.join('\n');
       }
       
-      // Log survey data
-      console.log('[SUBMIT] Survey data prepared:', {
+      // Prepare findings data for server
+      const findingsData = sitePhotos.map((photo, photoIndex) => {
+        const selectedViolations = photo.aiViolations
+          .filter((_, vIdx) => photo.selectedViolationIndices.includes(vIdx))
+          .map((violation) => ({
+            photoIndex,
+            type: 'ai',
+            category: violation.category,
+            description: violation.description,
+            isPositive: violation.isPositive || false,
+            severity: violation.severity,
+          }));
+        
+        const customObs = photo.customViolations.map((text) => ({
+          photoIndex,
+          type: 'custom',
+          text,
+        }));
+        
+        return [...selectedViolations, ...customObs];
+      }).flat();
+      
+      // Get client ID from project
+      const project = projects?.find(p => p.id === selectedProject);
+      
+      // Create survey record on server
+      const response = await apiRequest('POST', '/api/surveys-v2', {
         projectId: selectedProject,
-        photoUrls: uploadedPhotoUrls,
-        findingsCount: allFindings.length,
-        notes: surveyNotes,
+        clientId: project?.clientId,
         aiLanguage,
+        globalPhotoUrl,
+        contractorPhotoUrl,
+        aiIntroText: overview.aiIntroText,
+        sitePhotoUrls,
+        findings: findingsData,
+        notes: surveyNotes,
       });
       
-      // TODO: Create survey record on server
-      // Current survey schema uses templates/subsections which V2 mobile doesn't have
-      // A future implementation would add a V2 survey endpoint:
-      // await apiRequest('POST', '/api/surveys-v2', {
-      //   projectId: selectedProject,
-      //   photoUrls: uploadedPhotoUrls,
-      //   findings: allFindings,
-      //   notes: surveyNotes,
-      //   aiLanguage,
-      //   metadata: { sitePhotoCount: sitePhotos.length }
-      // });
+      // Check response status
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}`);
+      }
       
-      // Mark draft as synced
+      const createdSurvey = await response.json();
+      console.log('[SUBMIT] Survey created on server:', createdSurvey.id);
+      
+      // Only mark draft as synced after successful server response
       await markSurveyAsSyncedV2(surveyId);
       
       // Save hazard learning
@@ -429,7 +461,7 @@ export default function ConductSurveyMobileV2() {
       
       toast({
         title: "Survey Submitted!",
-        description: `Successfully uploaded ${uploadedPhotoUrls.length} photos`,
+        description: `Successfully uploaded ${2 + sitePhotoUrls.length} photos`,
       });
       
       setTimeout(() => {

@@ -234,6 +234,43 @@ export const surveysRelations = relations(surveys, ({ one, many }) => ({
   parties: many(surveyParties),
 }));
 
+// Surveys V2 table - For simplified mobile surveys without templates
+export const surveysV2 = pgTable("surveys_v2", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
+  conductedBy: text("conducted_by").notNull(),
+  date: timestamp("date").defaultNow().notNull(),
+  aiLanguage: text("ai_language").default("nl").notNull(), // 'nl', 'fr', or 'both'
+  
+  // Overview section
+  globalPhotoUrl: text("global_photo_url"),
+  contractorPhotoUrl: text("contractor_photo_url"),
+  aiIntroText: jsonb("ai_intro_text"), // { nl: string, fr: string }
+  
+  // Site photos
+  sitePhotoUrls: text("site_photo_urls").array(),
+  
+  // Findings (violations + custom observations)
+  findings: jsonb("findings"), // Array of {photoIndex, type, category, description, isPositive, language}
+  
+  // Summary
+  notes: text("notes"),
+  status: text("status").default("completed").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const surveysV2Relations = relations(surveysV2, ({ one }) => ({
+  client: one(clients, {
+    fields: [surveysV2.clientId],
+    references: [clients.id],
+  }),
+  project: one(projects, {
+    fields: [surveysV2.projectId],
+    references: [projects.id],
+  }),
+}));
+
 // Survey Responses table
 export const surveyResponses = pgTable("survey_responses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -523,6 +560,7 @@ export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZ
 export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true });
 export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });
 export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: true, createdAt: true });
+export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -569,3 +607,5 @@ export type ReportAsset = typeof reportAssets.$inferSelect;
 export type InsertReportAsset = z.infer<typeof insertReportAssetSchema>;
 export type AiFeedback = typeof aiFeedback.$inferSelect;
 export type InsertAiFeedback = z.infer<typeof insertAiFeedbackSchema>;
+export type SurveyV2 = typeof surveysV2.$inferSelect;
+export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;

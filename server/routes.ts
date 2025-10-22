@@ -1170,6 +1170,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create V2 Mobile Survey
+  const createSurveyV2Schema = z.object({
+    projectId: z.string(),
+    clientId: z.string().optional(),
+    aiLanguage: z.enum(['nl', 'fr', 'both']).default('nl'),
+    globalPhotoUrl: z.string().optional(),
+    contractorPhotoUrl: z.string().optional(),
+    aiIntroText: z.object({ nl: z.string(), fr: z.string() }).nullable().optional(),
+    sitePhotoUrls: z.array(z.string()).default([]),
+    findings: z.array(z.any()).default([]),
+    notes: z.string().optional(),
+  });
+
+  app.post("/api/surveys-v2", async (req, res) => {
+    try {
+      // Validate request body
+      const surveyData = createSurveyV2Schema.parse(req.body);
+      
+      // Verify project exists
+      const project = await storage.getProject(surveyData.projectId);
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      
+      // Enforce project-client relationship
+      let clientId = project.clientId;
+      if (surveyData.clientId) {
+        // If client ID is provided, verify it matches the project's client
+        if (surveyData.clientId !== project.clientId) {
+          return res.status(400).json({ 
+            error: "Client ID does not match project's client",
+            projectClientId: project.clientId
+          });
+        }
+        clientId = surveyData.clientId;
+      }
+      
+      // Get current user or default
+      const conductedBy = (req as any).user?.username || "Field Worker";
+      
+      // Create the survey record
+      const survey = await storage.createSurveyV2({
+        projectId: surveyData.projectId,
+        clientId,
+        conductedBy,
+        date: new Date(),
+        aiLanguage: surveyData.aiLanguage,
+        globalPhotoUrl: surveyData.globalPhotoUrl || null,
+        contractorPhotoUrl: surveyData.contractorPhotoUrl || null,
+        aiIntroText: surveyData.aiIntroText || null,
+        sitePhotoUrls: surveyData.sitePhotoUrls,
+        findings: surveyData.findings,
+        notes: surveyData.notes || null,
+        status: 'completed',
+      });
+      
+      console.log("[SURVEYS V2] Created survey:", survey.id);
+      
+      res.status(201).json(survey);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to create survey:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create survey" });
+    }
+  });
+
+  // Get V2 Surveys by Project
+  app.get("/api/projects/:projectId/surveys-v2", async (req, res) => {
+    try {
+      const surveys = await storage.getSurveysV2ByProject(req.params.projectId);
+      res.json(surveys);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to get surveys:", error);
+      res.status(500).json({ error: "Failed to get surveys" });
+    }
+  });
+
   // AI Vision Analysis for Overview Photos (Global + Contractor)
   app.post("/api/ai/analyze-overview", async (req, res) => {
     try {

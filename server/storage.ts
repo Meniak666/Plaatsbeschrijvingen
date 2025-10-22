@@ -11,6 +11,7 @@ import {
   templateSubsections,
   templateTexts,
   surveys,
+  surveysV2,
   surveyResponses,
   surveySubsectionResponses,
   surveyParties,
@@ -41,6 +42,8 @@ import {
   type InsertTemplateText,
   type Survey,
   type InsertSurvey,
+  type SurveyV2,
+  type InsertSurveyV2,
   type SurveyResponse,
   type InsertSurveyResponse,
   type SurveySubsectionResponse,
@@ -531,6 +534,30 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSurvey(id: string): Promise<void> {
     await db.delete(surveys).where(eq(surveys.id, id));
+  }
+
+  // Surveys V2 (Mobile Simplified Surveys)
+  async createSurveyV2(insertSurvey: InsertSurveyV2): Promise<SurveyV2> {
+    const [survey] = await db.insert(surveysV2).values(insertSurvey).returning();
+    return survey;
+  }
+
+  async getSurveyV2(id: string): Promise<SurveyV2 | undefined> {
+    const survey = await db.select().from(surveysV2).where(eq(surveysV2.id, id)).limit(1);
+    return survey[0] || undefined;
+  }
+
+  async getSurveysV2ByProject(projectId: string): Promise<SurveyV2[]> {
+    return await db.select().from(surveysV2).where(eq(surveysV2.projectId, projectId)).orderBy(desc(surveysV2.date));
+  }
+
+  async updateSurveyV2(id: string, updateData: Partial<SurveyV2>): Promise<SurveyV2 | undefined> {
+    const [survey] = await db.update(surveysV2).set(updateData).where(eq(surveysV2.id, id)).returning();
+    return survey || undefined;
+  }
+
+  async deleteSurveyV2(id: string): Promise<void> {
+    await db.delete(surveysV2).where(eq(surveysV2.id, id));
   }
 
   // Survey Responses

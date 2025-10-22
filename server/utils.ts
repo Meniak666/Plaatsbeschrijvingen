@@ -134,16 +134,18 @@ export function transformSurveyDataForReport(surveyData: {
     currentYear: new Date().getFullYear().toString(),
   };
   
-  // Add contacts as array
+  // Add contacts as array (always include, even if empty)
+  data.contacts = (contacts && contacts.length > 0) 
+    ? contacts.map(contact => ({
+        name: contact.name || '',
+        email: contact.email || '',
+        phone: contact.phone || '',
+        role: contact.role || '',
+      }))
+    : [];
+  
+  // Also add first contact as primary contact if exists
   if (contacts && contacts.length > 0) {
-    data.contacts = contacts.map(contact => ({
-      name: contact.name || '',
-      email: contact.email || '',
-      phone: contact.phone || '',
-      role: contact.role || '',
-    }));
-    
-    // Also add first contact as primary contact
     data.primaryContactName = contacts[0].name || '';
     data.primaryContactEmail = contacts[0].email || '';
     data.primaryContactPhone = contacts[0].phone || '';
@@ -260,16 +262,18 @@ export function transformSurveyV2DataForReport(surveyData: {
     currentYear: new Date().getFullYear().toString(),
   };
   
-  // Add contacts as array
+  // Add contacts as array (always include, even if empty)
+  data.contacts = (contacts && contacts.length > 0) 
+    ? contacts.map(contact => ({
+        name: contact.name || '',
+        email: contact.email || '',
+        phone: contact.phone || '',
+        role: contact.role || '',
+      }))
+    : [];
+  
+  // Also add first contact as primary contact if exists
   if (contacts && contacts.length > 0) {
-    data.contacts = contacts.map(contact => ({
-      name: contact.name || '',
-      email: contact.email || '',
-      phone: contact.phone || '',
-      role: contact.role || '',
-    }));
-    
-    // Also add first contact as primary contact
     data.primaryContactName = contacts[0].name || '';
     data.primaryContactEmail = contacts[0].email || '';
     data.primaryContactPhone = contacts[0].phone || '';

@@ -803,24 +803,80 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
-  function toggleFindingType(photoIndex: number, violationIndex: number) {
-    setSitePhotos(prev => prev.map((photo, pIdx) => {
-      if (pIdx === photoIndex) {
-        return {
-          ...photo,
-          aiViolations: photo.aiViolations.map((violation, vIdx) => {
-            if (vIdx === violationIndex) {
-              return {
-                ...violation,
-                isPositive: !violation.isPositive,
-              };
-            }
-            return violation;
-          }),
-        };
-      }
-      return photo;
-    }));
+  async function toggleFindingType(photoIndex: number, violationIndex: number) {
+    const photo = sitePhotos[photoIndex];
+    const violation = photo.aiViolations[violationIndex];
+    
+    // Get current language
+    const lang = aiLanguage === 'both' ? 'nl' : aiLanguage;
+    
+    // Extract category and description as strings
+    const category = getStringValue(violation.category, lang);
+    const description = getStringValue(violation.description, lang);
+    const currentIsPositive = violation.isPositive || false;
+    
+    try {
+      // Show loading state on the specific violation
+      setSitePhotos(prev => prev.map((p, pIdx) => {
+        if (pIdx === photoIndex) {
+          return {
+            ...p,
+            aiAnalyzing: true, // Use this as a general "processing" indicator
+          };
+        }
+        return p;
+      }));
+      
+      // Call AI to transform the finding
+      const response = await apiRequest("POST", "/api/ai/transform-finding", {
+        category,
+        description,
+        currentIsPositive,
+        language: lang,
+      });
+      
+      const transformedViolation: AIViolation = await response.json();
+      
+      // Update the violation with the new text and flipped sentiment
+      setSitePhotos(prev => prev.map((p, pIdx) => {
+        if (pIdx === photoIndex) {
+          return {
+            ...p,
+            aiAnalyzing: false,
+            aiViolations: p.aiViolations.map((v, vIdx) => {
+              if (vIdx === violationIndex) {
+                return transformedViolation;
+              }
+              return v;
+            }),
+          };
+        }
+        return p;
+      }));
+      
+      toast({
+        title: "Finding Transformed",
+        description: transformedViolation.isPositive 
+          ? "Converted to good practice" 
+          : "Converted to violation",
+      });
+    } catch (error) {
+      console.error("Transform finding error:", error);
+      setSitePhotos(prev => prev.map((p, pIdx) => {
+        if (pIdx === photoIndex) {
+          return {
+            ...p,
+            aiAnalyzing: false,
+          };
+        }
+        return p;
+      }));
+      toast({
+        title: "Transform Failed",
+        description: "Could not transform finding. Please try again.",
+        variant: "destructive",
+      });
+    }
   }
 
   // Camera functions

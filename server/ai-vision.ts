@@ -141,6 +141,74 @@ export interface OverviewAnalysisResult {
   };
 }
 
+export async function transformFindingSentiment(
+  category: string,
+  description: string,
+  currentIsPositive: boolean,
+  language: 'nl' | 'fr' = 'nl'
+): Promise<SafetyViolation> {
+  try {
+    const languageInstructions = language === 'nl' 
+      ? 'Provide all text in Dutch (Nederlands). Use clear, professional safety terminology.'
+      : 'Provide all text in French (Français). Use clear, professional safety terminology.';
+
+    const direction = currentIsPositive 
+      ? 'Transform this GOOD PRACTICE into a VIOLATION/HAZARD'
+      : 'Transform this VIOLATION/HAZARD into a GOOD PRACTICE';
+
+    const prompt = `You are a construction safety inspector AI. ${direction}.
+
+Current finding:
+- Category: ${category}
+- Description: ${description}
+- Currently marked as: ${currentIsPositive ? 'GOOD PRACTICE' : 'VIOLATION'}
+
+${direction} by inverting the safety observation:
+${currentIsPositive 
+  ? '- If it says "worker IS wearing PPE", change to "worker is NOT wearing PPE"\n- If it says "area IS properly secured", change to "area is NOT secured"\n- Change severity from low to medium/high\n- Set isPositive to false'
+  : '- If it says "worker is NOT wearing PPE", change to "worker IS wearing proper PPE"\n- If it says "area is NOT secured", change to "area IS properly secured"\n- Change severity to low\n- Set isPositive to true'
+}
+
+IMPORTANT: ${languageInstructions}
+Keep the same category but completely rewrite the description and suggestedText to reflect the opposite safety condition.
+
+IMPORTANT - TEXT VARIATION: Vary your wording while keeping professional tone. Use different sentence structures and synonyms.
+
+Return your transformed finding as a JSON object:
+{
+  "category": "${category}",
+  "description": "Completely rewritten description reflecting opposite condition in ${language === 'nl' ? 'Dutch' : 'French'}",
+  "severity": "low" | "medium" | "high" | "critical",
+  "confidence": 0.8,
+  "suggestedText": "Brief report text in ${language === 'nl' ? 'Dutch' : 'French'}",
+  "isPositive": ${!currentIsPositive}
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "user",
+          content: [{ type: "text", text: prompt }],
+        },
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 300,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("No response from AI");
+    }
+
+    const result = JSON.parse(content) as SafetyViolation;
+    return result;
+  } catch (error) {
+    console.error("[AI VISION] Error transforming finding sentiment:", error);
+    throw error;
+  }
+}
+
 export async function analyzeOverviewPhotos(
   globalImageBase64: string,
   contractorImageBase64: string,

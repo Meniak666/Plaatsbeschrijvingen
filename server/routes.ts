@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
-import { analyzeSafetyPhoto, analyzeOverviewPhotos } from "./ai-vision";
+import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment } from "./ai-vision";
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
@@ -1168,6 +1168,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("[AI VISION] Analysis failed:", error);
       res.status(500).json({ 
         error: "Failed to analyze photo",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // AI Transform Finding Sentiment (flip positive to negative or vice versa)
+  app.post("/api/ai/transform-finding", async (req, res) => {
+    try {
+      const { category, description, currentIsPositive, language } = req.body;
+      
+      if (!category || !description || currentIsPositive === undefined) {
+        return res.status(400).json({ error: "Category, description, and currentIsPositive are required" });
+      }
+
+      const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
+      
+      console.log("[AI VISION] Transforming finding sentiment:", {
+        category,
+        currentIsPositive,
+        language: aiLanguage
+      });
+
+      const result = await transformFindingSentiment(category, description, currentIsPositive, aiLanguage);
+      
+      console.log("[AI VISION] Transform complete:", {
+        newIsPositive: result.isPositive,
+        category: result.category
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error("[AI VISION] Transform failed:", error);
+      res.status(500).json({ 
+        error: "Failed to transform finding",
         details: error instanceof Error ? error.message : "Unknown error"
       });
     }

@@ -21,7 +21,10 @@ export function LogoBlockPreview({ block }: BlockPreviewProps) {
   const content = block.processedContent || block.content;
   const settings = block.settings || {};
   
-  if (!content?.logoUrl) {
+  // Check for logo URL in settings first, then content
+  const logoUrl = settings.logoUrl || content?.logoUrl;
+  
+  if (!logoUrl) {
     return (
       <div 
         className="flex items-center justify-center bg-muted/30 rounded-md"
@@ -38,7 +41,7 @@ export function LogoBlockPreview({ block }: BlockPreviewProps) {
   return (
     <div className="flex" style={{ justifyContent: settings.alignment || 'left' }}>
       <img 
-        src={content.logoUrl} 
+        src={logoUrl} 
         alt="Company Logo"
         style={{ 
           height: settings.height || '80px',
@@ -197,11 +200,14 @@ export function CompanyInfoBlockPreview({ block, reportData }: BlockPreviewProps
   );
 }
 
-export function SiteImageBlockPreview({ block }: BlockPreviewProps) {
+export function SiteImageBlockPreview({ block, reportData }: BlockPreviewProps) {
   const content = block.processedContent || block.content;
   const settings = block.settings || {};
   
-  if (!content?.imageUrl) {
+  // Check for image URL in settings first (from V2 surveys), then content, then reportData
+  const imageUrl = settings.imageUrl || content?.imageUrl || reportData?.siteImage || reportData?.globalPhotoUrl;
+  
+  if (!imageUrl) {
     return (
       <div className="flex items-center justify-center bg-muted/30 rounded-md h-48">
         <MapPin className="w-16 h-16 text-muted-foreground" />
@@ -212,7 +218,7 @@ export function SiteImageBlockPreview({ block }: BlockPreviewProps) {
   return (
     <div className="space-y-2">
       <img 
-        src={content.imageUrl} 
+        src={imageUrl} 
         alt={content.caption || "Site image"}
         className="w-full rounded-md"
         style={{ 

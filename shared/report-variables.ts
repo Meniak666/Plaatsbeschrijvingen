@@ -117,6 +117,10 @@ export interface ReportDataContext {
   totalGoodPractices?: string;
   violations?: string;
   goodPractices?: string;
+  // Photo URLs
+  siteImage?: string;
+  globalPhotoUrl?: string;
+  contractorPhotoUrl?: string;
   generatedDate: Date;
   generatedBy: string;
 }
@@ -201,6 +205,10 @@ export const reportDataContextSchema = z.object({
   totalGoodPractices: z.string().optional(),
   violations: z.string().optional(),
   goodPractices: z.string().optional(),
+  // Photo URLs
+  siteImage: z.string().optional(),
+  globalPhotoUrl: z.string().optional(),
+  contractorPhotoUrl: z.string().optional(),
   generatedDate: z.date(),
   generatedBy: z.string(),
 });

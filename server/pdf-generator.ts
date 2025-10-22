@@ -6,6 +6,25 @@ import type { GeneratedReport } from './report-generator.js';
 const execAsync = promisify(exec);
 
 /**
+ * Converts relative URLs to absolute URLs for Puppeteer
+ */
+function makeAbsoluteUrl(url: string): string {
+  if (!url) return url;
+  
+  // If already absolute URL, return as-is
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  
+  // Convert relative URL to absolute using localhost
+  // In production, you might want to use an environment variable for the base URL
+  const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
+  const absoluteUrl = url.startsWith('/') ? `${baseUrl}${url}` : `${baseUrl}/${url}`;
+  
+  return absoluteUrl;
+}
+
+/**
  * Converts report blocks to HTML for PDF rendering
  */
 function generateReportHTML(report: GeneratedReport): string {
@@ -46,8 +65,9 @@ function generateReportHTML(report: GeneratedReport): string {
     switch (block.type) {
       case 'logo':
         if (settings.logoUrl) {
+          const absoluteLogoUrl = makeAbsoluteUrl(settings.logoUrl);
           return `<div class="block-logo" style="text-align: ${settings.alignment || 'left'};">
-            <img src="${settings.logoUrl}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
+            <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
           </div>`;
         }
         return `<div class="block-logo placeholder">Logo</div>`;
@@ -65,20 +85,23 @@ function generateReportHTML(report: GeneratedReport): string {
       
       case 'companyInfo':
         const lines: string[] = [];
-        if (content.companyName && settings.showCompanyName) lines.push(`<strong>${content.companyName}</strong>`);
-        if (content.address && settings.showAddress) lines.push(content.address);
-        if (content.phone && settings.showPhone) lines.push(`Phone: ${content.phone}`);
-        if (content.email && settings.showEmail) lines.push(`Email: ${content.email}`);
-        if (content.website && settings.showWebsite) lines.push(`Website: ${content.website}`);
+        if (content.companyName && settings.showCompanyName) lines.push(`<div style="margin-bottom: 4px;"><strong>${content.companyName}</strong></div>`);
+        if (content.address && settings.showAddress) lines.push(`<div style="margin-bottom: 4px;">${content.address}</div>`);
+        if (content.phone && settings.showPhone) lines.push(`<div style="margin-bottom: 4px;">Phone: ${content.phone}</div>`);
+        if (content.email && settings.showEmail) lines.push(`<div style="margin-bottom: 4px;">Email: ${content.email}</div>`);
+        if (content.website && settings.showWebsite) lines.push(`<div style="margin-bottom: 4px;">Website: ${content.website}</div>`);
         
         return `<div class="block-company-info" style="font-size: 12px; line-height: 1.6;">
-          ${lines.join('<br/>')}
+          ${lines.join('')}
         </div>`;
       
       case 'siteImage':
-        if (settings.imageUrl) {
+        // Check settings.imageUrl first, then fall back to reportData
+        const imageUrl = settings.imageUrl || report.data.siteImage || report.data.globalPhotoUrl;
+        if (imageUrl) {
+          const absoluteImageUrl = makeAbsoluteUrl(imageUrl);
           return `<div class="block-site-image" style="text-align: center; margin: 1rem 0;">
-            <img src="${settings.imageUrl}" alt="${content.caption || 'Site Image'}" style="max-width: 100%; height: auto;" />
+            <img src="${absoluteImageUrl}" alt="${content.caption || 'Site Image'}" style="max-width: 100%; height: auto;" />
             ${content.caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${content.caption}</p>` : ''}
           </div>`;
         }
@@ -104,6 +127,65 @@ function generateReportHTML(report: GeneratedReport): string {
         </div>`;
       
       case 'reportData':
+        // Check if this is a V2 survey (has findings instead of surveyResponses)
+        const isV2Survey = report.data.totalFindings || report.data.violations || report.data.goodPractices;
+        
+        if (isV2Survey) {
+          const totalFindings = parseInt(report.data.totalFindings || '0');
+          const totalViolations = parseInt(report.data.totalViolations || '0');
+          const totalGoodPractices = parseInt(report.data.totalGoodPractices || '0');
+          
+          let html = `<div class="block-report-data">`;
+          html += `<h3 style="margin: 0 0 1rem 0; font-size: 16px; font-weight: bold;">${settings.title || 'Survey Results'}</h3>`;
+          
+          if (settings.showSummary) {
+            html += `
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; padding: 1rem; background: #f5f5f5; border-radius: 4px;">
+                <div style="text-align: center;">
+                  <div style="font-size: 24px; font-weight: bold; margin-bottom: 0.25rem;">${totalFindings}</div>
+                  <div style="font-size: 12px; color: #666;">Total Findings</div>
+                </div>
+                <div style="text-align: center;">
+                  <div style="font-size: 24px; font-weight: bold; color: #dc2626; margin-bottom: 0.25rem;">${totalViolations}</div>
+                  <div style="font-size: 12px; color: #666;">Violations</div>
+                </div>
+                <div style="text-align: center;">
+                  <div style="font-size: 24px; font-weight: bold; color: #16a34a; margin-bottom: 0.25rem;">${totalGoodPractices}</div>
+                  <div style="font-size: 12px; color: #666;">Good Practices</div>
+                </div>
+              </div>
+            `;
+          }
+          
+          if (settings.showDetails) {
+            if (totalViolations > 0 && report.data.violations) {
+              html += `
+                <div style="margin-bottom: 1.5rem;">
+                  <h4 style="margin: 0 0 0.5rem 0; font-size: 14px; font-weight: 600; color: #dc2626;">Safety Violations</h4>
+                  <div style="font-size: 12px; white-space: pre-wrap; padding-left: 0.5rem; border-left: 2px solid #dc2626;">
+                    ${report.data.violations}
+                  </div>
+                </div>
+              `;
+            }
+            
+            if (totalGoodPractices > 0 && report.data.goodPractices) {
+              html += `
+                <div style="margin-bottom: 1.5rem;">
+                  <h4 style="margin: 0 0 0.5rem 0; font-size: 14px; font-weight: 600; color: #16a34a;">Good Practices</h4>
+                  <div style="font-size: 12px; white-space: pre-wrap; padding-left: 0.5rem; border-left: 2px solid #16a34a;">
+                    ${report.data.goodPractices}
+                  </div>
+                </div>
+              `;
+            }
+          }
+          
+          html += `</div>`;
+          return html;
+        }
+        
+        // Legacy survey handling (placeholder for now)
         return `<div class="block-report-data">
           <p style="font-size: 12px; color: #666;">Report data visualization placeholder</p>
           <p style="font-size: 12px;">Survey responses and analysis would appear here</p>

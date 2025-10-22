@@ -111,7 +111,7 @@ export default function SurveyReportPreview() {
       case "companyInfo":
         return <CompanyInfoBlockPreview key={block.id} block={block} reportData={reportContext} />;
       case "siteImage":
-        return <SiteImageBlockPreview key={block.id} block={block} />;
+        return <SiteImageBlockPreview key={block.id} block={block} reportData={reportContext} />;
       case "contacts":
         return <ContactsBlockPreview key={block.id} block={block} reportData={reportContext} />;
       case "reportData":

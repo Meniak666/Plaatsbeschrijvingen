@@ -1584,21 +1584,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get all AI feedback entries
       const feedbackEntries = await storage.getAiFeedback({ limit: 1000 });
       
+      // Helper function to check if descriptions are similar
+      const areDescriptionsSimilar = (desc1: string, desc2: string | { nl: string, fr: string } | undefined): boolean => {
+        if (!desc1 || !desc2) return false;
+        
+        const normalizedDesc1 = desc1.toLowerCase().trim();
+        const normalizedDesc2 = typeof desc2 === 'string' 
+          ? desc2.toLowerCase().trim() 
+          : ((desc2 as any)?.nl || (desc2 as any)?.fr || '').toLowerCase().trim();
+        
+        if (!normalizedDesc2) return false;
+        
+        // Check for exact match
+        if (normalizedDesc1 === normalizedDesc2) return true;
+        
+        // Check if one contains the other
+        if (normalizedDesc1.includes(normalizedDesc2) || normalizedDesc2.includes(normalizedDesc1)) {
+          return true;
+        }
+        
+        // Extract keywords (words longer than 3 chars)
+        const getKeywords = (text: string) => text.split(/\s+/).filter(word => word.length > 3);
+        const keywords1 = getKeywords(normalizedDesc1);
+        const keywords2 = getKeywords(normalizedDesc2);
+        
+        // Check if at least 50% of keywords match
+        if (keywords1.length > 0 && keywords2.length > 0) {
+          const matchingKeywords = keywords1.filter(k => keywords2.some(k2 => k.includes(k2) || k2.includes(k)));
+          const matchRatio = matchingKeywords.length / Math.min(keywords1.length, keywords2.length);
+          return matchRatio >= 0.5;
+        }
+        
+        return false;
+      };
+      
       // Calculate accuracy for each training example
       const trainingWithAccuracy = trainingExamples.map(training => {
-        // Find feedback entries that match this training example's category
+        // Find feedback entries that match this specific training example
         const matchingFeedback = feedbackEntries.filter(feedback => {
           // Parse AI predictions
           const predictions = Array.isArray(feedback.aiPrediction) 
             ? feedback.aiPrediction 
             : [];
           
-          // Check if any AI prediction matches this training example's category
-          return predictions.some((pred: any) => 
-            pred.category === training.category &&
-            (pred.isPositive === training.isGoodPractice || 
-             (pred.isPositive === undefined && !training.isGoodPractice))
-          );
+          // Check if any AI prediction matches this training example
+          return predictions.some((pred: any) => {
+            // Must match category
+            if (pred.category !== training.category) return false;
+            
+            // Must match sentiment (good practice vs violation)
+            const predIsPositive = pred.isPositive === true;
+            if (predIsPositive !== training.isGoodPractice) return false;
+            
+            // Must have similar description
+            return areDescriptionsSimilar(training.description, pred.description);
+          });
         });
         
         if (matchingFeedback.length === 0) {
@@ -1611,8 +1651,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         
         // Calculate accuracy based on feedback type
-        // confirmation = AI was correct
-        // correction/rejection = AI was wrong
+        // confirmation = AI was correct (user agreed with AI)
+        // correction/rejection = AI was wrong (user disagreed)
         const correctPredictions = matchingFeedback.filter(
           f => f.feedbackType === 'confirmation'
         ).length;

@@ -31,9 +31,24 @@ interface TimeSeriesData {
   accuracyRate: number;
 }
 
+interface TrainingWithAccuracy {
+  id: string;
+  photoUrl: string;
+  title: string;
+  description: string;
+  category: string;
+  isGoodPractice: boolean;
+  severity: string | null;
+  language: string;
+  accuracyPercentage: number | null;
+  totalPredictions: number;
+  correctPredictions: number;
+}
+
 export default function AIFeedbackPage() {
   const [filterType, setFilterType] = useState<string>("all");
   const [timeRange, setTimeRange] = useState<number>(30);
+  const [languageFilter, setLanguageFilter] = useState<string>("all");
 
   const { data: feedbackList, isLoading: loadingFeedback } = useQuery<AiFeedback[]>({
     queryKey: ["/api/ai-feedback"],
@@ -49,6 +64,20 @@ export default function AIFeedbackPage() {
       const response = await fetch(`/api/ai-feedback/timeseries?days=${timeRange}`);
       if (!response.ok) {
         throw new Error("Failed to fetch time series data");
+      }
+      return response.json();
+    },
+  });
+
+  const { data: trainingAccuracy, isLoading: loadingTraining } = useQuery<TrainingWithAccuracy[]>({
+    queryKey: ["/api/ai-training/accuracy", languageFilter],
+    queryFn: async () => {
+      const url = languageFilter === 'all' 
+        ? '/api/ai-training/accuracy'
+        : `/api/ai-training/accuracy?language=${languageFilter}`;
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error("Failed to fetch training accuracy");
       }
       return response.json();
     },
@@ -129,6 +158,127 @@ export default function AIFeedbackPage() {
           </Card>
         </div>
       )}
+
+      {/* Training Examples Accuracy */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Training Examples Recognition Accuracy</CardTitle>
+              <CardDescription>How accurately the AI recognizes each trained pattern</CardDescription>
+            </div>
+            <Select value={languageFilter} onValueChange={setLanguageFilter}>
+              <SelectTrigger className="w-[140px]" data-testid="select-language-filter">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Languages</SelectItem>
+                <SelectItem value="nl">Dutch</SelectItem>
+                <SelectItem value="fr">French</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loadingTraining && (
+            <div className="text-center py-8 text-muted-foreground">
+              Loading training accuracy...
+            </div>
+          )}
+
+          {!loadingTraining && (!trainingAccuracy || trainingAccuracy.length === 0) && (
+            <div className="text-center py-8 text-muted-foreground">
+              No training examples found. Add training examples to see accuracy metrics.
+            </div>
+          )}
+
+          {!loadingTraining && trainingAccuracy && trainingAccuracy.length > 0 && (
+            <div className="space-y-3">
+              {trainingAccuracy.map((training) => {
+                const accuracyColor = 
+                  training.accuracyPercentage === null ? 'text-muted-foreground' :
+                  training.accuracyPercentage >= 75 ? 'text-green-600' :
+                  training.accuracyPercentage >= 50 ? 'text-yellow-600' :
+                  'text-red-600';
+                
+                const accuracyBgColor = 
+                  training.accuracyPercentage === null ? 'bg-muted' :
+                  training.accuracyPercentage >= 75 ? 'bg-green-50 dark:bg-green-950' :
+                  training.accuracyPercentage >= 50 ? 'bg-yellow-50 dark:bg-yellow-950' :
+                  'bg-red-50 dark:bg-red-950';
+
+                return (
+                  <div 
+                    key={training.id} 
+                    className={`p-4 rounded-lg border ${accuracyBgColor}`}
+                    data-testid={`training-accuracy-${training.id}`}
+                  >
+                    <div className="flex items-start gap-4">
+                      {/* Photo thumbnail */}
+                      <img
+                        src={training.photoUrl}
+                        alt={training.title}
+                        className="w-20 h-20 object-cover rounded-md border flex-shrink-0"
+                        data-testid="training-photo"
+                      />
+
+                      {/* Training info */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1">
+                            <h4 className="font-medium text-sm truncate" data-testid="training-title">
+                              {training.title}
+                            </h4>
+                            <p className="text-xs text-muted-foreground line-clamp-2 mt-1" data-testid="training-description">
+                              {training.description}
+                            </p>
+                          </div>
+                          
+                          {/* Accuracy percentage */}
+                          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                            <div className={`text-2xl font-bold ${accuracyColor}`} data-testid="training-accuracy-percentage">
+                              {training.accuracyPercentage !== null 
+                                ? `${training.accuracyPercentage}%` 
+                                : 'N/A'}
+                            </div>
+                            <div className="text-xs text-muted-foreground" data-testid="training-prediction-count">
+                              {training.totalPredictions > 0 
+                                ? `${training.correctPredictions}/${training.totalPredictions} correct`
+                                : 'No predictions yet'}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Category and type badges */}
+                        <div className="flex items-center gap-2 mt-2 flex-wrap">
+                          <Badge variant="outline" className="text-xs" data-testid="training-category">
+                            {training.category}
+                          </Badge>
+                          <Badge 
+                            variant={training.isGoodPractice ? "default" : "destructive"}
+                            className="text-xs"
+                            data-testid="training-type"
+                          >
+                            {training.isGoodPractice ? 'Good Practice' : 'Violation'}
+                          </Badge>
+                          {training.severity && (
+                            <Badge variant="secondary" className="text-xs" data-testid="training-severity">
+                              {training.severity}
+                            </Badge>
+                          )}
+                          <Badge variant="outline" className="text-xs uppercase" data-testid="training-language">
+                            {training.language}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Trend Charts */}
       {timeSeries && timeSeries.length > 0 && (

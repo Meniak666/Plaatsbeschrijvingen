@@ -909,10 +909,10 @@ export default function ConductSurveyMobile() {
             ref={videoRef}
             autoPlay
             playsInline
-            className="flex-1 object-cover"
+            className="flex-1 object-cover w-full"
           />
           <canvas ref={canvasRef} className="hidden" />
-          <div className="p-4 flex gap-2 justify-center bg-black/50">
+          <div className="flex-shrink-0 p-4 flex gap-2 justify-center bg-black/80 border-t border-white/10">
             <Button
               size="lg"
               variant="outline"

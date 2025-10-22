@@ -1349,21 +1349,30 @@ export default function ConductSurveyMobileV2() {
       {/* Camera Modal */}
       {showCamera && (
         <div className="fixed inset-0 z-50 bg-black flex flex-col">
-          <div className="flex-1 relative">
-            <video
-              ref={videoRef}
-              className="w-full h-full object-cover"
-              playsInline
-              autoPlay
-              muted
-            />
-          </div>
-          <div className="p-6 bg-gradient-to-t from-black/80 to-transparent">
-            <div className="flex items-center justify-center gap-4">
-              <Button size="lg" variant="destructive" onClick={stopCamera} className="w-16 h-16 rounded-full">
+          <video
+            ref={videoRef}
+            className="absolute inset-0 w-full h-full object-cover"
+            playsInline
+            autoPlay
+            muted
+          />
+          <div className="absolute bottom-0 left-0 right-0 pb-8 pt-12 px-6 bg-gradient-to-t from-black via-black/60 to-transparent">
+            <div className="flex items-center justify-center gap-6">
+              <Button 
+                size="lg" 
+                variant="destructive" 
+                onClick={stopCamera} 
+                className="w-16 h-16 rounded-full shadow-lg"
+                data-testid="button-camera-close"
+              >
                 <X className="h-6 w-6" />
               </Button>
-              <Button size="lg" onClick={capturePhoto} className="w-20 h-20 rounded-full bg-white hover:bg-gray-200">
+              <Button 
+                size="lg" 
+                onClick={capturePhoto} 
+                className="w-20 h-20 rounded-full bg-white hover:bg-gray-200 shadow-lg"
+                data-testid="button-camera-capture"
+              >
                 <div className="w-16 h-16 rounded-full border-4 border-black" />
               </Button>
             </div>

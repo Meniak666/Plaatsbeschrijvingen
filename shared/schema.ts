@@ -351,6 +351,28 @@ export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
   }),
 }));
 
+// AI Training table (manually added examples to teach the AI)
+export const aiTraining = pgTable("ai_training", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  photoUrl: text("photo_url").notNull(),
+  title: text("title").notNull(), // Short title like "Proper PPE Usage" or "Missing Safety Railings"
+  description: text("description").notNull(), // Detailed description of what's good or bad
+  category: text("category").notNull(), // PPE, Fall Hazard, Electrical, etc.
+  isGoodPractice: boolean("is_good_practice").notNull(), // true for good, false for violations
+  severity: text("severity"), // low, medium, high, critical (for violations)
+  tags: text("tags").array(), // Additional tags for better matching
+  language: text("language").default("nl").notNull(), // nl or fr
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const aiTrainingRelations = relations(aiTraining, ({ one }) => ({
+  creator: one(users, {
+    fields: [aiTraining.createdBy],
+    references: [users.id],
+  }),
+}));
+
 // Document Templates table (for emails, PDFs, client-facing documents)
 export const documentTemplates = pgTable("document_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -560,6 +582,7 @@ export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZ
 export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true });
 export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });
 export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: true, createdAt: true });
+export const insertAiTrainingSchema = createInsertSchema(aiTraining).omit({ id: true, createdAt: true });
 export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
 
 // Types
@@ -607,5 +630,7 @@ export type ReportAsset = typeof reportAssets.$inferSelect;
 export type InsertReportAsset = z.infer<typeof insertReportAssetSchema>;
 export type AiFeedback = typeof aiFeedback.$inferSelect;
 export type InsertAiFeedback = z.infer<typeof insertAiFeedbackSchema>;
+export type AiTraining = typeof aiTraining.$inferSelect;
+export type InsertAiTraining = z.infer<typeof insertAiTrainingSchema>;
 export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;

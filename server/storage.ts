@@ -71,6 +71,8 @@ import {
   aiFeedback,
   type AiFeedback,
   type InsertAiFeedback,
+  type AiTraining,
+  type InsertAiTraining,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -223,6 +225,12 @@ export interface IStorage {
   getAiFeedback(filters?: { templateId?: string; subsectionId?: string; feedbackType?: string; limit?: number }): Promise<AiFeedback[]>;
   getAiFeedbackStats(): Promise<{ total: number; confirmations: number; corrections: number; rejections: number; accuracyRate: number }>;
   getAiFeedbackTimeSeries(days?: number): Promise<Array<{ date: string; confirmations: number; corrections: number; rejections: number; accuracyRate: number }>>;
+  deleteAiFeedback(id: string): Promise<void>;
+  
+  // AI Training - Manually added examples to teach the AI
+  createAiTraining(training: InsertAiTraining): Promise<AiTraining>;
+  getAiTraining(filters?: { category?: string; isGoodPractice?: boolean; language?: string; limit?: number }): Promise<AiTraining[]>;
+  deleteAiTraining(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1001,6 +1009,60 @@ export class DatabaseStorage implements IStorage {
     }
     
     return result;
+  }
+
+  async deleteAiFeedback(id: string): Promise<void> {
+    await db.delete(aiFeedback).where(eq(aiFeedback.id, id));
+  }
+  
+  // AI Training - Manually added examples to teach the AI
+  async createAiTraining(training: InsertAiTraining): Promise<AiTraining> {
+    const { aiTraining } = await import("@shared/schema");
+    const [created] = await db.insert(aiTraining).values(training).returning();
+    return created;
+  }
+
+  async getAiTraining(filters?: { 
+    category?: string; 
+    isGoodPractice?: boolean; 
+    language?: string; 
+    limit?: number 
+  }): Promise<AiTraining[]> {
+    const { aiTraining } = await import("@shared/schema");
+    
+    let query = db.select().from(aiTraining);
+    
+    if (!filters) {
+      return await query;
+    }
+    
+    const conditions = [];
+    if (filters.category) {
+      conditions.push(eq(aiTraining.category, filters.category));
+    }
+    if (filters.isGoodPractice !== undefined) {
+      conditions.push(eq(aiTraining.isGoodPractice, filters.isGoodPractice));
+    }
+    if (filters.language) {
+      conditions.push(eq(aiTraining.language, filters.language));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions) as any) as any;
+    }
+    
+    const results = await query;
+    
+    if (filters.limit) {
+      return results.slice(0, filters.limit);
+    }
+    
+    return results;
+  }
+
+  async deleteAiTraining(id: string): Promise<void> {
+    const { aiTraining } = await import("@shared/schema");
+    await db.delete(aiTraining).where(eq(aiTraining.id, id));
   }
 }
 

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -23,6 +33,8 @@ import type { Survey, Client, SurveyTemplate, ReportTemplate, Project } from "@s
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 type SurveyWithRelations = Survey & {
   client?: Client;
@@ -32,11 +44,14 @@ type SurveyWithRelations = Survey & {
 
 export default function Surveys() {
   const { t } = useTranslation();
+  const { toast } = useToast();
   const [, setLocation] = useLocation();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [clientFilter, setClientFilter] = useState<string>("all");
   const [selectedSurvey, setSelectedSurvey] = useState<Survey | null>(null);
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [surveyToDelete, setSurveyToDelete] = useState<Survey | null>(null);
 
   const { data: surveys, isLoading } = useQuery<SurveyWithRelations[]>({
     queryKey: ["/api/surveys"],
@@ -50,6 +65,28 @@ export default function Surveys() {
     queryKey: ["/api/report-templates"],
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/surveys/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/surveys"] });
+      toast({
+        title: "Report deleted",
+        description: "The report has been successfully deleted.",
+      });
+      setDeleteDialogOpen(false);
+      setSurveyToDelete(null);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete the report. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleGenerateReport = (survey: Survey) => {
     setSelectedSurvey(survey);
     setTemplateDialogOpen(true);
@@ -58,6 +95,17 @@ export default function Surveys() {
   const handleTemplateSelect = (templateId: string) => {
     if (selectedSurvey) {
       setLocation(`/surveys/${selectedSurvey.id}/report/${templateId}`);
+    }
+  };
+
+  const handleDeleteClick = (survey: Survey) => {
+    setSurveyToDelete(survey);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (surveyToDelete) {
+      deleteMutation.mutate(surveyToDelete.id);
     }
   };
 
@@ -224,14 +272,24 @@ export default function Surveys() {
                           </div>
                         </div>
                       )}
-                      <Button
-                        variant="default"
-                        onClick={() => handleGenerateReport(survey)}
-                        data-testid={`button-generate-report-${survey.id}`}
-                      >
-                        <FileDown className="h-4 w-4 mr-2" />
-                        Generate Report
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="default"
+                          onClick={() => handleGenerateReport(survey)}
+                          data-testid={`button-generate-report-${survey.id}`}
+                        >
+                          <FileDown className="h-4 w-4 mr-2" />
+                          Generate Report
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => handleDeleteClick(survey)}
+                          data-testid={`button-delete-${survey.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </CardHeader>
@@ -282,6 +340,27 @@ export default function Surveys() {
             </div>
           </DialogContent>
         </Dialog>
+
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete Report</AlertDialogTitle>
+              <AlertDialogDescription>
+                Are you sure you want to delete this report? This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleConfirmDelete}
+                disabled={deleteMutation.isPending}
+                data-testid="button-confirm-delete"
+              >
+                {deleteMutation.isPending ? "Deleting..." : "Delete"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   );

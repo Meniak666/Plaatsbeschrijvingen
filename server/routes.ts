@@ -1371,6 +1371,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get V2 Survey report context (for preview page)
+  app.get("/api/surveys-v2/:id/report-context", async (req, res) => {
+    try {
+      const survey = await storage.getSurveyV2(req.params.id);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+
+      const [client, project] = await Promise.all([
+        survey.clientId ? storage.getClient(survey.clientId) : null,
+        survey.projectId ? storage.getProject(survey.projectId) : null,
+      ]);
+
+      const contacts = client ? await storage.getContactsByClient(client.id) : [];
+
+      // Transform survey data to flat object for template variable substitution
+      const { transformSurveyV2DataForReport } = await import('./utils.js');
+      const reportData = transformSurveyV2DataForReport({
+        survey,
+        client: client || undefined,
+        project: project || undefined,
+        contacts,
+      });
+
+      res.json(reportData);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to get report context:", error);
+      res.status(500).json({ error: "Failed to fetch report context" });
+    }
+  });
+
   // Download PDF report from a V2 mobile survey
   app.post("/api/surveys-v2/:surveyId/download-report", async (req, res) => {
     try {

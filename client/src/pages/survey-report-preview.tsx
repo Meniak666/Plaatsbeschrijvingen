@@ -23,7 +23,7 @@ export default function SurveyReportPreview() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const { data: reportContext, isLoading: isLoadingContext } = useQuery({
-    queryKey: [`/api/surveys/${params.surveyId}/report-context`],
+    queryKey: [`/api/surveys-v2/${params.surveyId}/report-context`],
     enabled: !!params.surveyId,
   });
 
@@ -45,8 +45,12 @@ export default function SurveyReportPreview() {
     setIsGenerating(true);
     try {
       const response = await fetch(
-        `/api/surveys/${params.surveyId}/generate-pdf/${params.templateId}`,
-        { method: "POST" }
+        `/api/surveys-v2/${params.surveyId}/download-report`,
+        { 
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ templateId: params.templateId })
+        }
       );
 
       if (!response.ok) {

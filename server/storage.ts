@@ -555,6 +555,10 @@ export class DatabaseStorage implements IStorage {
     return survey[0] || undefined;
   }
 
+  async getAllSurveysV2(): Promise<SurveyV2[]> {
+    return await db.select().from(surveysV2).orderBy(desc(surveysV2.date));
+  }
+
   async getSurveysV2ByProject(projectId: string): Promise<SurveyV2[]> {
     return await db.select().from(surveysV2).where(eq(surveysV2.projectId, projectId)).orderBy(desc(surveysV2.date));
   }

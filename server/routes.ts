@@ -1324,6 +1324,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all V2 Surveys with relations (for Reports page)
+  app.get("/api/surveys-v2/all", async (_req, res) => {
+    try {
+      const surveys = await storage.getAllSurveysV2();
+      const clients = await storage.getClients();
+      const projects = await storage.getProjects();
+      
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      const projectMap = new Map(projects.map(p => [p.id, p]));
+      
+      const surveysWithRelations = surveys.map(survey => ({
+        ...survey,
+        client: survey.clientId ? clientMap.get(survey.clientId) : undefined,
+        project: survey.projectId ? projectMap.get(survey.projectId) : undefined,
+      }));
+      
+      res.json(surveysWithRelations);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to get all surveys:", error);
+      res.status(500).json({ error: "Failed to get surveys" });
+    }
+  });
+
   // Get V2 Surveys by Project
   app.get("/api/projects/:projectId/surveys-v2", async (req, res) => {
     try {
@@ -1334,6 +1357,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("[SURVEYS V2] Failed to get surveys:", error);
       res.status(500).json({ error: "Failed to get surveys" });
+    }
+  });
+
+  // Delete V2 Survey
+  app.delete("/api/surveys-v2/:id", async (req, res) => {
+    try {
+      await storage.deleteSurveyV2(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to delete survey:", error);
+      res.status(500).json({ error: "Failed to delete survey" });
     }
   });
 

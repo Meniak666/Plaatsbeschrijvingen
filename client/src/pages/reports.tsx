@@ -54,7 +54,7 @@ export default function Reports() {
   const [surveyToDelete, setSurveyToDelete] = useState<Survey | null>(null);
 
   const { data: surveys, isLoading } = useQuery<SurveyWithRelations[]>({
-    queryKey: ["/api/surveys"],
+    queryKey: ["/api/surveys-v2/all"],
   });
 
   const { data: clients } = useQuery<Client[]>({
@@ -67,10 +67,10 @@ export default function Reports() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      await apiRequest("DELETE", `/api/surveys/${id}`, {});
+      await apiRequest("DELETE", `/api/surveys-v2/${id}`, {});
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/surveys"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/surveys-v2/all"] });
       toast({
         title: "Report deleted",
         description: "The report has been successfully deleted.",
@@ -235,7 +235,7 @@ export default function Reports() {
                     <div className="flex-1 min-w-0 space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         <CardTitle className="text-xl">
-                          {survey.template?.name || "Unknown Template"}
+                          {survey.template?.name || "Mobile Survey Report"}
                         </CardTitle>
                         <Badge className={getStatusColor(survey.status)}>
                           {survey.status}

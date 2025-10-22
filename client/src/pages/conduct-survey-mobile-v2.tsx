@@ -904,20 +904,32 @@ export default function ConductSurveyMobileV2() {
           
           if (cameraTarget === 'global') {
             console.log('[CAMERA] Setting global photo');
-            setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
-            // Trigger overview AI analysis when both photos are captured
-            if (overview.contractorPhoto) {
-              console.log('[CAMERA] Both photos available, analyzing...');
-              analyzeOverviewPhotos(photoData, overview.contractorPhoto, streetAddress);
-            }
+            setOverview(prev => {
+              const newState = { ...prev, globalPhoto: photoData, streetAddress };
+              // Trigger AI analysis if both photos are now available
+              if (newState.globalPhoto && newState.contractorPhoto) {
+                console.log('[CAMERA] Both photos available, analyzing...');
+                // Use setTimeout to avoid blocking state update
+                setTimeout(() => {
+                  analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
+                }, 0);
+              }
+              return newState;
+            });
           } else {
             console.log('[CAMERA] Setting contractor photo');
-            setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
-            // Trigger overview AI analysis when both photos are captured
-            if (overview.globalPhoto) {
-              console.log('[CAMERA] Both photos available, analyzing...');
-              analyzeOverviewPhotos(overview.globalPhoto, photoData, streetAddress);
-            }
+            setOverview(prev => {
+              const newState = { ...prev, contractorPhoto: photoData, streetAddress };
+              // Trigger AI analysis if both photos are now available
+              if (newState.globalPhoto && newState.contractorPhoto) {
+                console.log('[CAMERA] Both photos available, analyzing...');
+                // Use setTimeout to avoid blocking state update
+                setTimeout(() => {
+                  analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
+                }, 0);
+              }
+              return newState;
+            });
           }
         } else if (cameraTarget === 'site') {
           if (sitePhotos.length < 10) {
@@ -984,15 +996,29 @@ export default function ConductSurveyMobileV2() {
         }
         
         if (cameraTarget === 'global') {
-          setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
-          if (overview.contractorPhoto) {
-            analyzeOverviewPhotos(photoData, overview.contractorPhoto, streetAddress);
-          }
+          setOverview(prev => {
+            const newState = { ...prev, globalPhoto: photoData, streetAddress };
+            // Trigger AI analysis if both photos are now available
+            if (newState.globalPhoto && newState.contractorPhoto) {
+              console.log('[GALLERY] Both photos available, analyzing...');
+              setTimeout(() => {
+                analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
+              }, 0);
+            }
+            return newState;
+          });
         } else {
-          setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
-          if (overview.globalPhoto) {
-            analyzeOverviewPhotos(overview.globalPhoto, photoData, streetAddress);
-          }
+          setOverview(prev => {
+            const newState = { ...prev, contractorPhoto: photoData, streetAddress };
+            // Trigger AI analysis if both photos are now available
+            if (newState.globalPhoto && newState.contractorPhoto) {
+              console.log('[GALLERY] Both photos available, analyzing...');
+              setTimeout(() => {
+                analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
+              }, 0);
+            }
+            return newState;
+          });
         }
       } else if (cameraTarget === 'site') {
         if (sitePhotos.length < 10) {

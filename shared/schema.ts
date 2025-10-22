@@ -321,8 +321,8 @@ export const surveyPartiesRelations = relations(surveyParties, ({ one }) => ({
 export const aiFeedback = pgTable("ai_feedback", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   surveyId: varchar("survey_id").references(() => surveys.id, { onDelete: "cascade" }),
-  subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "cascade" }).notNull(),
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }).notNull(),
+  subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "cascade" }), // Nullable for V2 mobile surveys
+  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }), // Nullable for V2 mobile surveys
   photoUrl: text("photo_url").notNull(),
   aiPrediction: jsonb("ai_prediction").notNull(), // Array of AI-detected violations
   userCorrection: text("user_correction").array(), // Array of text IDs user selected

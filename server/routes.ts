@@ -1456,6 +1456,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Feedback - Delete feedback entry
+  app.delete("/api/ai-feedback/:id", async (req, res) => {
+    try {
+      await storage.deleteAiFeedback(req.params.id);
+      console.log("[AI FEEDBACK] Deleted feedback:", req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[AI FEEDBACK] Failed to delete feedback:", error);
+      res.status(500).json({ error: "Failed to delete AI feedback" });
+    }
+  });
+
+  // AI Training - Create manual training example
+  app.post("/api/ai-training", async (req, res) => {
+    try {
+      const { insertAiTrainingSchema } = await import("@shared/schema");
+      const data = insertAiTrainingSchema.parse(req.body);
+      const training = await storage.createAiTraining(data);
+      
+      console.log("[AI TRAINING] Created training example:", {
+        id: training.id,
+        category: training.category,
+        isGoodPractice: training.isGoodPractice,
+        language: training.language
+      });
+      
+      res.status(201).json(training);
+    } catch (error) {
+      console.error("[AI TRAINING] Failed to create training:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create AI training example" });
+    }
+  });
+
+  // AI Training - Get training examples
+  app.get("/api/ai-training", async (req, res) => {
+    try {
+      const { category, isGoodPractice, language, limit } = req.query;
+      
+      const training = await storage.getAiTraining({
+        category: category as string | undefined,
+        isGoodPractice: isGoodPractice === 'true' ? true : isGoodPractice === 'false' ? false : undefined,
+        language: language as string | undefined,
+        limit: limit ? parseInt(limit as string) : undefined,
+      });
+      
+      res.json(training);
+    } catch (error) {
+      console.error("[AI TRAINING] Failed to fetch training:", error);
+      res.status(500).json({ error: "Failed to fetch AI training examples" });
+    }
+  });
+
+  // AI Training - Delete training example
+  app.delete("/api/ai-training/:id", async (req, res) => {
+    try {
+      await storage.deleteAiTraining(req.params.id);
+      console.log("[AI TRAINING] Deleted training example:", req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[AI TRAINING] Failed to delete training:", error);
+      res.status(500).json({ error: "Failed to delete AI training example" });
+    }
+  });
+
   // Document Templates (for emails, PDFs, client-facing documents)
   app.get("/api/document-templates", async (_req, res) => {
     try {

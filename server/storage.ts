@@ -1,6 +1,6 @@
 // Reference: javascript_database blueprint - adapted for comprehensive storage interface
 import { db } from "./db";
-import { eq, desc, inArray } from "drizzle-orm";
+import { eq, desc, inArray, and } from "drizzle-orm";
 import {
   clients,
   contacts,

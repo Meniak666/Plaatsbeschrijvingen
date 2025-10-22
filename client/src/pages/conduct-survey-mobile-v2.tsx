@@ -72,7 +72,7 @@ export default function ConductSurveyMobileV2() {
   // State
   const [selectedProject, setSelectedProject] = useState<string>("");
   const [currentPage, setCurrentPage] = useState<number>(0); // 0 = overview, 1 = site photos, 2 = summary
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [isOnline, setIsOnline] = useState(true); // Default to true, test connectivity below
   const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr' | 'both'>('nl');
   
   // Helper function to get string from dual-language field
@@ -399,10 +399,49 @@ export default function ConductSurveyMobileV2() {
     }
   }, [projects, selectedProject, toast]);
 
-  // Online/offline detection
+  // Online/offline detection with actual connectivity test
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+    // Test actual connectivity by making a lightweight API request
+    const testConnectivity = async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3000); // 3 second timeout
+      
+      try {
+        const response = await fetch('/api/users', {
+          method: 'GET',
+          signal: controller.signal,
+          cache: 'no-cache',
+          credentials: 'include' // Include cookies for authentication
+        });
+        
+        clearTimeout(timeoutId);
+        
+        // If we got ANY response (even 401), we're online
+        // Only network errors mean we're offline
+        setIsOnline(true);
+        console.log('[CONNECTIVITY] Server reachable, status:', response.status);
+      } catch (error) {
+        clearTimeout(timeoutId);
+        
+        // Network error or timeout = offline
+        console.warn('[CONNECTIVITY] Failed to reach server:', error);
+        setIsOnline(false);
+      }
+    };
+    
+    // Test connectivity on mount
+    testConnectivity();
+    
+    // Also listen to browser events as backup
+    const handleOnline = () => {
+      console.log('[CONNECTIVITY] Browser online event');
+      testConnectivity(); // Verify with actual test
+    };
+    
+    const handleOffline = () => {
+      console.log('[CONNECTIVITY] Browser offline event');
+      setIsOnline(false);
+    };
     
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);

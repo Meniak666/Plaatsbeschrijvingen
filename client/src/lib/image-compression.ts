@@ -16,19 +16,15 @@ export async function compressImage(
       URL.revokeObjectURL(url);
       
       // Calculate new dimensions while maintaining aspect ratio
+      // Scale down so BOTH dimensions fit within maxWidth x maxHeight
       let width = img.width;
       let height = img.height;
       
       if (width > maxWidth || height > maxHeight) {
-        const aspectRatio = width / height;
-        
-        if (width > height) {
-          width = maxWidth;
-          height = maxWidth / aspectRatio;
-        } else {
-          height = maxHeight;
-          width = maxHeight * aspectRatio;
-        }
+        // Use the smaller scaling ratio to ensure both dimensions fit
+        const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
       }
       
       // Create canvas and draw resized image

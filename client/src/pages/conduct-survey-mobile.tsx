@@ -598,7 +598,16 @@ export default function ConductSurveyMobile() {
         
         // Convert compressed image to base64
         const reader = new FileReader();
-        reader.readAsDataURL(compressedBlob);
+        
+        reader.onerror = () => {
+          console.error('FileReader error');
+          toast({
+            title: "Photo Processing Error",
+            description: "Failed to process photo. Please try again.",
+            variant: "destructive",
+          });
+          setAnalyzing(false);
+        };
         
         reader.onloadend = async () => {
           const base64 = (reader.result as string).split(",")[1];

@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
-import { analyzeSafetyPhoto } from "./ai-vision";
+import { analyzeSafetyPhoto, analyzeOverviewPhotos } from "./ai-vision";
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
@@ -1165,6 +1165,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("[AI VISION] Analysis failed:", error);
       res.status(500).json({ 
         error: "Failed to analyze photo",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // AI Vision Analysis for Overview Photos (Global + Contractor)
+  app.post("/api/ai/analyze-overview", async (req, res) => {
+    try {
+      const { globalImageBase64, contractorImageBase64, language } = req.body;
+      
+      if (!globalImageBase64 || !contractorImageBase64) {
+        return res.status(400).json({ error: "Both global and contractor images are required" });
+      }
+      
+      const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
+      
+      console.log("[AI VISION] Analyzing overview photos (language: " + aiLanguage + ")");
+      
+      const result = await analyzeOverviewPhotos(globalImageBase64, contractorImageBase64, aiLanguage);
+      
+      console.log("[AI VISION] Overview analysis complete");
+      
+      res.json(result);
+    } catch (error) {
+      console.error("[AI VISION] Overview analysis failed:", error);
+      res.status(500).json({ 
+        error: "Failed to analyze overview photos",
         details: error instanceof Error ? error.message : "Unknown error"
       });
     }

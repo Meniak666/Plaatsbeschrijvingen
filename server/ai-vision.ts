@@ -127,3 +127,78 @@ Be specific and detailed. Only flag clear findings with high confidence.`;
     throw error;
   }
 }
+
+export interface OverviewAnalysisResult {
+  introText: {
+    nl: string;
+    fr: string;
+  };
+}
+
+export async function analyzeOverviewPhotos(
+  globalImageBase64: string,
+  contractorImageBase64: string,
+  language: 'nl' | 'fr' = 'nl'
+): Promise<OverviewAnalysisResult> {
+  try {
+    const prompt = `You are a construction safety inspector AI. Analyze these two photos to generate an introduction for a safety report:
+
+1. Global site photo - shows the overall construction site
+2. Contractor name board photo - shows the contractor's identification sign
+
+Generate a dynamic introduction text that includes:
+- The type of work being performed (inferred from the site photo)
+- The contractor name (read from the name board)
+- The location or street (if visible on signage)
+- A brief professional opening statement
+
+Provide the introduction in BOTH Dutch (nl) and French (fr).
+
+Return your analysis as a JSON object with this structure:
+{
+  "introText": {
+    "nl": "Professional introduction in Dutch describing contractor, work type, and location",
+    "fr": "Professional introduction in French describing contractor, work type, and location"
+  }
+}
+
+Be creative and vary the sentence structure to make each report feel unique. Use professional safety inspection language.`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:image/jpeg;base64,${globalImageBase64}`,
+              },
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:image/jpeg;base64,${contractorImageBase64}`,
+              },
+            },
+          ],
+        },
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 500,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("No response from AI");
+    }
+
+    const result = JSON.parse(content) as OverviewAnalysisResult;
+    return result;
+  } catch (error) {
+    console.error("[AI VISION] Error analyzing overview photos:", error);
+    throw error;
+  }
+}

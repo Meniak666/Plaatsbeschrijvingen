@@ -25,6 +25,23 @@ interface SafetyProDB extends DBSchema {
       synced: boolean;
     };
   };
+  surveysV2: {
+    key: string;
+    value: {
+      id: string;
+      projectId: string;
+      aiLanguage: 'nl' | 'fr' | 'both';
+      currentPage: number;
+      overview: {
+        globalPhotoId: string | null;
+        contractorPhotoId: string | null;
+        aiIntroText: { nl: string; fr: string } | null;
+      };
+      sitePhotoIds: string[];
+      timestamp: number;
+      synced: boolean;
+    };
+  };
   photos: {
     key: string;
     value: {
@@ -35,13 +52,31 @@ interface SafetyProDB extends DBSchema {
       timestamp: number;
     };
   };
+  photosV2: {
+    key: string;
+    value: {
+      id: string;
+      surveyId: string;
+      dataUrl: string;
+      aiViolations: Array<{
+        category: string | { nl: string; fr: string };
+        description: string | { nl: string; fr: string };
+        severity: string;
+        confidence: number;
+        isPositive?: boolean;
+      }>;
+      selectedViolationIndices: number[];
+      customViolations: string[];
+      timestamp: number;
+    };
+  };
 }
 
 let dbPromise: Promise<IDBPDatabase<SafetyProDB>> | null = null;
 
 export function getDB() {
   if (!dbPromise) {
-    dbPromise = openDB<SafetyProDB>('safetypro-offline', 2, {
+    dbPromise = openDB<SafetyProDB>('safetypro-offline', 3, {
       upgrade(db, oldVersion) {
         if (!db.objectStoreNames.contains('surveys')) {
           db.createObjectStore('surveys', { keyPath: 'id' });
@@ -50,7 +85,13 @@ export function getDB() {
           db.createObjectStore('photos', { keyPath: 'id' });
         }
         // Version 2: Added AI language, AI suggestions, and custom violations fields
-        // Existing data will be compatible as these fields are optional in the upgrade
+        // Version 3: Added V2 mobile survey structure
+        if (!db.objectStoreNames.contains('surveysV2')) {
+          db.createObjectStore('surveysV2', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('photosV2')) {
+          db.createObjectStore('photosV2', { keyPath: 'id' });
+        }
       },
     });
   }
@@ -154,5 +195,108 @@ export async function markSurveyAsSynced(id: string): Promise<void> {
     survey.synced = true;
     await db.put('surveys', survey);
     console.log('[OFFLINE] Marked survey as synced:', id);
+  }
+}
+
+// ===== V2 Mobile Survey Functions =====
+
+export interface OfflineSurveyV2 {
+  id: string;
+  projectId: string;
+  aiLanguage: 'nl' | 'fr' | 'both';
+  currentPage: number;
+  overview: {
+    globalPhotoId: string | null;
+    contractorPhotoId: string | null;
+    aiIntroText: { nl: string; fr: string } | null;
+  };
+  sitePhotoIds: string[];
+  timestamp: number;
+  synced: boolean;
+}
+
+export interface OfflinePhotoV2 {
+  id: string;
+  surveyId: string;
+  dataUrl: string;
+  aiViolations: Array<{
+    category: string | { nl: string; fr: string };
+    description: string | { nl: string; fr: string };
+    severity: string;
+    confidence: number;
+    isPositive?: boolean;
+  }>;
+  selectedViolationIndices: number[];
+  customViolations: string[];
+  timestamp: number;
+}
+
+export async function saveSurveyDraftV2(survey: OfflineSurveyV2): Promise<void> {
+  const db = await getDB();
+  await db.put('surveysV2', survey);
+  console.log('[OFFLINE V2] Saved survey draft:', survey.id);
+}
+
+export async function getSurveyDraftV2(id: string): Promise<OfflineSurveyV2 | undefined> {
+  const db = await getDB();
+  return await db.get('surveysV2', id);
+}
+
+export async function getAllSurveyDraftsV2(): Promise<OfflineSurveyV2[]> {
+  const db = await getDB();
+  return await db.getAll('surveysV2');
+}
+
+export async function deleteSurveyDraftV2(id: string): Promise<void> {
+  const db = await getDB();
+  
+  // Delete associated photos first
+  const photos = await getPhotosForSurveyV2(id);
+  for (const photo of photos) {
+    await db.delete('photosV2', photo.id);
+  }
+  console.log(`[OFFLINE V2] Deleted ${photos.length} photos for survey:`, id);
+  
+  // Delete the survey draft
+  await db.delete('surveysV2', id);
+  console.log('[OFFLINE V2] Deleted survey draft:', id);
+}
+
+export async function savePhotoV2(photo: OfflinePhotoV2): Promise<void> {
+  const db = await getDB();
+  await db.put('photosV2', photo);
+  console.log('[OFFLINE V2] Saved photo:', photo.id);
+}
+
+export async function getPhotoV2(id: string): Promise<OfflinePhotoV2 | undefined> {
+  const db = await getDB();
+  return await db.get('photosV2', id);
+}
+
+export async function getPhotosForSurveyV2(surveyId: string): Promise<OfflinePhotoV2[]> {
+  const db = await getDB();
+  const allPhotos = await db.getAll('photosV2');
+  return allPhotos.filter(photo => photo.surveyId === surveyId);
+}
+
+export async function deletePhotoV2(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('photosV2', id);
+  console.log('[OFFLINE V2] Deleted photo:', id);
+}
+
+export async function getUnsyncedSurveysV2(): Promise<OfflineSurveyV2[]> {
+  const db = await getDB();
+  const allSurveys = await db.getAll('surveysV2');
+  return allSurveys.filter(survey => !survey.synced);
+}
+
+export async function markSurveyAsSyncedV2(id: string): Promise<void> {
+  const db = await getDB();
+  const survey = await db.get('surveysV2', id);
+  if (survey) {
+    survey.synced = true;
+    await db.put('surveysV2', survey);
+    console.log('[OFFLINE V2] Marked survey as synced:', id);
   }
 }

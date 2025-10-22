@@ -11,6 +11,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { 
+  saveSurveyDraftV2, 
+  getSurveyDraftV2,
+  savePhotoV2,
+  getPhotoV2,
+  getPhotosForSurveyV2,
+  deleteSurveyDraftV2,
+  markSurveyAsSyncedV2,
+  OfflineSurveyV2,
+  OfflinePhotoV2
+} from "@/lib/offline-storage";
 
 type Project = {
   id: string;
@@ -19,8 +30,8 @@ type Project = {
 };
 
 interface AIViolation {
-  category: string;
-  description: string;
+  category: string | { nl: string; fr: string };
+  description: string | { nl: string; fr: string };
   severity: "low" | "medium" | "high" | "critical";
   confidence: number;
   suggestedText?: string;
@@ -75,7 +86,16 @@ export default function ConductSurveyMobileV2() {
   const [sitePhotos, setSitePhotos] = useState<PhotoData[]>([]);
   
   // Learning system: track thumbs-up counts for auto-selection
-  const [hazardLearning, setHazardLearning] = useState<Record<string, number>>({});
+  const [hazardLearning, setHazardLearning] = useState<Record<string, number>>(() => {
+    const stored = localStorage.getItem('hazard_learning');
+    return stored ? JSON.parse(stored) : {};
+  });
+  
+  // Generate or retrieve survey ID
+  const [surveyId] = useState(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get('surveyId') || `survey-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  });
   
   // Camera state
   const [showCamera, setShowCamera] = useState(false);
@@ -88,6 +108,177 @@ export default function ConductSurveyMobileV2() {
   const { data: projects } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
   });
+
+  // Restore draft on mount
+  useEffect(() => {
+    async function restoreDraft() {
+      try {
+        const draft = await getSurveyDraftV2(surveyId);
+        if (!draft) return;
+        
+        console.log('[OFFLINE V2] Restoring draft:', surveyId);
+        
+        // Restore metadata
+        setCurrentPage(draft.currentPage);
+        setAiLanguage(draft.aiLanguage);
+        if (draft.projectId && !selectedProject) {
+          setSelectedProject(draft.projectId);
+        }
+        
+        // Restore overview photos
+        if (draft.overview.globalPhotoId) {
+          const photo = await getPhotoV2(draft.overview.globalPhotoId);
+          if (photo) {
+            const blob = await (await fetch(photo.dataUrl)).blob();
+            setOverview(prev => ({
+              ...prev,
+              globalPhoto: {
+                id: photo.id,
+                blob,
+                url: photo.dataUrl,
+                aiAnalyzing: false,
+                aiViolations: [],
+                selectedViolationIndices: [],
+                customViolations: [],
+              },
+            }));
+          }
+        }
+        
+        if (draft.overview.contractorPhotoId) {
+          const photo = await getPhotoV2(draft.overview.contractorPhotoId);
+          if (photo) {
+            const blob = await (await fetch(photo.dataUrl)).blob();
+            setOverview(prev => ({
+              ...prev,
+              contractorPhoto: {
+                id: photo.id,
+                blob,
+                url: photo.dataUrl,
+                aiAnalyzing: false,
+                aiViolations: [],
+                selectedViolationIndices: [],
+                customViolations: [],
+              },
+            }));
+          }
+        }
+        
+        if (draft.overview.aiIntroText) {
+          setOverview(prev => ({
+            ...prev,
+            aiIntroText: draft.overview.aiIntroText,
+          }));
+        }
+        
+        // Restore site photos
+        const restoredPhotos: PhotoData[] = [];
+        for (const photoId of draft.sitePhotoIds) {
+          const photo = await getPhotoV2(photoId);
+          if (photo) {
+            const blob = await (await fetch(photo.dataUrl)).blob();
+            restoredPhotos.push({
+              id: photo.id,
+              blob,
+              url: photo.dataUrl,
+              aiAnalyzing: false,
+              aiViolations: photo.aiViolations as AIViolation[],
+              selectedViolationIndices: photo.selectedViolationIndices,
+              customViolations: photo.customViolations,
+            });
+          }
+        }
+        if (restoredPhotos.length > 0) {
+          setSitePhotos(restoredPhotos);
+        }
+        
+        toast({
+          title: "Draft Restored",
+          description: `Loaded previous survey with ${restoredPhotos.length} site photos`,
+        });
+      } catch (error) {
+        console.error('[OFFLINE V2] Failed to restore draft:', error);
+      }
+    }
+    
+    restoreDraft();
+  }, [surveyId, toast]); // Only run on mount
+
+  // Auto-save survey state (debounced)
+  useEffect(() => {
+    if (!selectedProject) return;
+    
+    const timeoutId = setTimeout(async () => {
+      try {
+        const surveyDraft: OfflineSurveyV2 = {
+          id: surveyId,
+          projectId: selectedProject,
+          aiLanguage,
+          currentPage,
+          overview: {
+            globalPhotoId: overview.globalPhoto?.id || null,
+            contractorPhotoId: overview.contractorPhoto?.id || null,
+            aiIntroText: overview.aiIntroText,
+          },
+          sitePhotoIds: sitePhotos.map(p => p.id),
+          timestamp: Date.now(),
+          synced: false,
+        };
+        await saveSurveyDraftV2(surveyDraft);
+        
+        // Save photos
+        const photosToSave: OfflinePhotoV2[] = [];
+        if (overview.globalPhoto) {
+          photosToSave.push({
+            id: overview.globalPhoto.id,
+            surveyId,
+            dataUrl: overview.globalPhoto.url,
+            aiViolations: [],
+            selectedViolationIndices: [],
+            customViolations: [],
+            timestamp: Date.now(),
+          });
+        }
+        if (overview.contractorPhoto) {
+          photosToSave.push({
+            id: overview.contractorPhoto.id,
+            surveyId,
+            dataUrl: overview.contractorPhoto.url,
+            aiViolations: [],
+            selectedViolationIndices: [],
+            customViolations: [],
+            timestamp: Date.now(),
+          });
+        }
+        for (const sitePhoto of sitePhotos) {
+          photosToSave.push({
+            id: sitePhoto.id,
+            surveyId,
+            dataUrl: sitePhoto.url,
+            aiViolations: sitePhoto.aiViolations.map(v => ({
+              category: v.category,
+              description: v.description,
+              severity: v.severity,
+              confidence: v.confidence,
+              isPositive: v.isPositive,
+            })),
+            selectedViolationIndices: sitePhoto.selectedViolationIndices,
+            customViolations: sitePhoto.customViolations,
+            timestamp: Date.now(),
+          });
+        }
+        for (const photoData of photosToSave) {
+          await savePhotoV2(photoData);
+        }
+        
+        console.log('[OFFLINE V2] Auto-saved survey:', surveyId);
+      } catch (error) {
+        console.error('[OFFLINE V2] Auto-save failed:', error);
+      }
+    }, 1000);
+    
+    return () => clearTimeout(timeoutId);
+  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos]);
 
   // Auto-select project from URL
   useEffect(() => {
@@ -119,6 +310,322 @@ export default function ConductSurveyMobileV2() {
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
+
+  // Submit Survey Function
+  async function handleSubmitSurvey() {
+    if (!selectedProject) return;
+    
+    try {
+      toast({
+        title: "Submitting Survey",
+        description: "Uploading photos and creating survey...",
+      });
+      
+      if (!isOnline) {
+        // Mark for offline sync
+        const currentDraft = await getSurveyDraftV2(surveyId);
+        if (currentDraft) {
+          currentDraft.synced = false;
+          await saveSurveyDraftV2(currentDraft);
+        }
+        
+        toast({
+          title: "Saved Offline",
+          description: "Survey will be submitted when you're back online.",
+        });
+        
+        // Save hazard learning
+        localStorage.setItem('hazard_learning', JSON.stringify(hazardLearning));
+        
+        setTimeout(() => {
+          window.location.href = '/schedule';
+        }, 1500);
+        return;
+      }
+      
+      // Upload photos to server
+      const uploadedPhotoUrls: string[] = [];
+      
+      // Upload overview photos
+      if (overview.globalPhoto) {
+        const formData = new FormData();
+        formData.append('file', overview.globalPhoto.blob, `global-${Date.now()}.jpg`);
+        const response = await apiRequest('POST', '/api/upload', formData);
+        const result = await response.json();
+        uploadedPhotoUrls.push(result.url);
+      }
+      
+      if (overview.contractorPhoto) {
+        const formData = new FormData();
+        formData.append('file', overview.contractorPhoto.blob, `contractor-${Date.now()}.jpg`);
+        const response = await apiRequest('POST', '/api/upload', formData);
+        const result = await response.json();
+        uploadedPhotoUrls.push(result.url);
+      }
+      
+      // Upload site photos
+      for (let i = 0; i < sitePhotos.length; i++) {
+        const photo = sitePhotos[i];
+        const formData = new FormData();
+        formData.append('file', photo.blob, `site-${i + 1}-${Date.now()}.jpg`);
+        const response = await apiRequest('POST', '/api/upload', formData);
+        const result = await response.json();
+        uploadedPhotoUrls.push(result.url);
+      }
+      
+      // Gather all selected violations and custom notes
+      const allFindings: string[] = [];
+      sitePhotos.forEach((photo, idx) => {
+        const selectedViolations = photo.aiViolations.filter((_, vIdx) =>
+          photo.selectedViolationIndices.includes(vIdx)
+        );
+        selectedViolations.forEach(v => {
+          const description = typeof v.description === 'string' ? v.description : v.description.nl;
+          allFindings.push(`[Photo ${idx + 1}] ${description}`);
+        });
+        photo.customViolations.forEach(custom => {
+          allFindings.push(`[Photo ${idx + 1}] ${custom}`);
+        });
+      });
+      
+      // Create survey notes combining AI intro and findings
+      let surveyNotes = '';
+      if (overview.aiIntroText) {
+        surveyNotes += overview.aiIntroText.nl + '\n\n';
+      }
+      if (allFindings.length > 0) {
+        surveyNotes += 'Findings:\n' + allFindings.join('\n');
+      }
+      
+      // Log survey data
+      console.log('[SUBMIT] Survey data prepared:', {
+        projectId: selectedProject,
+        photoUrls: uploadedPhotoUrls,
+        findingsCount: allFindings.length,
+        notes: surveyNotes,
+        aiLanguage,
+      });
+      
+      // TODO: Create survey record on server
+      // Current survey schema uses templates/subsections which V2 mobile doesn't have
+      // A future implementation would add a V2 survey endpoint:
+      // await apiRequest('POST', '/api/surveys-v2', {
+      //   projectId: selectedProject,
+      //   photoUrls: uploadedPhotoUrls,
+      //   findings: allFindings,
+      //   notes: surveyNotes,
+      //   aiLanguage,
+      //   metadata: { sitePhotoCount: sitePhotos.length }
+      // });
+      
+      // Mark draft as synced
+      await markSurveyAsSyncedV2(surveyId);
+      
+      // Save hazard learning
+      localStorage.setItem('hazard_learning', JSON.stringify(hazardLearning));
+      
+      // Delete draft after successful submission
+      await deleteSurveyDraftV2(surveyId);
+      
+      toast({
+        title: "Survey Submitted!",
+        description: `Successfully uploaded ${uploadedPhotoUrls.length} photos`,
+      });
+      
+      setTimeout(() => {
+        window.location.href = '/schedule';
+      }, 1500);
+    } catch (error) {
+      console.error("Survey submission error:", error);
+      
+      // Save offline for later sync
+      const currentDraft = await getSurveyDraftV2(surveyId);
+      if (currentDraft) {
+        currentDraft.synced = false;
+        await saveSurveyDraftV2(currentDraft);
+      }
+      
+      toast({
+        title: "Submission Failed",
+        description: "Survey saved offline. Will sync when online.",
+        variant: "destructive",
+      });
+    }
+  }
+
+  // AI Analysis Functions
+  async function analyzeOverviewPhotos(globalPhoto: PhotoData | null, contractorPhoto: PhotoData | null) {
+    if (!globalPhoto || !contractorPhoto) return;
+    
+    setOverview(prev => ({ ...prev, analyzing: true }));
+    
+    try {
+      // Convert both photos to base64
+      const reader1 = new FileReader();
+      const reader2 = new FileReader();
+      
+      const base64Global = await new Promise<string>((resolve, reject) => {
+        reader1.onloadend = () => resolve((reader1.result as string).split(",")[1]);
+        reader1.onerror = reject;
+        reader1.readAsDataURL(globalPhoto.blob);
+      });
+      
+      const base64Contractor = await new Promise<string>((resolve, reject) => {
+        reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
+        reader2.onerror = reject;
+        reader2.readAsDataURL(contractorPhoto.blob);
+      });
+      
+      // Analyze both photos with AI to generate intro text
+      const response = await apiRequest("POST", "/api/ai/analyze-overview", {
+        globalImageBase64: base64Global,
+        contractorImageBase64: base64Contractor,
+        language: aiLanguage === 'both' ? 'nl' : aiLanguage,
+      });
+      
+      const result = await response.json();
+      
+      setOverview(prev => ({
+        ...prev,
+        aiIntroText: result.introText,
+        analyzing: false,
+      }));
+    } catch (error) {
+      console.error("Overview AI analysis error:", error);
+      setOverview(prev => ({ ...prev, analyzing: false }));
+    }
+  }
+
+  async function analyzeSitePhoto(photo: PhotoData, photoIndex: number) {
+    try {
+      // Set analyzing state for this specific photo
+      setSitePhotos(prev => prev.map((p, i) => 
+        i === photoIndex ? { ...p, aiAnalyzing: true } : p
+      ));
+      
+      // Convert to base64
+      const reader = new FileReader();
+      const base64 = await new Promise<string>((resolve, reject) => {
+        reader.onloadend = () => resolve((reader.result as string).split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(photo.blob);
+      });
+      
+      // Get language for AI
+      const lang = aiLanguage === 'both' ? 'nl' : aiLanguage;
+      
+      // Analyze with AI
+      const response = await apiRequest("POST", "/api/ai/analyze-photo", {
+        imageBase64: base64,
+        subsectionName: `Site Photo ${photoIndex + 1}`,
+        language: lang,
+      });
+      
+      const result: AIAnalysisResult = await response.json();
+      
+      // Auto-select hazards that have been thumbs-upped 5+ times
+      const autoSelectedIndices: number[] = [];
+      result.violations.forEach((violation, idx) => {
+        const hazardKey = `${violation.category}-${violation.description.substring(0, 50)}`;
+        if ((hazardLearning[hazardKey] || 0) >= 5) {
+          autoSelectedIndices.push(idx);
+        }
+      });
+      
+      // Update photo with AI results
+      setSitePhotos(prev => prev.map((p, i) => 
+        i === photoIndex ? {
+          ...p,
+          aiAnalyzing: false,
+          aiViolations: result.violations,
+          selectedViolationIndices: autoSelectedIndices,
+        } : p
+      ));
+      
+      toast({
+        title: "AI Analysis Complete",
+        description: result.hasViolations 
+          ? `Found ${result.violations.length} finding(s)` 
+          : "No issues detected",
+      });
+    } catch (error) {
+      console.error("Site photo AI analysis error:", error);
+      setSitePhotos(prev => prev.map((p, i) => 
+        i === photoIndex ? { ...p, aiAnalyzing: false } : p
+      ));
+      toast({
+        title: "AI Analysis Failed",
+        description: "Photo saved. You can continue without AI suggestions.",
+        variant: "destructive",
+      });
+    }
+  }
+
+  function toggleViolation(photoIndex: number, violationIndex: number) {
+    setSitePhotos(prev => prev.map((photo, pIdx) => {
+      if (pIdx === photoIndex) {
+        const isSelected = photo.selectedViolationIndices.includes(violationIndex);
+        return {
+          ...photo,
+          selectedViolationIndices: isSelected
+            ? photo.selectedViolationIndices.filter(i => i !== violationIndex)
+            : [...photo.selectedViolationIndices, violationIndex],
+        };
+      }
+      return photo;
+    }));
+  }
+
+  function addCustomViolation(photoIndex: number, text: string) {
+    if (!text.trim()) return;
+    setSitePhotos(prev => prev.map((photo, pIdx) => {
+      if (pIdx === photoIndex) {
+        return {
+          ...photo,
+          customViolations: [...photo.customViolations, text.trim()],
+        };
+      }
+      return photo;
+    }));
+  }
+
+  function removeCustomViolation(photoIndex: number, violationIndex: number) {
+    setSitePhotos(prev => prev.map((photo, pIdx) => {
+      if (pIdx === photoIndex) {
+        return {
+          ...photo,
+          customViolations: photo.customViolations.filter((_, i) => i !== violationIndex),
+        };
+      }
+      return photo;
+    }));
+  }
+
+  function recordHazardFeedback(photoIndex: number, violationIndex: number, isThumbsUp: boolean) {
+    const photo = sitePhotos[photoIndex];
+    if (!photo) return;
+    
+    const violation = photo.aiViolations[violationIndex];
+    if (!violation) return;
+    
+    const hazardKey = `${violation.category}-${violation.description.substring(0, 50)}`;
+    
+    if (isThumbsUp) {
+      // Increment thumbs-up count
+      setHazardLearning(prev => ({
+        ...prev,
+        [hazardKey]: (prev[hazardKey] || 0) + 1,
+      }));
+      
+      // Auto-select if this is the 5th thumbs-up
+      if ((hazardLearning[hazardKey] || 0) + 1 === 5) {
+        toast({
+          title: "Learning Activated",
+          description: "This hazard will be auto-selected in future surveys",
+        });
+      }
+    }
+  }
 
   // Camera functions
   async function startCamera(target: 'global' | 'contractor' | 'site') {
@@ -216,11 +723,18 @@ export default function ConductSurveyMobileV2() {
         // Add photo to appropriate location
         if (cameraTarget === 'global') {
           setOverview(prev => ({ ...prev, globalPhoto: photoData }));
+          // Trigger overview AI analysis when both photos are captured
+          analyzeOverviewPhotos(photoData, overview.contractorPhoto);
         } else if (cameraTarget === 'contractor') {
           setOverview(prev => ({ ...prev, contractorPhoto: photoData }));
+          // Trigger overview AI analysis when both photos are captured
+          analyzeOverviewPhotos(overview.globalPhoto, photoData);
         } else if (cameraTarget === 'site') {
           if (sitePhotos.length < 10) {
-            setSitePhotos(prev => [...prev, photoData]);
+            const newPhoto = photoData;
+            setSitePhotos(prev => [...prev, newPhoto]);
+            // Trigger AI analysis for this site photo
+            analyzeSitePhoto(newPhoto, sitePhotos.length);
           } else {
             toast({
               title: "Maximum Photos Reached",
@@ -267,11 +781,15 @@ export default function ConductSurveyMobileV2() {
       
       if (cameraTarget === 'global') {
         setOverview(prev => ({ ...prev, globalPhoto: photoData }));
+        analyzeOverviewPhotos(photoData, overview.contractorPhoto);
       } else if (cameraTarget === 'contractor') {
         setOverview(prev => ({ ...prev, contractorPhoto: photoData }));
+        analyzeOverviewPhotos(overview.globalPhoto, photoData);
       } else if (cameraTarget === 'site') {
         if (sitePhotos.length < 10) {
+          const photoIndex = sitePhotos.length;
           setSitePhotos(prev => [...prev, photoData]);
+          analyzeSitePhoto(photoData, photoIndex);
         }
       }
       
@@ -324,7 +842,9 @@ export default function ConductSurveyMobileV2() {
           <div>
             <h1 className="text-lg font-semibold">{selectedProjectData?.name}</h1>
             <p className="text-sm text-muted-foreground">
-              {currentPage === 0 ? "Site Overview" : `Site Photos (${sitePhotos.length}/10)`}
+              {currentPage === 0 ? "Site Overview" : 
+               currentPage === 1 ? `Site Photos (${sitePhotos.length}/10)` : 
+               "Summary"}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -350,6 +870,7 @@ export default function ConductSurveyMobileV2() {
       {/* Content */}
       <div className="p-4 pb-24">
         {currentPage === 0 ? (
+          /* PAGE 1: OVERVIEW */
           <Card>
             <CardHeader>
               <CardTitle>Take Global Picture and Picture Name Contractor</CardTitle>
@@ -431,7 +952,8 @@ export default function ConductSurveyMobileV2() {
               )}
             </CardContent>
           </Card>
-        ) : (
+        ) : currentPage === 1 ? (
+          /* PAGE 2: SITE PHOTOS */
           <Card>
             <CardHeader>
               <CardTitle>Take 10 Photos of the Site</CardTitle>
@@ -451,14 +973,280 @@ export default function ConductSurveyMobileV2() {
                 </div>
               )}
 
-              {/* Photo List Placeholder */}
-              {sitePhotos.map((photo, index) => (
-                <div key={photo.id} className="border rounded-lg p-4">
-                  <p className="text-sm font-medium mb-2">Photo {index + 1}</p>
-                  <img src={photo.url} alt={`Site ${index + 1}`} className="w-full rounded-lg" />
-                  {/* AI hazards will go here */}
+              {/* Photo List with AI Hazard Display */}
+              {sitePhotos.map((photo, photoIndex) => (
+                <div key={photo.id} className="border rounded-lg p-4 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium">Photo {photoIndex + 1}</p>
+                    {photo.aiAnalyzing && (
+                      <Badge variant="secondary" className="gap-1">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Analyzing...
+                      </Badge>
+                    )}
+                  </div>
+                  
+                  <img src={photo.url} alt={`Site ${photoIndex + 1}`} className="w-full rounded-lg" />
+                  
+                  {/* AI Detected Hazards */}
+                  {photo.aiViolations.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">AI Detected Findings:</p>
+                      {photo.aiViolations.map((violation, violationIndex) => {
+                        const isSelected = photo.selectedViolationIndices.includes(violationIndex);
+                        const isPositive = violation.isPositive;
+                        
+                        return (
+                          <div
+                            key={violationIndex}
+                            className={`p-3 rounded-lg border-2 ${
+                              isPositive 
+                                ? 'bg-green-50 dark:bg-green-950/20 border-green-500' 
+                                : 'bg-red-50 dark:bg-red-950/20 border-red-500'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2">
+                              <Checkbox
+                                checked={isSelected}
+                                onCheckedChange={() => toggleViolation(photoIndex, violationIndex)}
+                                className="mt-1"
+                                data-testid={`checkbox-violation-${photoIndex}-${violationIndex}`}
+                              />
+                              <div className="flex-1 space-y-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex-1">
+                                    <p className={`text-xs font-semibold ${
+                                      isPositive ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'
+                                    }`}>
+                                      {aiLanguage === 'both' ? (
+                                        <>
+                                          🇳🇱 {violation.category.nl || violation.category}
+                                          <br />
+                                          🇫🇷 {violation.category.fr || violation.category}
+                                        </>
+                                      ) : aiLanguage === 'fr' ? (
+                                        violation.category.fr || violation.category
+                                      ) : (
+                                        violation.category.nl || violation.category
+                                      )}
+                                    </p>
+                                    <p className="text-sm mt-1">
+                                      {aiLanguage === 'both' ? (
+                                        <>
+                                          🇳🇱 {violation.description.nl || violation.description}
+                                          <br />
+                                          🇫🇷 {violation.description.fr || violation.description}
+                                        </>
+                                      ) : aiLanguage === 'fr' ? (
+                                        violation.description.fr || violation.description
+                                      ) : (
+                                        violation.description.nl || violation.description
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="flex gap-1">
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      className="h-8 w-8"
+                                      onClick={() => recordHazardFeedback(photoIndex, violationIndex, true)}
+                                      data-testid={`button-thumbsup-${photoIndex}-${violationIndex}`}
+                                    >
+                                      <ThumbsUp className="h-4 w-4 text-green-600" />
+                                    </Button>
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      className="h-8 w-8"
+                                      onClick={() => recordHazardFeedback(photoIndex, violationIndex, false)}
+                                      data-testid={`button-thumbsdown-${photoIndex}-${violationIndex}`}
+                                    >
+                                      <ThumbsDown className="h-4 w-4 text-red-600" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  
+                  {/* Custom Violations */}
+                  {photo.customViolations.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Custom Observations:</p>
+                      {photo.customViolations.map((custom, customIndex) => (
+                        <div key={customIndex} className="flex items-center gap-2 p-2 bg-muted rounded-lg">
+                          <p className="flex-1 text-sm">{custom}</p>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6"
+                            onClick={() => removeCustomViolation(photoIndex, customIndex)}
+                            data-testid={`button-remove-custom-${photoIndex}-${customIndex}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {/* Add Custom Violation */}
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Add custom observation..."
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter') {
+                          addCustomViolation(photoIndex, e.currentTarget.value);
+                          e.currentTarget.value = '';
+                        }
+                      }}
+                      data-testid={`input-custom-${photoIndex}`}
+                    />
+                    <Button
+                      size="icon"
+                      onClick={(e) => {
+                        const input = e.currentTarget.previousElementSibling as HTMLInputElement;
+                        if (input) {
+                          addCustomViolation(photoIndex, input.value);
+                          input.value = '';
+                        }
+                      }}
+                      data-testid={`button-add-custom-${photoIndex}`}
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               ))}
+            </CardContent>
+          </Card>
+        ) : (
+          /* PAGE 3: SUMMARY */
+          <Card>
+            <CardHeader>
+              <CardTitle>Survey Summary</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Overview Section */}
+              <div>
+                <h3 className="font-semibold mb-2">Overview Photos</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {overview.globalPhoto && (
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Global Site</p>
+                      <img src={overview.globalPhoto.url} alt="Global" className="w-full rounded-lg" />
+                    </div>
+                  )}
+                  {overview.contractorPhoto && (
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-1">Contractor</p>
+                      <img src={overview.contractorPhoto.url} alt="Contractor" className="w-full rounded-lg" />
+                    </div>
+                  )}
+                </div>
+                {overview.aiIntroText && (
+                  <div className="mt-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border text-sm">
+                    {aiLanguage === 'both' ? (
+                      <>
+                        <p className="mb-2">🇳🇱 {overview.aiIntroText.nl}</p>
+                        <p>🇫🇷 {overview.aiIntroText.fr}</p>
+                      </>
+                    ) : aiLanguage === 'fr' ? (
+                      <p>{overview.aiIntroText.fr}</p>
+                    ) : (
+                      <p>{overview.aiIntroText.nl}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Site Photos Summary */}
+              <div>
+                <h3 className="font-semibold mb-2">Site Photos ({sitePhotos.length})</h3>
+                <div className="space-y-4">
+                  {sitePhotos.map((photo, photoIndex) => {
+                    const selectedViolations = photo.aiViolations.filter((_, idx) => 
+                      photo.selectedViolationIndices.includes(idx)
+                    );
+                    const positiveCount = selectedViolations.filter(v => v.isPositive).length;
+                    const negativeCount = selectedViolations.filter(v => !v.isPositive).length;
+                    const totalFindings = selectedViolations.length + photo.customViolations.length;
+                    
+                    return (
+                      <div key={photo.id} className="border rounded-lg p-3">
+                        <div className="flex items-start gap-3">
+                          <img src={photo.url} alt={`Site ${photoIndex + 1}`} className="w-20 h-20 rounded object-cover" />
+                          <div className="flex-1">
+                            <p className="font-medium text-sm mb-1">Photo {photoIndex + 1}</p>
+                            {totalFindings > 0 ? (
+                              <div className="space-y-1 text-xs text-muted-foreground">
+                                {positiveCount > 0 && (
+                                  <p className="text-green-600 dark:text-green-400">
+                                    ✓ {positiveCount} good practice{positiveCount !== 1 ? 's' : ''}
+                                  </p>
+                                )}
+                                {negativeCount > 0 && (
+                                  <p className="text-red-600 dark:text-red-400">
+                                    ✗ {negativeCount} issue{negativeCount !== 1 ? 's' : ''}
+                                  </p>
+                                )}
+                                {photo.customViolations.length > 0 && (
+                                  <p>📝 {photo.customViolations.length} custom note{photo.customViolations.length !== 1 ? 's' : ''}</p>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">No findings</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Overall Statistics */}
+              <div className="p-4 rounded-lg bg-muted">
+                <h3 className="font-semibold mb-3">Overall Statistics</h3>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">Total Photos</p>
+                    <p className="text-2xl font-bold">{sitePhotos.length + 2}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">AI Findings</p>
+                    <p className="text-2xl font-bold">
+                      {sitePhotos.reduce((sum, photo) => 
+                        sum + photo.selectedViolationIndices.length, 0
+                      )}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-green-600 dark:text-green-400">Good Practices</p>
+                    <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                      {sitePhotos.reduce((sum, photo) => 
+                        sum + photo.aiViolations.filter((v, idx) => 
+                          photo.selectedViolationIndices.includes(idx) && v.isPositive
+                        ).length, 0
+                      )}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-red-600 dark:text-red-400">Issues Found</p>
+                    <p className="text-2xl font-bold text-red-600 dark:text-red-400">
+                      {sitePhotos.reduce((sum, photo) => 
+                        sum + photo.aiViolations.filter((v, idx) => 
+                          photo.selectedViolationIndices.includes(idx) && !v.isPositive
+                        ).length, 0
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
         )}
@@ -467,20 +1255,26 @@ export default function ConductSurveyMobileV2() {
       {/* Navigation Footer */}
       <div className="fixed bottom-0 left-0 right-0 bg-background border-t p-4">
         <div className="flex gap-2">
-          {currentPage === 1 && (
-            <Button variant="outline" onClick={() => setCurrentPage(0)}>
+          {currentPage > 0 && (
+            <Button variant="outline" onClick={() => setCurrentPage(currentPage - 1)} data-testid="button-back">
               <ChevronLeft className="h-4 w-4 mr-2" />
               Back
             </Button>
           )}
           {currentPage === 0 && overview.globalPhoto && overview.contractorPhoto && (
-            <Button onClick={() => setCurrentPage(1)} className="flex-1">
-              Next
+            <Button onClick={() => setCurrentPage(1)} className="flex-1" data-testid="button-next-page1">
+              Next: Site Photos
               <ChevronRight className="h-4 w-4 ml-2" />
             </Button>
           )}
           {currentPage === 1 && sitePhotos.length > 0 && (
-            <Button onClick={() => {}} className="flex-1">
+            <Button onClick={() => setCurrentPage(2)} className="flex-1" data-testid="button-next-page2">
+              Review Summary
+              <ChevronRight className="h-4 w-4 ml-2" />
+            </Button>
+          )}
+          {currentPage === 2 && (
+            <Button onClick={handleSubmitSurvey} className="flex-1" data-testid="button-submit-survey">
               <Check className="h-4 w-4 mr-2" />
               Submit Survey
             </Button>

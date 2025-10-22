@@ -24,7 +24,13 @@ interface AIViolation {
   severity: "low" | "medium" | "high" | "critical";
   confidence: number;
   suggestedText?: string;
-  isPositive?: boolean; // For good practices
+  isPositive?: boolean; // True for good practices, false/undefined for violations
+}
+
+interface AIAnalysisResult {
+  violations: AIViolation[];
+  summary: string;
+  hasViolations: boolean;
 }
 
 interface PhotoData {

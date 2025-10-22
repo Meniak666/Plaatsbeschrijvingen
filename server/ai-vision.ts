@@ -11,6 +11,7 @@ export interface SafetyViolation {
   severity: "low" | "medium" | "high" | "critical";
   confidence: number;
   suggestedText?: string;
+  isPositive?: boolean; // True for good practices, false/undefined for violations
 }
 
 export interface ViolationAnalysisResult {
@@ -29,11 +30,34 @@ export async function analyzeSafetyPhoto(
       ? 'Provide all text in Dutch (Nederlands). Use clear, professional safety terminology.'
       : 'Provide all text in French (Français). Use clear, professional safety terminology.';
 
-    const prompt = `You are a construction safety inspector AI. Analyze this photo for safety violations.
+    const categoryTranslations = language === 'nl' ? {
+      'PPE': 'Persoonlijke Beschermingsmiddelen',
+      'Fall Hazard': 'Valgevaar',
+      'Trench Safety': 'Sleufveiligheid',
+      'Electrical': 'Elektrische Veiligheid',
+      'Housekeeping': 'Orde en Netheid',
+      'Equipment': 'Gereedschap',
+      'Fire Safety': 'Brandveiligheid',
+      'Other': 'Overige'
+    } : {
+      'PPE': 'Équipements de Protection Individuelle',
+      'Fall Hazard': 'Risque de Chute',
+      'Trench Safety': 'Sécurité des Tranchées',
+      'Electrical': 'Sécurité Électrique',
+      'Housekeeping': 'Ordre et Propreté',
+      'Equipment': 'Équipement',
+      'Fire Safety': 'Sécurité Incendie',
+      'Other': 'Autre'
+    };
+    
+    const translatedCategories = Object.values(categoryTranslations).join('" | "');
+
+    const prompt = `You are a construction safety inspector AI. Analyze this photo for BOTH safety violations AND good safety practices.
 
 ${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
 
-Look for common safety violations such as:
+Look for:
+VIOLATIONS (negative findings):
 - Missing or improper Personal Protective Equipment (PPE): hard hats, safety glasses, gloves, safety boots, high-visibility vests
 - Fall hazards: unguarded edges, missing railings, improper scaffolding
 - Trench safety: depth > 1.2m without reinforcement, improper shoring
@@ -42,25 +66,34 @@ Look for common safety violations such as:
 - Equipment issues: damaged tools, improper storage
 - Fire safety: blocked exits, improper storage of flammable materials
 
+GOOD PRACTICES (positive findings):
+- Proper use of PPE: correctly worn hard hats, safety glasses, gloves, high-visibility vests
+- Well-secured fall protection: proper railings, safety harnesses, edge protection
+- Properly reinforced trenches: adequate shoring, safe depth markers
+- Good housekeeping: clean walkways, organized materials, clear access routes
+- Proper equipment use and storage
+- Clear emergency exits and fire safety compliance
+
 IMPORTANT: ${languageInstructions}
 
 Return your analysis as a JSON object with this structure:
 {
   "violations": [
     {
-      "category": "PPE" | "Fall Hazard" | "Trench Safety" | "Electrical" | "Housekeeping" | "Equipment" | "Fire Safety" | "Other",
-      "description": "Detailed description of the violation in ${language === 'nl' ? 'Dutch' : 'French'}",
+      "category": "${translatedCategories}",
+      "description": "Detailed description in ${language === 'nl' ? 'Dutch' : 'French'}",
       "severity": "low" | "medium" | "high" | "critical",
       "confidence": 0.0-1.0,
-      "suggestedText": "Brief text in ${language === 'nl' ? 'Dutch' : 'French'} suitable for a safety report"
+      "suggestedText": "Brief report text in ${language === 'nl' ? 'Dutch' : 'French'}",
+      "isPositive": true/false (true for good practices, false for violations)
     }
   ],
   "summary": "Overall summary in ${language === 'nl' ? 'Dutch' : 'French'}",
   "hasViolations": true/false
 }
 
-If no violations are found, return empty violations array with hasViolations: false.
-Be specific and detailed in your descriptions. Only flag clear violations with high confidence.`;
+Include BOTH positive and negative findings. Vary the wording slightly each time to make reports more dynamic.
+Be specific and detailed. Only flag clear findings with high confidence.`;
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o",

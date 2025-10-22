@@ -41,6 +41,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
     - **Draft Restoration:** Restores survey progress on app reload.
     - **Background Sync:** Automatic submission of unsynced surveys when online.
     - **AI Feedback & Training System:** Allows field workers to provide feedback on AI predictions, which administrators can review on a dedicated `/ai-feedback` page with accuracy metrics and time-series analytics.
+    - **PDF Report Integration:** Submitted mobile surveys (surveysV2) can generate PDF reports using visual report templates. Global photo automatically maps to "Site Image" block type in report templates. API endpoint: `POST /api/surveys-v2/:surveyId/download-report` with `templateId` in request body.
 
 **Feature Specifications:**
 - **Client Management:** CRUD operations.

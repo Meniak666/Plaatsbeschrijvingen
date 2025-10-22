@@ -187,3 +187,124 @@ export function transformSurveyDataForReport(surveyData: {
   
   return data;
 }
+
+/**
+ * Transforms mobile survey V2 data (with related entities) into a flat data object for report generation
+ * @param surveyData - Object containing surveyV2 and related entities
+ * @returns Flat object with all variables for template substitution
+ */
+export function transformSurveyV2DataForReport(surveyData: {
+  survey: any;
+  client?: any;
+  project?: any;
+  contacts?: any[];
+}): Record<string, any> {
+  const { survey, client, project, contacts } = surveyData;
+  
+  // Helper to get language-specific text
+  const getTextValue = (text: any, lang: 'nl' | 'fr' = 'nl') => {
+    if (!text) return '';
+    if (typeof text === 'string') return text;
+    return text[lang] || '';
+  };
+  
+  // Create flat data object with all available variables
+  const data: Record<string, any> = {
+    // Survey fields
+    surveyId: survey?.id || '',
+    surveyDate: survey?.date ? new Date(survey.date).toLocaleDateString() : '',
+    surveyStatus: survey?.status || '',
+    surveyNotes: survey?.notes || '',
+    conductedBy: survey?.conductedBy || '',
+    aiLanguage: survey?.aiLanguage || 'nl',
+    
+    // AI-generated intro text (support both languages)
+    aiIntroTextNl: survey?.aiIntroText ? getTextValue(survey.aiIntroText, 'nl') : '',
+    aiIntroTextFr: survey?.aiIntroText ? getTextValue(survey.aiIntroText, 'fr') : '',
+    aiIntroText: survey?.aiIntroText ? getTextValue(survey.aiIntroText, survey.aiLanguage || 'nl') : '',
+    
+    // Photos - Global photo is mapped to siteImage
+    siteImage: survey?.globalPhotoUrl || '',
+    globalPhotoUrl: survey?.globalPhotoUrl || '',
+    contractorPhotoUrl: survey?.contractorPhotoUrl || '',
+    
+    // Site photos
+    sitePhotoUrls: survey?.sitePhotoUrls || [],
+    totalSitePhotos: (survey?.sitePhotoUrls || []).length.toString(),
+    
+    // Client fields
+    clientId: client?.id || '',
+    clientName: client?.name || '',
+    clientNumber: client?.number || '',
+    clientAddress: client?.address || '',
+    clientEmail: client?.email || '',
+    clientPhone: client?.phone || '',
+    
+    // Project fields
+    projectId: project?.id || '',
+    projectName: project?.name || '',
+    projectNumber: project?.number || '',
+    projectDescription: project?.description || '',
+    projectAddress: project?.address || '',
+    projectStartDate: project?.startDate ? new Date(project.startDate).toLocaleDateString() : '',
+    projectEndDate: project?.endDate ? new Date(project.endDate).toLocaleDateString() : '',
+    
+    // Company info (from environment or config)
+    companyName: process.env.COMPANY_NAME || 'SafetyPro Inspections Inc.',
+    companyAddress: process.env.COMPANY_ADDRESS || '',
+    companyPhone: process.env.COMPANY_PHONE || '',
+    companyEmail: process.env.COMPANY_EMAIL || '',
+    
+    // Date fields
+    currentDate: new Date().toLocaleDateString(),
+    currentYear: new Date().getFullYear().toString(),
+  };
+  
+  // Add contacts as array
+  if (contacts && contacts.length > 0) {
+    data.contacts = contacts.map(contact => ({
+      name: contact.name || '',
+      email: contact.email || '',
+      phone: contact.phone || '',
+      role: contact.role || '',
+    }));
+    
+    // Also add first contact as primary contact
+    data.primaryContactName = contacts[0].name || '';
+    data.primaryContactEmail = contacts[0].email || '';
+    data.primaryContactPhone = contacts[0].phone || '';
+    data.primaryContactRole = contacts[0].role || '';
+  }
+  
+  // Add findings data
+  if (survey?.findings && Array.isArray(survey.findings)) {
+    const violations = survey.findings.filter((f: any) => !f.isPositive);
+    const goodPractices = survey.findings.filter((f: any) => f.isPositive);
+    
+    data.totalFindings = survey.findings.length.toString();
+    data.totalViolations = violations.length.toString();
+    data.totalGoodPractices = goodPractices.length.toString();
+    
+    // Format findings for display
+    data.violations = violations.map((f: any, idx: number) => {
+      const desc = f.description ? getTextValue(f.description, survey.aiLanguage || 'nl') : f.text || '';
+      const cat = f.category ? getTextValue(f.category, survey.aiLanguage || 'nl') : '';
+      return `${idx + 1}. ${cat ? cat + ': ' : ''}${desc}`;
+    }).join('\n');
+    
+    data.goodPractices = goodPractices.map((f: any, idx: number) => {
+      const desc = f.description ? getTextValue(f.description, survey.aiLanguage || 'nl') : f.text || '';
+      const cat = f.category ? getTextValue(f.category, survey.aiLanguage || 'nl') : '';
+      return `${idx + 1}. ${cat ? cat + ': ' : ''}${desc}`;
+    }).join('\n');
+    
+    // Add raw findings for advanced templates
+    data.findings = survey.findings;
+  } else {
+    data.totalFindings = '0';
+    data.totalViolations = '0';
+    data.totalGoodPractices = '0';
+  }
+  
+  return data;
+}

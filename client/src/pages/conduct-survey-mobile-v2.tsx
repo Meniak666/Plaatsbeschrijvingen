@@ -59,7 +59,7 @@ export default function ConductSurveyMobileV2() {
   
   // State
   const [selectedProject, setSelectedProject] = useState<string>("");
-  const [currentPage, setCurrentPage] = useState<0 | 1>(0); // 0 = overview, 1 = site photos
+  const [currentPage, setCurrentPage] = useState<0 | 1 | 2>(0); // 0 = overview, 1 = site photos, 2 = summary
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr' | 'both'>('nl');
   
@@ -73,6 +73,9 @@ export default function ConductSurveyMobileV2() {
   
   // Page 2: Site Photos (up to 10)
   const [sitePhotos, setSitePhotos] = useState<PhotoData[]>([]);
+  
+  // Learning system: track thumbs-up counts for auto-selection
+  const [hazardLearning, setHazardLearning] = useState<Record<string, number>>({});
   
   // Camera state
   const [showCamera, setShowCamera] = useState(false);

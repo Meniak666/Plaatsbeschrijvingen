@@ -92,7 +92,8 @@ export interface ReportDataContext {
     phone: string | null;
     role: string | null;
   }>;
-  surveyResponses: {
+  // Legacy survey data (template-based surveys)
+  surveyResponses?: {
     subjects: Array<{
       id: string;
       name: string;
@@ -110,6 +111,12 @@ export interface ReportDataContext {
       }>;
     }>;
   };
+  // V2 survey data (mobile surveys with AI findings)
+  totalFindings?: string;
+  totalViolations?: string;
+  totalGoodPractices?: string;
+  violations?: string;
+  goodPractices?: string;
   generatedDate: Date;
   generatedBy: string;
 }
@@ -187,7 +194,13 @@ export const reportDataContextSchema = z.object({
         photoUrls: z.array(z.string()),
       })),
     })),
-  }),
+  }).optional(),
+  // V2 survey fields
+  totalFindings: z.string().optional(),
+  totalViolations: z.string().optional(),
+  totalGoodPractices: z.string().optional(),
+  violations: z.string().optional(),
+  goodPractices: z.string().optional(),
   generatedDate: z.date(),
   generatedBy: z.string(),
 });

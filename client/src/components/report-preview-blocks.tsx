@@ -272,6 +272,66 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
   
   const surveyResponses = reportData?.surveyResponses;
   
+  // Check if this is a V2 survey (has findings instead of surveyResponses)
+  const isV2Survey = !surveyResponses && (reportData?.totalFindings || reportData?.violations || reportData?.goodPractices);
+  
+  if (!surveyResponses && !isV2Survey) {
+    return <div className="text-muted-foreground italic">No survey data available</div>;
+  }
+  
+  // Handle V2 survey data
+  if (isV2Survey) {
+    const totalFindings = parseInt(reportData?.totalFindings || '0');
+    const totalViolations = parseInt(reportData?.totalViolations || '0');
+    const totalGoodPractices = parseInt(reportData?.totalGoodPractices || '0');
+    
+    return (
+      <div className="space-y-4">
+        <h3 className="font-bold text-lg">{settings.title || 'Survey Results'}</h3>
+        
+        {settings.showSummary && (
+          <div className="grid grid-cols-3 gap-4 p-4 bg-muted/30 rounded-md">
+            <div className="text-center">
+              <div className="text-2xl font-bold">{totalFindings}</div>
+              <div className="text-sm text-muted-foreground">Total Findings</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-red-600">{totalViolations}</div>
+              <div className="text-sm text-muted-foreground">Violations</div>
+            </div>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-green-600">{totalGoodPractices}</div>
+              <div className="text-sm text-muted-foreground">Good Practices</div>
+            </div>
+          </div>
+        )}
+        
+        {settings.showDetails && (
+          <div className="space-y-3">
+            {totalViolations > 0 && (
+              <div>
+                <h4 className="font-semibold text-red-600 mb-2">Safety Violations</h4>
+                <div className="text-sm whitespace-pre-wrap pl-2 border-l-2 border-red-600">
+                  {reportData?.violations || 'No violations recorded'}
+                </div>
+              </div>
+            )}
+            
+            {totalGoodPractices > 0 && (
+              <div>
+                <h4 className="font-semibold text-green-600 mb-2">Good Practices</h4>
+                <div className="text-sm whitespace-pre-wrap pl-2 border-l-2 border-green-600">
+                  {reportData?.goodPractices || 'No good practices recorded'}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+  
+  // Handle legacy survey data (template-based)
   if (!surveyResponses || !surveyResponses.subjects || surveyResponses.subjects.length === 0) {
     return <div className="text-muted-foreground italic">No survey data available</div>;
   }

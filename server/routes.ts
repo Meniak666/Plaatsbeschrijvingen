@@ -1571,6 +1571,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Training - Get training examples with accuracy percentages
+  app.get("/api/ai-training/accuracy", async (req, res) => {
+    try {
+      const { language } = req.query;
+      
+      // Get all training examples
+      const trainingExamples = await storage.getAiTraining({
+        language: language as string | undefined,
+      });
+      
+      // Get all AI feedback entries
+      const feedbackEntries = await storage.getAiFeedback({ limit: 1000 });
+      
+      // Calculate accuracy for each training example
+      const trainingWithAccuracy = trainingExamples.map(training => {
+        // Find feedback entries that match this training example's category
+        const matchingFeedback = feedbackEntries.filter(feedback => {
+          // Parse AI predictions
+          const predictions = Array.isArray(feedback.aiPrediction) 
+            ? feedback.aiPrediction 
+            : [];
+          
+          // Check if any AI prediction matches this training example's category
+          return predictions.some((pred: any) => 
+            pred.category === training.category &&
+            (pred.isPositive === training.isGoodPractice || 
+             (pred.isPositive === undefined && !training.isGoodPractice))
+          );
+        });
+        
+        if (matchingFeedback.length === 0) {
+          return {
+            ...training,
+            accuracyPercentage: null,
+            totalPredictions: 0,
+            correctPredictions: 0,
+          };
+        }
+        
+        // Calculate accuracy based on feedback type
+        // confirmation = AI was correct
+        // correction/rejection = AI was wrong
+        const correctPredictions = matchingFeedback.filter(
+          f => f.feedbackType === 'confirmation'
+        ).length;
+        
+        const accuracyPercentage = (correctPredictions / matchingFeedback.length) * 100;
+        
+        return {
+          ...training,
+          accuracyPercentage: Math.round(accuracyPercentage * 10) / 10, // Round to 1 decimal
+          totalPredictions: matchingFeedback.length,
+          correctPredictions,
+        };
+      });
+      
+      // Sort by accuracy (lowest first to prioritize improvement areas)
+      const sorted = trainingWithAccuracy.sort((a, b) => {
+        if (a.accuracyPercentage === null) return 1;
+        if (b.accuracyPercentage === null) return -1;
+        return a.accuracyPercentage - b.accuracyPercentage;
+      });
+      
+      res.json(sorted);
+    } catch (error) {
+      console.error("[AI TRAINING] Failed to calculate accuracy:", error);
+      res.status(500).json({ error: "Failed to calculate training accuracy" });
+    }
+  });
+
   // Document Templates (for emails, PDFs, client-facing documents)
   app.get("/api/document-templates", async (_req, res) => {
     try {

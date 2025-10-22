@@ -458,20 +458,47 @@ export default function ConductSurveyMobile() {
         audio: false,
       });
       
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        streamRef.current = stream;
-      }
+      // Store stream first
+      streamRef.current = stream;
+      
+      // Show camera UI (this will mount the video element)
       setShowCamera(true);
-    } catch (error) {
+      
+      // The video element will be mounted after showCamera becomes true
+      // The useEffect below will attach the stream to the video
+    } catch (error: any) {
       console.error("Camera error:", error);
+      let description = "Unable to access camera. Please check permissions.";
+      
+      if (error.name === "NotAllowedError") {
+        description = "Camera permission denied. Please allow camera access in your browser settings.";
+      } else if (error.name === "NotFoundError") {
+        description = "No camera found on this device.";
+      } else if (error.name === "NotReadableError") {
+        description = "Camera is already in use by another application.";
+      } else if (error.name === "OverconstrainedError") {
+        description = "Camera doesn't support the requested settings.";
+      }
+      
       toast({
         title: "Camera Error",
-        description: "Unable to access camera. Please check permissions.",
+        description,
         variant: "destructive",
       });
     }
   }
+  
+  // Attach stream to video element when it mounts
+  useEffect(() => {
+    if (showCamera && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      
+      // Explicitly play the video (required for some mobile browsers)
+      videoRef.current.play().catch(playError => {
+        console.error("Video play error:", playError);
+      });
+    }
+  }, [showCamera]);
 
   // Stop camera
   function stopCamera() {
@@ -488,6 +515,17 @@ export default function ConductSurveyMobile() {
     
     const video = videoRef.current;
     const canvas = canvasRef.current;
+    
+    // Check if video has loaded and has dimensions
+    if (video.videoWidth === 0 || video.videoHeight === 0) {
+      toast({
+        title: "Camera Not Ready",
+        description: "Please wait for the camera to fully load.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     

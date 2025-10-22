@@ -138,9 +138,14 @@ export interface OverviewAnalysisResult {
 export async function analyzeOverviewPhotos(
   globalImageBase64: string,
   contractorImageBase64: string,
-  language: 'nl' | 'fr' = 'nl'
+  language: 'nl' | 'fr' = 'nl',
+  streetAddress?: string
 ): Promise<OverviewAnalysisResult> {
   try {
+    const streetInfo = streetAddress 
+      ? `- The street address where photos were taken: ${streetAddress}` 
+      : '- The street/location (if visible on signage or in the photos)';
+    
     const prompt = `You are a construction safety inspector AI. Analyze these two photos to generate an introduction for a safety report:
 
 1. Global site photo - shows the overall construction site
@@ -150,21 +155,23 @@ Generate a concise, factual introduction text that includes:
 - The contractor name (read from the name board)
 - Where they are from or what role/specialty they have (if visible)
 - The type of work being performed (inferred from the site photo)
-- The location or street (if visible on signage)
+${streetInfo}
 
 IMPORTANT: Be neutral and factual. Simply state who the contractor is and what they do. Do NOT praise, applaud, or compliment the contractor. Keep it professional and straightforward.
+
+${streetAddress ? `The street address is: ${streetAddress}. Make sure to include this in the introduction.` : ''}
 
 Provide the introduction in BOTH Dutch (nl) and French (fr).
 
 Return your analysis as a JSON object with this structure:
 {
   "introText": {
-    "nl": "Factual introduction in Dutch: contractor name, origin/role, work type, location",
-    "fr": "Factual introduction in French: contractor name, origin/role, work type, location"
+    "nl": "Factual introduction in Dutch: contractor name, origin/role, work type, street location",
+    "fr": "Factual introduction in French: contractor name, origin/role, work type, street location"
   }
 }
 
-Example tone (DO USE): "Contractor ABC uit Brussel voert wegenwerken uit op straat XYZ."
+Example tone (DO USE): "Aannemer ABC uit Brussel voert wegenwerken uit in de Wetstraat 123, Brussel."
 Example tone (DON'T USE): "We zijn verheugd om met de gerespecteerde firma ABC te werken..."
 
 Be concise and vary the sentence structure. Use neutral, professional inspection language.`;

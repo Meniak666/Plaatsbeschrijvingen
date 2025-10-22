@@ -62,6 +62,7 @@ interface OverviewData {
     fr: string;
   } | null;
   analyzing: boolean;
+  streetAddress: string | null;
 }
 
 export default function ConductSurveyMobileV2() {
@@ -80,12 +81,58 @@ export default function ConductSurveyMobileV2() {
     return value[lang];
   }
   
+  // Get current location and reverse geocode to street address
+  async function getCurrentStreetAddress(): Promise<string | null> {
+    try {
+      // Get geolocation
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0
+        });
+      });
+      
+      const { latitude, longitude } = position.coords;
+      
+      // Reverse geocode using Nominatim
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&accept-language=nl`
+      );
+      
+      if (!response.ok) return null;
+      
+      const data = await response.json();
+      const address = data.address;
+      
+      // Build street address
+      let street = '';
+      if (address.road) {
+        street = address.road;
+        if (address.house_number) {
+          street += ` ${address.house_number}`;
+        }
+        if (address.city || address.town || address.village) {
+          street += `, ${address.city || address.town || address.village}`;
+        }
+      } else if (address.city || address.town || address.village) {
+        street = address.city || address.town || address.village;
+      }
+      
+      return street || null;
+    } catch (error) {
+      console.error('Geolocation error:', error);
+      return null;
+    }
+  }
+  
   // Page 1: Overview
   const [overview, setOverview] = useState<OverviewData>({
     globalPhoto: null,
     contractorPhoto: null,
     aiIntroText: null,
     analyzing: false,
+    streetAddress: null,
   });
   
   // Page 2: Site Photos (up to 10)
@@ -524,7 +571,11 @@ export default function ConductSurveyMobileV2() {
   }
 
   // AI Analysis Functions
-  async function analyzeOverviewPhotos(globalPhoto: PhotoData | null, contractorPhoto: PhotoData | null) {
+  async function analyzeOverviewPhotos(
+    globalPhoto: PhotoData | null, 
+    contractorPhoto: PhotoData | null,
+    streetAddress: string | null
+  ) {
     if (!globalPhoto || !contractorPhoto) return;
     
     setOverview(prev => ({ ...prev, analyzing: true }));
@@ -551,6 +602,7 @@ export default function ConductSurveyMobileV2() {
         globalImageBase64: base64Global,
         contractorImageBase64: base64Contractor,
         language: aiLanguage === 'both' ? 'nl' : aiLanguage,
+        streetAddress: streetAddress || undefined,
       });
       
       const result = await response.json();
@@ -796,14 +848,26 @@ export default function ConductSurveyMobileV2() {
         };
         
         // Add photo to appropriate location
-        if (cameraTarget === 'global') {
-          setOverview(prev => ({ ...prev, globalPhoto: photoData }));
-          // Trigger overview AI analysis when both photos are captured
-          analyzeOverviewPhotos(photoData, overview.contractorPhoto);
-        } else if (cameraTarget === 'contractor') {
-          setOverview(prev => ({ ...prev, contractorPhoto: photoData }));
-          // Trigger overview AI analysis when both photos are captured
-          analyzeOverviewPhotos(overview.globalPhoto, photoData);
+        if (cameraTarget === 'global' || cameraTarget === 'contractor') {
+          // Get street address on first overview photo
+          let streetAddress = overview.streetAddress;
+          if (!streetAddress) {
+            streetAddress = await getCurrentStreetAddress();
+          }
+          
+          if (cameraTarget === 'global') {
+            setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
+            // Trigger overview AI analysis when both photos are captured
+            if (overview.contractorPhoto) {
+              analyzeOverviewPhotos(photoData, overview.contractorPhoto, streetAddress);
+            }
+          } else {
+            setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
+            // Trigger overview AI analysis when both photos are captured
+            if (overview.globalPhoto) {
+              analyzeOverviewPhotos(overview.globalPhoto, photoData, streetAddress);
+            }
+          }
         } else if (cameraTarget === 'site') {
           if (sitePhotos.length < 10) {
             const newPhoto = photoData;
@@ -854,12 +918,24 @@ export default function ConductSurveyMobileV2() {
         customViolations: [],
       };
       
-      if (cameraTarget === 'global') {
-        setOverview(prev => ({ ...prev, globalPhoto: photoData }));
-        analyzeOverviewPhotos(photoData, overview.contractorPhoto);
-      } else if (cameraTarget === 'contractor') {
-        setOverview(prev => ({ ...prev, contractorPhoto: photoData }));
-        analyzeOverviewPhotos(overview.globalPhoto, photoData);
+      if (cameraTarget === 'global' || cameraTarget === 'contractor') {
+        // Get street address on first overview photo
+        let streetAddress = overview.streetAddress;
+        if (!streetAddress) {
+          streetAddress = await getCurrentStreetAddress();
+        }
+        
+        if (cameraTarget === 'global') {
+          setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
+          if (overview.contractorPhoto) {
+            analyzeOverviewPhotos(photoData, overview.contractorPhoto, streetAddress);
+          }
+        } else {
+          setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
+          if (overview.globalPhoto) {
+            analyzeOverviewPhotos(overview.globalPhoto, photoData, streetAddress);
+          }
+        }
       } else if (cameraTarget === 'site') {
         if (sitePhotos.length < 10) {
           const photoIndex = sitePhotos.length;

@@ -1254,7 +1254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Vision Analysis for Overview Photos (Global + Contractor)
   app.post("/api/ai/analyze-overview", async (req, res) => {
     try {
-      const { globalImageBase64, contractorImageBase64, language } = req.body;
+      const { globalImageBase64, contractorImageBase64, language, streetAddress } = req.body;
       
       if (!globalImageBase64 || !contractorImageBase64) {
         return res.status(400).json({ error: "Both global and contractor images are required" });
@@ -1262,9 +1262,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
       
-      console.log("[AI VISION] Analyzing overview photos (language: " + aiLanguage + ")");
+      console.log("[AI VISION] Analyzing overview photos (language: " + aiLanguage + ", street: " + (streetAddress || "unknown") + ")");
       
-      const result = await analyzeOverviewPhotos(globalImageBase64, contractorImageBase64, aiLanguage);
+      const result = await analyzeOverviewPhotos(globalImageBase64, contractorImageBase64, aiLanguage, streetAddress);
       
       console.log("[AI VISION] Overview analysis complete");
       

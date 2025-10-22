@@ -486,26 +486,28 @@ export default function UserAgenda() {
                 <Smartphone className="h-5 w-5 text-primary" />
                 Conduct Survey on Mobile?
               </AlertDialogTitle>
-              <AlertDialogDescription className="space-y-2">
-                <p>
-                  Open the mobile survey app for this project?
-                </p>
-                {selectedSurvey && (
-                  <div className="mt-3 p-3 bg-muted rounded-md space-y-1 text-sm">
-                    <div>
-                      <span className="font-medium">Project:</span> {selectedSurvey.project?.name || selectedSurvey.project?.number || 'N/A'}
+              <AlertDialogDescription asChild>
+                <div className="space-y-2">
+                  <p>
+                    Open the mobile survey app for this project?
+                  </p>
+                  {selectedSurvey && (
+                    <div className="mt-1 p-3 bg-muted rounded-md space-y-1 text-sm">
+                      <div>
+                        <span className="font-medium">Project:</span> {selectedSurvey.project?.name || selectedSurvey.project?.number || 'N/A'}
+                      </div>
+                      <div>
+                        <span className="font-medium">Client:</span> {selectedSurvey.client?.name || selectedSurvey.client?.number || 'N/A'}
+                      </div>
+                      <div>
+                        <span className="font-medium">Address:</span> {selectedSurvey.project?.address || 'N/A'}
+                      </div>
+                      <div>
+                        <span className="font-medium">Date:</span> {format(new Date(selectedSurvey.scheduledDate), "MMMM d, yyyy")}
+                      </div>
                     </div>
-                    <div>
-                      <span className="font-medium">Client:</span> {selectedSurvey.client?.name || selectedSurvey.client?.number || 'N/A'}
-                    </div>
-                    <div>
-                      <span className="font-medium">Address:</span> {selectedSurvey.project?.address || 'N/A'}
-                    </div>
-                    <div>
-                      <span className="font-medium">Date:</span> {format(new Date(selectedSurvey.scheduledDate), "MMMM d, yyyy")}
-                    </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

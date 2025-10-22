@@ -80,6 +80,7 @@ export default function ConductSurveyMobile() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [surveyDraftId, setSurveyDraftId] = useState<string | null>(null);
   const [aiFeedbackGiven, setAiFeedbackGiven] = useState<Record<string, boolean>>({});
+  const [autoLoadingFromUrl, setAutoLoadingFromUrl] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -99,20 +100,33 @@ export default function ConductSurveyMobile() {
 
   // Auto-select project from URL query parameter
   useEffect(() => {
-    const params = new URLSearchParams(location.split('?')[1] || '');
+    const params = new URLSearchParams(window.location.search);
     const projectId = params.get('projectId');
     
-    if (projectId && projects && projects.length > 0 && !selectedProject) {
-      const project = projects.find(p => p.id === projectId);
-      if (project) {
-        setSelectedProject(projectId);
-        toast({
-          title: "Project Selected",
-          description: `Survey ready for: ${project.name}`,
-        });
+    if (projectId && !selectedProject) {
+      // Set loading flag when we detect URL parameter
+      setAutoLoadingFromUrl(true);
+      
+      if (projects && projects.length > 0) {
+        const project = projects.find(p => p.id === projectId);
+        if (project) {
+          setSelectedProject(projectId);
+          toast({
+            title: "Loading Survey",
+            description: `Preparing survey for: ${project.name}`,
+          });
+        } else {
+          // Project not found - stop auto-loading
+          setAutoLoadingFromUrl(false);
+          toast({
+            title: "Project Not Found",
+            description: "The requested project could not be found.",
+            variant: "destructive",
+          });
+        }
       }
     }
-  }, [location, projects, selectedProject, toast]);
+  }, [projects, selectedProject, toast]);
 
   // Auto-select template when project changes
   useEffect(() => {
@@ -130,6 +144,8 @@ export default function ConductSurveyMobile() {
       if (!selectedTemplate || !subjects) return;
       
       setLoadingSubsections(true);
+      // Clear auto-loading flag once we start loading subsections
+      setAutoLoadingFromUrl(false);
       
       try {
         const allSubsections: SubsectionData[] = [];
@@ -176,7 +192,7 @@ export default function ConductSurveyMobile() {
     }
     
     loadSubsections();
-  }, [selectedTemplate, subjects]);
+  }, [selectedTemplate, subjects, toast]);
 
   // Online/offline detection with background sync
   useEffect(() => {
@@ -749,6 +765,19 @@ export default function ConductSurveyMobile() {
     }
   }
 
+  // Show loading screen if auto-loading from URL
+  if (autoLoadingFromUrl && (!selectedProject || !selectedTemplate)) {
+    return (
+      <div className="min-h-screen bg-background p-4 flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto" />
+          <p className="text-sm text-muted-foreground">Preparing survey...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show project selection screen only if user didn't come from URL parameter
   if (!selectedProject || !selectedTemplate) {
     return (
       <div className="min-h-screen bg-background p-4">

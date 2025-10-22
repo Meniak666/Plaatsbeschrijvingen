@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { storage } from "./storage";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY!,
@@ -26,6 +27,12 @@ export async function analyzeSafetyPhoto(
   language: 'nl' | 'fr' = 'nl'
 ): Promise<ViolationAnalysisResult> {
   try {
+    // Fetch AI training examples to teach the AI
+    const trainingExamples = await storage.getAiTraining({ 
+      language, 
+      limit: 20 // Get up to 20 most recent examples
+    });
+
     const languageInstructions = language === 'nl' 
       ? 'Provide all text in Dutch (Nederlands). Use clear, professional safety terminology.'
       : 'Provide all text in French (Français). Use clear, professional safety terminology.';
@@ -52,10 +59,30 @@ export async function analyzeSafetyPhoto(
     
     const translatedCategories = Object.values(categoryTranslations).join('" | "');
 
+    // Build learned examples section
+    let learnedExamplesSection = '';
+    if (trainingExamples.length > 0) {
+      const violations = trainingExamples.filter(ex => !ex.isGoodPractice);
+      const goodPractices = trainingExamples.filter(ex => ex.isGoodPractice);
+      
+      learnedExamplesSection = `
+LEARNED EXAMPLES (Reference these when analyzing):
+${violations.length > 0 ? `
+Common VIOLATIONS we've identified in the past:
+${violations.map(ex => `- [${ex.category}] ${ex.description}${ex.severity ? ` (Severity: ${ex.severity})` : ''}`).join('\n')}
+` : ''}
+${goodPractices.length > 0 ? `
+Common GOOD PRACTICES we've identified in the past:
+${goodPractices.map(ex => `- [${ex.category}] ${ex.description}`).join('\n')}
+` : ''}
+Use these learned examples as reference points when analyzing the current photo. If you see similar situations, describe them using similar language and categorization. The learned examples help you understand what we consider important to flag.
+`;
+    }
+
     const prompt = `You are a construction safety inspector AI. Analyze this photo for BOTH safety violations AND good safety practices.
 
 ${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
-
+${learnedExamplesSection}
 Look for:
 VIOLATIONS (negative findings):
 - Missing or improper Personal Protective Equipment (PPE): hard hats, safety glasses, gloves, safety boots, high-visibility vests

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, Check, X, Loader2, AlertCircle, ChevronRight, Save, WifiOff, Wifi } from "lucide-react";
+import { Camera, Check, X, Loader2, AlertCircle, ChevronRight, Save, WifiOff, Wifi, ThumbsUp, ThumbsDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -79,6 +79,7 @@ export default function ConductSurveyMobile() {
   const [analyzing, setAnalyzing] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [surveyDraftId, setSurveyDraftId] = useState<string | null>(null);
+  const [aiFeedbackGiven, setAiFeedbackGiven] = useState<Record<string, boolean>>({});
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -610,6 +611,43 @@ export default function ConductSurveyMobile() {
     }));
   }
 
+  // Submit AI feedback for training
+  async function submitAiFeedback(feedbackType: 'confirmation' | 'correction' | 'rejection') {
+    if (!currentSubsection || !currentResponse || !selectedTemplate) return;
+    
+    // Don't submit if already submitted for this subsection
+    if (aiFeedbackGiven[currentSubsection.id]) {
+      toast({
+        title: "Feedback Already Submitted",
+        description: "You've already provided feedback for this section",
+      });
+      return;
+    }
+    
+    try {
+      await apiRequest("POST", "/api/ai-feedback", {
+        subsectionId: currentSubsection.id,
+        templateId: selectedTemplate,
+        photoUrl: currentResponse.photoUrl || "",
+        aiPrediction: currentResponse.aiSuggestions,
+        userCorrection: currentResponse.selectedTextIds,
+        feedbackType,
+        notes: `User ${feedbackType} for AI suggestions`,
+      });
+      
+      // Mark as feedback given for this subsection
+      setAiFeedbackGiven(prev => ({ ...prev, [currentSubsection.id]: true }));
+      
+      toast({
+        title: "Feedback Submitted",
+        description: "Thank you! This helps improve AI accuracy",
+      });
+    } catch (error) {
+      console.error("Failed to submit AI feedback:", error);
+      // Silently fail - feedback is optional
+    }
+  }
+
   // Navigate subsections
   function goToNext() {
     if (currentSubsectionIndex < subsections.length - 1) {
@@ -884,6 +922,53 @@ export default function ConductSurveyMobile() {
                     </div>
                   </div>
                 ))}
+                
+                {/* AI Feedback - Help improve AI accuracy */}
+                {!aiFeedbackGiven[currentSubsection.id] && (
+                  <div className="pt-2 border-t">
+                    <p className="text-xs text-muted-foreground mb-2">Was this AI analysis helpful?</p>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => submitAiFeedback('confirmation')}
+                        className="flex-1"
+                        data-testid="button-ai-feedback-thumbs-up"
+                      >
+                        <ThumbsUp className="h-4 w-4 mr-1" />
+                        Yes
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => submitAiFeedback('correction')}
+                        className="flex-1"
+                        data-testid="button-ai-feedback-correction"
+                      >
+                        Needs Review
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => submitAiFeedback('rejection')}
+                        className="flex-1"
+                        data-testid="button-ai-feedback-thumbs-down"
+                      >
+                        <ThumbsDown className="h-4 w-4 mr-1" />
+                        No
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                
+                {aiFeedbackGiven[currentSubsection.id] && (
+                  <div className="pt-2 border-t">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Check className="h-3 w-3" />
+                      Thank you for your feedback!
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 

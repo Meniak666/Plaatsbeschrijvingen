@@ -146,23 +146,28 @@ export async function analyzeOverviewPhotos(
 1. Global site photo - shows the overall construction site
 2. Contractor name board photo - shows the contractor's identification sign
 
-Generate a dynamic introduction text that includes:
-- The type of work being performed (inferred from the site photo)
+Generate a concise, factual introduction text that includes:
 - The contractor name (read from the name board)
+- Where they are from or what role/specialty they have (if visible)
+- The type of work being performed (inferred from the site photo)
 - The location or street (if visible on signage)
-- A brief professional opening statement
+
+IMPORTANT: Be neutral and factual. Simply state who the contractor is and what they do. Do NOT praise, applaud, or compliment the contractor. Keep it professional and straightforward.
 
 Provide the introduction in BOTH Dutch (nl) and French (fr).
 
 Return your analysis as a JSON object with this structure:
 {
   "introText": {
-    "nl": "Professional introduction in Dutch describing contractor, work type, and location",
-    "fr": "Professional introduction in French describing contractor, work type, and location"
+    "nl": "Factual introduction in Dutch: contractor name, origin/role, work type, location",
+    "fr": "Factual introduction in French: contractor name, origin/role, work type, location"
   }
 }
 
-Be creative and vary the sentence structure to make each report feel unique. Use professional safety inspection language.`;
+Example tone (DO USE): "Contractor ABC uit Brussel voert wegenwerken uit op straat XYZ."
+Example tone (DON'T USE): "We zijn verheugd om met de gerespecteerde firma ABC te werken..."
+
+Be concise and vary the sentence structure. Use neutral, professional inspection language.`;
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o",

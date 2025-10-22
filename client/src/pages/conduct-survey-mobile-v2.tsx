@@ -70,9 +70,15 @@ export default function ConductSurveyMobileV2() {
   
   // State
   const [selectedProject, setSelectedProject] = useState<string>("");
-  const [currentPage, setCurrentPage] = useState<0 | 1 | 2>(0); // 0 = overview, 1 = site photos, 2 = summary
+  const [currentPage, setCurrentPage] = useState<number>(0); // 0 = overview, 1 = site photos, 2 = summary
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr' | 'both'>('nl');
+  
+  // Helper function to get string from dual-language field
+  function getStringValue(value: string | { nl: string; fr: string }, lang: 'nl' | 'fr' = 'nl'): string {
+    if (typeof value === 'string') return value;
+    return value[lang];
+  }
   
   // Page 1: Overview
   const [overview, setOverview] = useState<OverviewData>({
@@ -590,7 +596,9 @@ export default function ConductSurveyMobileV2() {
       // Auto-select hazards that have been thumbs-upped 5+ times
       const autoSelectedIndices: number[] = [];
       result.violations.forEach((violation, idx) => {
-        const hazardKey = `${violation.category}-${violation.description.substring(0, 50)}`;
+        const category = getStringValue(violation.category, lang);
+        const description = getStringValue(violation.description, lang);
+        const hazardKey = `${category}-${description.substring(0, 50)}`;
         if ((hazardLearning[hazardKey] || 0) >= 5) {
           autoSelectedIndices.push(idx);
         }
@@ -672,7 +680,10 @@ export default function ConductSurveyMobileV2() {
     const violation = photo.aiViolations[violationIndex];
     if (!violation) return;
     
-    const hazardKey = `${violation.category}-${violation.description.substring(0, 50)}`;
+    const lang = aiLanguage === 'both' ? 'nl' : aiLanguage;
+    const category = getStringValue(violation.category, lang);
+    const description = getStringValue(violation.description, lang);
+    const hazardKey = `${category}-${description.substring(0, 50)}`;
     
     if (isThumbsUp) {
       // Increment thumbs-up count
@@ -1002,15 +1013,45 @@ export default function ConductSurveyMobileV2() {
                 )}
               </div>
 
-              {/* AI Intro Text Placeholder */}
+              {/* AI Intro Text - Editable */}
               {overview.aiIntroText && (
-                <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/20 border">
-                  <p className="text-sm font-medium mb-2">AI Generated Introduction</p>
+                <div className="space-y-3">
+                  <p className="text-sm font-medium">Introduction (Editable)</p>
                   {(aiLanguage === 'nl' || aiLanguage === 'both') && (
-                    <p className="text-sm mb-2">🇳🇱 {overview.aiIntroText.nl}</p>
+                    <div className="space-y-1">
+                      <label className="text-xs text-muted-foreground">🇳🇱 Dutch</label>
+                      <Textarea
+                        value={overview.aiIntroText.nl}
+                        onChange={(e) => setOverview(prev => ({
+                          ...prev,
+                          aiIntroText: prev.aiIntroText ? {
+                            ...prev.aiIntroText,
+                            nl: e.target.value
+                          } : null
+                        }))}
+                        className="text-sm min-h-[80px]"
+                        placeholder="Dutch introduction..."
+                        data-testid="textarea-intro-nl"
+                      />
+                    </div>
                   )}
                   {(aiLanguage === 'fr' || aiLanguage === 'both') && (
-                    <p className="text-sm">🇫🇷 {overview.aiIntroText.fr}</p>
+                    <div className="space-y-1">
+                      <label className="text-xs text-muted-foreground">🇫🇷 French</label>
+                      <Textarea
+                        value={overview.aiIntroText.fr}
+                        onChange={(e) => setOverview(prev => ({
+                          ...prev,
+                          aiIntroText: prev.aiIntroText ? {
+                            ...prev.aiIntroText,
+                            fr: e.target.value
+                          } : null
+                        }))}
+                        className="text-sm min-h-[80px]"
+                        placeholder="French introduction..."
+                        data-testid="textarea-intro-fr"
+                      />
+                    </div>
                   )}
                 </div>
               )}
@@ -1084,27 +1125,23 @@ export default function ConductSurveyMobileV2() {
                                     }`}>
                                       {aiLanguage === 'both' ? (
                                         <>
-                                          🇳🇱 {violation.category.nl || violation.category}
+                                          🇳🇱 {getStringValue(violation.category, 'nl')}
                                           <br />
-                                          🇫🇷 {violation.category.fr || violation.category}
+                                          🇫🇷 {getStringValue(violation.category, 'fr')}
                                         </>
-                                      ) : aiLanguage === 'fr' ? (
-                                        violation.category.fr || violation.category
                                       ) : (
-                                        violation.category.nl || violation.category
+                                        getStringValue(violation.category, aiLanguage === 'fr' ? 'fr' : 'nl')
                                       )}
                                     </p>
                                     <p className="text-sm mt-1">
                                       {aiLanguage === 'both' ? (
                                         <>
-                                          🇳🇱 {violation.description.nl || violation.description}
+                                          🇳🇱 {getStringValue(violation.description, 'nl')}
                                           <br />
-                                          🇫🇷 {violation.description.fr || violation.description}
+                                          🇫🇷 {getStringValue(violation.description, 'fr')}
                                         </>
-                                      ) : aiLanguage === 'fr' ? (
-                                        violation.description.fr || violation.description
                                       ) : (
-                                        violation.description.nl || violation.description
+                                        getStringValue(violation.description, aiLanguage === 'fr' ? 'fr' : 'nl')
                                       )}
                                     </p>
                                   </div>
@@ -1213,17 +1250,16 @@ export default function ConductSurveyMobileV2() {
                   )}
                 </div>
                 {overview.aiIntroText && (
-                  <div className="mt-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border text-sm">
-                    {aiLanguage === 'both' ? (
-                      <>
-                        <p className="mb-2">🇳🇱 {overview.aiIntroText.nl}</p>
-                        <p>🇫🇷 {overview.aiIntroText.fr}</p>
-                      </>
-                    ) : aiLanguage === 'fr' ? (
-                      <p>{overview.aiIntroText.fr}</p>
-                    ) : (
-                      <p>{overview.aiIntroText.nl}</p>
-                    )}
+                  <div className="mt-3 space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground">Introduction</p>
+                    <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border text-sm space-y-2">
+                      {(aiLanguage === 'nl' || aiLanguage === 'both') && (
+                        <p className="leading-relaxed">🇳🇱 {overview.aiIntroText.nl}</p>
+                      )}
+                      {(aiLanguage === 'fr' || aiLanguage === 'both') && (
+                        <p className="leading-relaxed">🇫🇷 {overview.aiIntroText.fr}</p>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

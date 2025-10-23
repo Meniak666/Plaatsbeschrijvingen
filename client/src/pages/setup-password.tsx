@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { AlertCircle, CheckCircle2, UserPlus } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function SetupPasswordPage() {
   const [, params] = useRoute("/setup-password/:token");
@@ -32,7 +32,9 @@ export default function SetupPasswordPage() {
       const response = await apiRequest('POST', '/api/auth/setup-password', data);
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      // Refetch auth query to update authentication state
+      await queryClient.refetchQueries({ queryKey: ["/api/auth/me"] });
       setSuccess(true);
       setError("");
       toast({

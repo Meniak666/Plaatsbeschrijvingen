@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { AlertCircle, LogIn } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function LoginPage() {
   const [, setLocation] = useLocation();
@@ -22,12 +22,14 @@ export default function LoginPage() {
       const response = await apiRequest('POST', '/api/auth/login', credentials);
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      // Refetch auth query and wait for it to complete before redirecting
+      await queryClient.refetchQueries({ queryKey: ["/api/auth/me"] });
       toast({
         title: "Login successful",
         description: "Welcome back to SafetyPro!",
       });
-      // Redirect to home/dashboard
+      // Redirect to home/dashboard after auth state is updated
       setLocation("/");
     },
     onError: (error: Error) => {

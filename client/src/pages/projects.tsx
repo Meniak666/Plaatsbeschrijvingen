@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import {
@@ -65,6 +66,8 @@ type Project = {
   clientId: string;
   scheduleType: string | null;
   scheduleCount: number | null;
+  vgpEnabled: boolean | null;
+  vgpDate: Date | null;
   createdAt: Date;
   client?: Client;
   template?: SurveyTemplate;
@@ -101,10 +104,13 @@ export default function Projects() {
       clientId: "",
       scheduleType: "none",
       scheduleCount: undefined,
+      vgpEnabled: false,
+      vgpDate: undefined,
     },
   });
 
   const scheduleType = form.watch("scheduleType");
+  const vgpEnabled = form.watch("vgpEnabled");
 
   const createMutation = useMutation({
     mutationFn: (data: InsertProject) => apiRequest("POST", "/api/projects", data),
@@ -206,6 +212,8 @@ export default function Projects() {
       endDate: data.endDate || null,
       scheduleType: data.scheduleType || "none",
       scheduleCount: data.scheduleType === "fixed" ? data.scheduleCount || null : null,
+      vgpEnabled: data.vgpEnabled || false,
+      vgpDate: data.vgpEnabled ? data.vgpDate || null : null,
     };
 
     if (editingProject) {
@@ -227,6 +235,8 @@ export default function Projects() {
       clientId: project.clientId,
       scheduleType: project.scheduleType || "none",
       scheduleCount: project.scheduleCount || undefined,
+      vgpEnabled: project.vgpEnabled || false,
+      vgpDate: project.vgpDate ? new Date(project.vgpDate) : undefined,
     });
     setOpen(true);
   };
@@ -501,6 +511,72 @@ export default function Projects() {
                       </FormItem>
                     )}
                   />
+
+                  <div className="border-t pt-4 space-y-4">
+                    <FormField
+                      control={form.control}
+                      name="vgpEnabled"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
+                          <div className="space-y-0.5">
+                            <FormLabel className="text-base">VGP</FormLabel>
+                            <div className="text-sm text-muted-foreground">
+                              Schedule a VGP (Veiligheids- en Gezondheidsplan) survey
+                            </div>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value || false}
+                              onCheckedChange={field.onChange}
+                              data-testid="switch-vgp-enabled"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    {vgpEnabled && (
+                      <FormField
+                        control={form.control}
+                        name="vgpDate"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-col">
+                            <FormLabel>VGP Date</FormLabel>
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <FormControl>
+                                  <Button
+                                    variant="outline"
+                                    className={cn(
+                                      "w-full pl-3 text-left font-normal",
+                                      !field.value && "text-muted-foreground"
+                                    )}
+                                    data-testid="input-vgp-date"
+                                  >
+                                    {field.value ? (
+                                      format(field.value, "PPP")
+                                    ) : (
+                                      <span>Select VGP date</span>
+                                    )}
+                                    <Calendar className="ml-auto h-4 w-4 opacity-50" />
+                                  </Button>
+                                </FormControl>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0" align="start">
+                                <CalendarComponent
+                                  mode="single"
+                                  selected={field.value ?? undefined}
+                                  onSelect={field.onChange}
+                                  initialFocus
+                                />
+                              </PopoverContent>
+                            </Popover>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                  </div>
 
                   <DialogFooter>
                     <Button

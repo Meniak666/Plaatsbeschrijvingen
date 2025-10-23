@@ -18,6 +18,8 @@ SafetyPro is a comprehensive client safety survey management application designe
   - Categories are dynamically discovered from AI findings in actual surveys (not predefined)
   - Added Report Data block display modes: "auto" (categories ordered by scoring weight/priority) and "custom" (manual ordering with ability to insert custom categories)
   - Scoring is optional per client - clients without scoring can use custom category ordering
+  - Database sync: Use `npm run db:push` to sync schema changes
+  - Created ScoringConfigEditor component for managing client-specific scoring weights and categories (UI integration pending)
 - **Report Preview Enhancement:**
   - Fixed report preview to display new categoryLayout format with colored backgrounds and photos
   - Added `findingsData` field to `ReportDataContext` TypeScript type for proper type safety

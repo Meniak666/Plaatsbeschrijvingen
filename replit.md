@@ -9,13 +9,15 @@ SafetyPro is a comprehensive client safety survey management application designe
   - Added validation to prevent deletion of report templates assigned to clients
   - Added `defaultReportTemplateId` field to clients table for V2 report template association
   - Created Zod schemas for validating scoring configuration format
-- **Dynamic Scoring System (Foundation):**
-  - Designed flexible scoring configuration schema for report templates
-  - Added `scoringConfig` JSONB field to report templates table
+- **Dynamic Scoring System Architecture:**
+  - **MAJOR REFACTOR:** Moved scoring configuration from reportTemplates to clients table (separation of concerns: scoring = business logic on clients, templates = layout only)
+  - Added `scoringConfig` JSONB field to clients table for client-specific safety violation scoring
   - Created TypeScript types and Zod validators for ScoringSubject and ScoringConfig
-  - Scoring supports: multi-language subject names, configurable weights (% deductions), priority ordering, and pass thresholds
-  - Deductive scoring method: starts at 100%, subtracts weight for each unique violation subject found
-  - Client-specific scoring via report template association enables different configurations per client
+  - Scoring supports: multi-language category names, configurable weights (% deductions), priority ordering, and pass thresholds
+  - Deductive scoring method: starts at 100%, subtracts weight for each unique violation category found
+  - Categories are dynamically discovered from AI findings in actual surveys (not predefined)
+  - Added Report Data block display modes: "auto" (categories ordered by scoring weight/priority) and "custom" (manual ordering with ability to insert custom categories)
+  - Scoring is optional per client - clients without scoring can use custom category ordering
 - **Report Preview Enhancement:**
   - Fixed report preview to display new categoryLayout format with colored backgrounds and photos
   - Added `findingsData` field to `ReportDataContext` TypeScript type for proper type safety

@@ -461,6 +461,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
+      // Generate VGP scheduled survey if enabled
+      if (data.vgpEnabled && data.vgpDate && client.templateId) {
+        await storage.createScheduledSurvey({
+          templateId: client.templateId,
+          clientId: data.clientId,
+          projectId: project.id,
+          scheduledDate: new Date(data.vgpDate),
+          status: "pending",
+        });
+      }
+      
       res.status(201).json(project);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -513,32 +524,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         (data.endDate !== undefined) ||
         (data.scheduleCount !== undefined);
       
-      // If schedule settings changed, delete existing scheduled surveys
-      if (scheduleChanged) {
+      // Check if VGP settings changed
+      const vgpChanged =
+        (data.vgpEnabled !== undefined && data.vgpEnabled !== existingProject.vgpEnabled) ||
+        (data.vgpDate !== undefined);
+      
+      // If schedule settings or VGP settings changed, regenerate all surveys
+      if (scheduleChanged || vgpChanged) {
         // Delete all scheduled surveys for this project in one operation
         await storage.deleteScheduledSurveysByProject(req.params.id);
         
         // Get the client to access its template
         const client = await storage.getClient(project.clientId);
         
-        // Regenerate scheduled surveys only if new schedule configuration is valid
-        if (project.scheduleType && project.scheduleType !== "none" && 
-            project.startDate && project.endDate && client?.templateId) {
+        if (client?.templateId) {
+          // Always regenerate regular scheduled surveys if they exist
+          if (project.scheduleType && project.scheduleType !== "none" && 
+              project.startDate && project.endDate) {
+            
+            const scheduledDates = generateScheduledDates(
+              new Date(project.startDate),
+              new Date(project.endDate),
+              project.scheduleType,
+              project.scheduleCount
+            );
+            
+            // Create all scheduled surveys
+            for (const scheduledDate of scheduledDates) {
+              await storage.createScheduledSurvey({
+                templateId: client.templateId,
+                clientId: project.clientId,
+                projectId: project.id,
+                scheduledDate,
+                status: "pending",
+              });
+            }
+          }
           
-          const scheduledDates = generateScheduledDates(
-            new Date(project.startDate),
-            new Date(project.endDate),
-            project.scheduleType,
-            project.scheduleCount
-          );
-          
-          // Create all scheduled surveys
-          for (const scheduledDate of scheduledDates) {
+          // Always regenerate VGP scheduled survey if enabled
+          if (project.vgpEnabled && project.vgpDate) {
             await storage.createScheduledSurvey({
               templateId: client.templateId,
               clientId: project.clientId,
               projectId: project.id,
-              scheduledDate,
+              scheduledDate: new Date(project.vgpDate),
               status: "pending",
             });
           }

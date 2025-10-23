@@ -342,6 +342,9 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
     const totalViolations = parseInt(reportData?.totalViolations || '0');
     const totalGoodPractices = parseInt(reportData?.totalGoodPractices || '0');
     
+    // Get survey language for translations (default to 'nl')
+    const surveyLanguage = reportData?.aiLanguage || 'nl';
+    
     // Default to showing both summary and details if not explicitly set to false
     const showSummary = settings.showSummary !== false;
     const showDetails = settings.showDetails !== false;
@@ -413,7 +416,7 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
                       <p className="text-sm leading-relaxed">{finding.description}</p>
                       {finding.solution && (
                         <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed">
-                          <strong>Solution:</strong> {finding.solution}
+                          <strong>{surveyLanguage === 'nl' ? 'Oplossing:' : 'Solution:'}</strong> {finding.solution}
                         </p>
                       )}
                     </div>

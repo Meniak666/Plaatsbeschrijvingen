@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -37,7 +38,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { UserPlus, Mail, Trash2, Shield } from "lucide-react";
+import { UserPlus, Mail, Trash2, Shield, LogOut } from "lucide-react";
 import type { User, InsertUser } from "@shared/schema";
 
 type UserFormData = {
@@ -165,6 +166,30 @@ export default function Settings() {
       toast({
         title: t('common.error'),
         description: t('settings.users.deleteError'),
+        variant: "destructive",
+      });
+    },
+  });
+
+  const [, setLocation] = useLocation();
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest('POST', '/api/auth/logout');
+    },
+    onSuccess: () => {
+      // Clear all cached data
+      queryClient.clear();
+      toast({
+        title: "Logged out",
+        description: "You have been successfully logged out",
+      });
+      // Redirect to login
+      setLocation("/login");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to logout. Please try again.",
         variant: "destructive",
       });
     },
@@ -301,6 +326,30 @@ export default function Settings() {
                   </SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-account-settings">
+          <CardHeader>
+            <CardTitle>Account</CardTitle>
+            <CardDescription>Manage your account settings and security</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-medium">Logout</h3>
+                <p className="text-sm text-muted-foreground">Sign out of your account</p>
+              </div>
+              <Button 
+                variant="destructive"
+                onClick={() => logoutMutation.mutate()}
+                disabled={logoutMutation.isPending}
+                data-testid="button-logout"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                {logoutMutation.isPending ? "Logging out..." : "Logout"}
+              </Button>
             </div>
           </CardContent>
         </Card>

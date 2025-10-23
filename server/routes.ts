@@ -2642,32 +2642,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "User not found" });
       }
       
-      // Generate cryptographically secure temporary password
-      const tempPassword = crypto.randomBytes(12).toString('base64').slice(0, 16);
+      // Generate secure setup token (32 random bytes)
+      const setupToken = crypto.randomBytes(32).toString('hex');
+      const tokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours from now
       
-      // Hash the password before storing
-      const passwordHash = await bcrypt.hash(tempPassword, 10);
-      
-      // Update user with hashed password and mark as invited
+      // Store the setup token and expiry
       await storage.updateUser(req.params.id, {
-        passwordHash,
+        passwordResetToken: setupToken,
+        passwordResetExpires: tokenExpiry,
         invitationStatus: "sent"
-      } as any);
+      });
       
-      // Send invitation email with plain text password
+      // Build setup URL
+      const appUrl = process.env.REPL_SLUG 
+        ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+        : 'http://localhost:5000';
+      const setupUrl = `${appUrl}/setup-password/${setupToken}`;
+      
+      // Send password setup email
       try {
-        await sendUserInvitationEmail(user.email, user.name, tempPassword);
-        console.log(`[INVITE] Successfully sent invitation to ${user.email}`);
-        res.json({ success: true, message: "Invitation email sent successfully" });
+        await sendPasswordSetupEmail(user.email, user.name, setupUrl);
+        console.log(`[INVITE] Successfully sent password setup email to ${user.email}`);
+        res.json({ success: true, message: "Password setup email sent successfully" });
       } catch (emailError: any) {
-        // Log the email error but don't fail the request
+        // Log the email error and revert status
         console.error(`[INVITE] Email sending failed for ${user.email}:`, emailError);
         
         // Revert user status since email failed
         await storage.updateUser(req.params.id, {
-          passwordHash: null,
+          passwordResetToken: null,
+          passwordResetExpires: null,
           invitationStatus: "pending"
-        } as any);
+        });
         
         // Return specific error message
         const errorMessage = emailError.message || "Unknown email error";

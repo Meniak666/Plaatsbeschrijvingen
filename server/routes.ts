@@ -2787,6 +2787,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get sample data for live preview
+  app.get("/api/report-templates/sample-data", async (req, res) => {
+    try {
+      const { generateSampleData } = await import('./report-generator.js');
+      const sampleData = generateSampleData();
+      res.json(sampleData);
+    } catch (error) {
+      console.error("Error generating sample data:", error);
+      res.status(500).json({ error: "Failed to generate sample data" });
+    }
+  });
+
   // Preview a report template with sample data
   app.post("/api/report-templates/:id/preview", async (req, res) => {
     try {

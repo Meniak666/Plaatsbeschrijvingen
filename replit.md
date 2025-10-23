@@ -4,6 +4,16 @@
 SafetyPro is a comprehensive client safety survey management application designed to streamline safety inspections and reporting. It provides a robust system for managing clients, projects, contacts, and hierarchical survey templates. Key capabilities include weighted scoring, document generation, automated reporting, granular user permissions, and a mobile Progressive Web App (PWA) with AI-powered safety violation detection, offering a complete solution for safety professionals.
 
 ## Recent Changes (October 23, 2025)
+- **Report Template Builder: Split-Screen Live Preview:**
+  - **MAJOR REFACTOR:** Replaced modal-based preview with split-screen live preview layout
+  - Preview panel displays alongside canvas, auto-updating when blocks change via TanStack Query cache invalidation
+  - Added toggle button to show/hide preview panel (defaults to visible)
+  - Canvas width: 50% when preview shown, 100% when preview hidden
+  - New API endpoint: GET `/api/report-templates/sample-data` for fetching sample survey data
+  - Live preview uses `useMemo` to recompute when blocks or sample data changes
+  - Removed legacy preview dialog and associated state (previewMutation, previewData, previewOpen)
+  - Added "Download Test PDF" button for quick PDF generation with sample data
+  - Layout structure: Left sidebar (block palette) + Main content area (canvas + preview) + Right sidebar (block properties)
 - **Report Template Validation & Safety:**
   - Added validation to prevent V2 survey creation if client lacks a valid default report template
   - Added validation to prevent deletion of report templates assigned to clients

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,8 @@ import {
   Type,
   BarChart3,
   Eye,
-  Download
+  Download,
+  FileDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -78,8 +79,7 @@ export default function ReportTemplateBuilder() {
   const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
   const [zoneDialogOpen, setZoneDialogOpen] = useState(false);
   const [selectedBlockType, setSelectedBlockType] = useState<string | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewData, setPreviewData] = useState<any>(null);
+  const [showLivePreview, setShowLivePreview] = useState(true); // Toggle for preview panel
 
   // Fetch template details
   const { data: template, isLoading: templateLoading } = useQuery<ReportTemplate>({
@@ -92,6 +92,41 @@ export default function ReportTemplateBuilder() {
     queryKey: ["/api/report-templates", id, "blocks"],
     enabled: !!id,
   });
+
+  // Fetch sample data for live preview
+  const { data: sampleData } = useQuery({
+    queryKey: ["/api/report-templates/sample-data"],
+    queryFn: async () => {
+      const response = await fetch("/api/report-templates/sample-data");
+      if (!response.ok) {
+        throw new Error("Failed to load sample data");
+      }
+      return response.json();
+    },
+    onError: () => {
+      toast({
+        title: "Preview Error",
+        description: "Failed to load sample data for preview",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Generate live preview data whenever blocks change
+  const livePreviewData = useMemo(() => {
+    if (!blocks || !sampleData) return null;
+    
+    // Process blocks with sample data (mimic server-side processing)
+    const processedBlocks = blocks.map(block => ({
+      ...block,
+      processedContent: block.content, // Simple pass-through for now
+    }));
+    
+    return {
+      blocks: processedBlocks,
+      data: sampleData,
+    };
+  }, [blocks, sampleData]);
 
   // Create block mutation
   const createBlockMutation = useMutation({
@@ -150,20 +185,17 @@ export default function ReportTemplateBuilder() {
     },
   });
 
-  // Preview mutation
-  const previewMutation = useMutation({
+  // Download test PDF with survey data mutation
+  const downloadTestPDFMutation = useMutation({
     mutationFn: async () => {
-      const response = await apiRequest("POST", `/api/report-templates/${id}/preview`, {});
-      return response.json();
+      // Just download the preview PDF with sample data
+      if (!id) throw new Error("No template ID");
+      window.open(`/api/report-templates/${id}/download-preview`, '_blank');
     },
-    onSuccess: (data) => {
-      setPreviewData(data);
-      setPreviewOpen(true);
-    },
-    onError: (error) => {
+    onError: () => {
       toast({
-        title: "Preview Error",
-        description: "Failed to generate preview",
+        title: "Download Error",
+        description: "Failed to download test PDF",
         variant: "destructive",
       });
     },
@@ -233,7 +265,7 @@ export default function ReportTemplateBuilder() {
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Left Sidebar - Block Palette */}
-      <div className="w-80 border-r bg-muted/30 overflow-y-auto">
+      <div className="w-80 border-r bg-muted/30 overflow-y-auto" data-testid="block-palette">
         <div className="p-6 space-y-6">
           {/* Header */}
           <div>
@@ -292,9 +324,11 @@ export default function ReportTemplateBuilder() {
         </div>
       </div>
 
-      {/* Main Canvas */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="p-6 max-w-5xl mx-auto space-y-6">
+      {/* Main Content Area - Canvas and/or Preview */}
+      <div className="flex-1 flex">
+        {/* Main Canvas */}
+        <div className={`overflow-y-auto ${showLivePreview ? 'w-1/2 border-r' : 'flex-1'}`}>
+          <div className="p-6 max-w-5xl mx-auto space-y-6">
           {/* Canvas Header */}
           <div className="flex items-center justify-between">
             <div>
@@ -303,15 +337,24 @@ export default function ReportTemplateBuilder() {
                 Click blocks from the palette or use quick-add buttons to build your template
               </p>
             </div>
-            <Button 
-              variant="outline" 
-              onClick={() => previewMutation.mutate()}
-              disabled={previewMutation.isPending}
-              data-testid="button-preview"
-            >
-              <Eye className="w-4 h-4 mr-2" />
-              {previewMutation.isPending ? "Loading..." : t("reportTemplates.builder.preview")}
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                onClick={() => setShowLivePreview(!showLivePreview)}
+                data-testid="button-toggle-preview"
+              >
+                <Eye className="w-4 h-4 mr-2" />
+                {showLivePreview ? "Hide" : "Show"} Preview
+              </Button>
+              <Button 
+                variant="default" 
+                onClick={() => downloadTestPDFMutation.mutate()}
+                data-testid="button-download-test-pdf"
+              >
+                <FileDown className="w-4 h-4 mr-2" />
+                Download Test PDF
+              </Button>
+            </div>
           </div>
 
           {/* Zones */}
@@ -404,7 +447,87 @@ export default function ReportTemplateBuilder() {
               </Card>
             );
           })}
+          </div>
         </div>
+
+        {/* Live Preview Panel */}
+        {showLivePreview && (
+          <div className="w-1/2 overflow-y-auto bg-white dark:bg-background" data-testid="live-preview-panel">
+            <div className="p-6">
+              <div className="mb-6">
+                <h3 className="text-lg font-semibold">Live Preview</h3>
+                <p className="text-sm text-muted-foreground">
+                  Preview updates automatically as you edit blocks
+                </p>
+              </div>
+              <Separator className="mb-6" />
+              {livePreviewData && livePreviewData.data ? (
+                <div className="space-y-6 max-w-3xl mx-auto">
+                  {ZONES.map((zone) => {
+                    const zoneBlocks = livePreviewData.blocks?.filter(
+                      (block: any) => block.layoutZone === zone.id
+                    ) || [];
+                    
+                    if (zoneBlocks.length === 0) return null;
+                    
+                    // Group blocks by alignment (matching PDF generator logic)
+                    // Check both block.alignment and block.settings.alignment
+                    const getAlignment = (b: any) => b.alignment || b.settings?.alignment || "left";
+                    const leftBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "left");
+                    const centerBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "center");
+                    const rightBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "right");
+                    
+                    return (
+                      <div key={zone.id} className="space-y-3">
+                        <div className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                          {zone.label}
+                        </div>
+                        <div className="flex gap-6 items-start">
+                          {/* Left Column */}
+                          {leftBlocks.length > 0 && (
+                            <div className="flex-1 space-y-4">
+                              {leftBlocks.map((block: any) => (
+                                <div key={block.id} className="p-4 border rounded-md bg-card">
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          
+                          {/* Center Column */}
+                          {centerBlocks.length > 0 && (
+                            <div className="flex-1 space-y-4">
+                              {centerBlocks.map((block: any) => (
+                                <div key={block.id} className="p-4 border rounded-md text-center bg-card">
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          
+                          {/* Right Column */}
+                          {rightBlocks.length > 0 && (
+                            <div className="flex-1 space-y-4">
+                              {rightBlocks.map((block: any) => (
+                                <div key={block.id} className="p-4 border rounded-md text-right bg-card">
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-12 text-muted-foreground">
+                  <p>Loading preview...</p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Right Sidebar - Block Properties */}
@@ -432,98 +555,6 @@ export default function ReportTemplateBuilder() {
           </div>
         </div>
       )}
-
-      {/* Preview Dialog */}
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh]" data-testid="dialog-preview">
-          <DialogHeader>
-            <div className="flex items-start justify-between">
-              <div className="flex-1">
-                <DialogTitle>Report Preview</DialogTitle>
-                <DialogDescription>
-                  Preview of your report template with sample data
-                </DialogDescription>
-              </div>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => {
-                  if (id) {
-                    window.open(`/api/report-templates/${id}/download-preview`, '_blank');
-                  }
-                }}
-                data-testid="button-download-pdf"
-                className="gap-2"
-              >
-                <Download className="h-4 w-4" />
-                Download PDF
-              </Button>
-            </div>
-          </DialogHeader>
-          <ScrollArea className="h-[70vh] pr-4">
-            {previewData && (
-              <div className="space-y-6">
-                {ZONES.map((zone) => {
-                  const zoneBlocks = previewData.blocks?.filter(
-                    (block: any) => block.layoutZone === zone.id
-                  ) || [];
-                  
-                  if (zoneBlocks.length === 0) return null;
-                  
-                  // Group blocks by alignment (matching PDF generator logic)
-                  // Check both block.alignment and block.settings.alignment
-                  const getAlignment = (b: any) => b.alignment || b.settings?.alignment || "left";
-                  const leftBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "left");
-                  const centerBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "center");
-                  const rightBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "right");
-                  
-                  return (
-                    <div key={zone.id} className="space-y-3">
-                      <div className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                        {zone.label}
-                      </div>
-                      <div className="flex gap-6 items-start">
-                        {/* Left Column */}
-                        {leftBlocks.length > 0 && (
-                          <div className="flex-1 space-y-4">
-                            {leftBlocks.map((block: any) => (
-                              <div key={block.id} className="p-4 border rounded-md">
-                                <BlockPreview block={block} reportData={previewData.data} />
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        
-                        {/* Center Column */}
-                        {centerBlocks.length > 0 && (
-                          <div className="flex-1 space-y-4">
-                            {centerBlocks.map((block: any) => (
-                              <div key={block.id} className="p-4 border rounded-md text-center">
-                                <BlockPreview block={block} reportData={previewData.data} />
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                        
-                        {/* Right Column */}
-                        {rightBlocks.length > 0 && (
-                          <div className="flex-1 space-y-4">
-                            {rightBlocks.map((block: any) => (
-                              <div key={block.id} className="p-4 border rounded-md text-right">
-                                <BlockPreview block={block} reportData={previewData.data} />
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
 
       {/* Zone Selector Dialog */}
       <Dialog open={zoneDialogOpen} onOpenChange={setZoneDialogOpen}>

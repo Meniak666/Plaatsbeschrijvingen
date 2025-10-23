@@ -35,6 +35,7 @@ interface AIViolation {
   severity: "low" | "medium" | "high" | "critical";
   confidence: number;
   suggestedText?: string;
+  solution?: string | { nl: string; fr: string }; // Solution for violations, explanation for good practices
   isPositive?: boolean; // True for good practices, false/undefined for violations
 }
 
@@ -1515,6 +1516,19 @@ export default function ConductSurveyMobileV2() {
                                         getStringValue(violation.description, aiLanguage === 'fr' ? 'fr' : 'nl')
                                       )}
                                     </p>
+                                    {violation.solution && (
+                                      <p className="text-sm mt-2 text-blue-600 dark:text-blue-400">
+                                        {aiLanguage === 'both' ? (
+                                          <>
+                                            🇳🇱 {getStringValue(violation.solution, 'nl')}
+                                            <br />
+                                            🇫🇷 {getStringValue(violation.solution, 'fr')}
+                                          </>
+                                        ) : (
+                                          getStringValue(violation.solution, aiLanguage === 'fr' ? 'fr' : 'nl')
+                                        )}
+                                      </p>
+                                    )}
                                   </div>
                                   <div className="flex gap-1">
                                     <Button

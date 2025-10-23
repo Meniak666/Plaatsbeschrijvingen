@@ -12,6 +12,7 @@ export interface SafetyViolation {
   severity: "low" | "medium" | "high" | "critical";
   confidence: number;
   suggestedText?: string;
+  solution?: string; // Solution for violations, explanation for good practices
   isPositive?: boolean; // True for good practices, false/undefined for violations
 }
 
@@ -108,10 +109,11 @@ Return your analysis as a JSON object with this structure:
   "violations": [
     {
       "category": "${translatedCategories}",
-      "description": "Detailed description in ${language === 'nl' ? 'Dutch' : 'French'}",
+      "description": "Detailed, comprehensive description (2-4 sentences) in ${language === 'nl' ? 'Dutch' : 'French'} explaining what is observed, why it matters, and potential consequences",
       "severity": "low" | "medium" | "high" | "critical",
       "confidence": 0.0-1.0,
       "suggestedText": "Brief report text in ${language === 'nl' ? 'Dutch' : 'French'}",
+      "solution": "For violations: specific actionable solution (1-2 sentences). For good practices: explanation of why this is beneficial (1-2 sentences). In ${language === 'nl' ? 'Dutch' : 'French'}",
       "isPositive": true/false (true for good practices, false for violations)
     }
   ],
@@ -120,6 +122,15 @@ Return your analysis as a JSON object with this structure:
 }
 
 Include BOTH positive and negative findings. 
+
+DESCRIPTION GUIDELINES:
+- Make descriptions substantial (2-4 sentences) that explain: what you observe, why it matters, and potential consequences
+- For violations: explain the risk, who is affected, and under what conditions the hazard could cause harm
+- For good practices: explain what is being done correctly and the safety benefits
+
+SOLUTION/EXPLANATION GUIDELINES:
+- For VIOLATIONS: provide a specific, actionable solution (1-2 sentences). Example: "Install guardrails at least 1.1m high along the entire edge perimeter. Ensure handrails can support 900N horizontal force per regulations."
+- For GOOD PRACTICES: explain why this practice is beneficial (1-2 sentences). Example: "This prevents debris from falling onto workers below and maintains clear evacuation routes in case of emergency."
 
 IMPORTANT - TEXT VARIATION: Vary your wording each time while keeping the same professional tone. Use different sentence structures, synonyms, and phrasings to make each report unique and dynamic. Keep category titles consistent but vary descriptions and suggested text significantly. Examples:
 - Instead of always saying "Worker is wearing...", alternate with "Individual has on...", "Person is equipped with...", "Operator utilizes..."
@@ -145,7 +156,7 @@ Be specific and detailed. Only flag clear findings with high confidence.`;
         },
       ],
       response_format: { type: "json_object" },
-      max_tokens: 1000,
+      max_tokens: 2000,
     });
 
     const content = response.choices[0]?.message?.content;
@@ -204,10 +215,11 @@ IMPORTANT - TEXT VARIATION: Vary your wording while keeping professional tone. U
 Return your transformed finding as a JSON object:
 {
   "category": "${category}",
-  "description": "Completely rewritten description reflecting opposite condition in ${language === 'nl' ? 'Dutch' : 'French'}",
+  "description": "Completely rewritten comprehensive description (2-4 sentences) reflecting opposite condition in ${language === 'nl' ? 'Dutch' : 'French'}",
   "severity": "low" | "medium" | "high" | "critical",
   "confidence": 0.8,
   "suggestedText": "Brief report text in ${language === 'nl' ? 'Dutch' : 'French'}",
+  "solution": "${!currentIsPositive ? 'Explanation of why this good practice is beneficial (1-2 sentences)' : 'Specific actionable solution to fix this violation (1-2 sentences)'}",
   "isPositive": ${!currentIsPositive}
 }`;
 
@@ -220,7 +232,7 @@ Return your transformed finding as a JSON object:
         },
       ],
       response_format: { type: "json_object" },
-      max_tokens: 300,
+      max_tokens: 600,
     });
 
     const content = response.choices[0]?.message?.content;

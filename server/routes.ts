@@ -300,10 +300,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Send reset email
-      const appUrl = process.env.REPL_SLUG 
-        ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-        : 'http://localhost:5000';
-      
+      const appUrl = getAppUrl();
       const resetUrl = `${appUrl}/reset-password/${resetToken}`;
 
       // We'll implement this email template later

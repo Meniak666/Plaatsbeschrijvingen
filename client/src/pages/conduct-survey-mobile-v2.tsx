@@ -282,7 +282,7 @@ export default function ConductSurveyMobileV2() {
         if (draft.overview.noActivity !== undefined) {
           setOverview(prev => ({
             ...prev,
-            noActivity: draft.overview.noActivity,
+            noActivity: draft.overview.noActivity || false,
           }));
         }
         

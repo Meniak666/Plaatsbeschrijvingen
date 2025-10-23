@@ -1170,26 +1170,29 @@ export default function ConductSurveyMobileV2() {
   }
 
   async function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file || !cameraTarget) return;
+    const files = event.target.files;
+    if (!files || files.length === 0 || !cameraTarget) return;
     
     try {
       const { compressImage } = await import("@/lib/image-compression");
-      const compressedBlob = await compressImage(file, 800, 600, 0.7);
-      const photoUrl = URL.createObjectURL(compressedBlob);
       
-      const photoData: PhotoData = {
-        id: `photo-${Date.now()}`,
-        blob: compressedBlob,
-        url: photoUrl,
-        aiAnalyzing: false,
-        aiViolations: [],
-        selectedViolationIndices: [],
-        autoSelectedIndices: [],
-        customViolations: [],
-      };
-      
+      // For overview photos (global/contractor), process single file
       if (cameraTarget === 'global' || cameraTarget === 'contractor') {
+        const file = files[0];
+        const compressedBlob = await compressImage(file, 800, 600, 0.7);
+        const photoUrl = URL.createObjectURL(compressedBlob);
+        
+        const photoData: PhotoData = {
+          id: `photo-${Date.now()}`,
+          blob: compressedBlob,
+          url: photoUrl,
+          aiAnalyzing: false,
+          aiViolations: [],
+          selectedViolationIndices: [],
+          autoSelectedIndices: [],
+          customViolations: [],
+        };
+        
         // Get street address on first overview photo (non-blocking)
         let streetAddress = overview.streetAddress;
         if (!streetAddress) {
@@ -1198,7 +1201,6 @@ export default function ConductSurveyMobileV2() {
             console.log('[GEOLOCATION] Got street address from gallery:', streetAddress);
           } catch (error) {
             console.error('[GEOLOCATION] Failed to get address from gallery:', error);
-            // Continue without street address - photo upload should not fail
             streetAddress = null;
           }
         }
@@ -1206,7 +1208,6 @@ export default function ConductSurveyMobileV2() {
         if (cameraTarget === 'global') {
           setOverview(prev => {
             const newState = { ...prev, globalPhoto: photoData, streetAddress };
-            // Trigger AI analysis if both photos are now available
             if (newState.globalPhoto && newState.contractorPhoto) {
               console.log('[GALLERY] Both photos available, analyzing...');
               setTimeout(() => {
@@ -1218,7 +1219,6 @@ export default function ConductSurveyMobileV2() {
         } else {
           setOverview(prev => {
             const newState = { ...prev, contractorPhoto: photoData, streetAddress };
-            // Trigger AI analysis if both photos are now available
             if (newState.globalPhoto && newState.contractorPhoto) {
               console.log('[GALLERY] Both photos available, analyzing...');
               setTimeout(() => {
@@ -1228,12 +1228,64 @@ export default function ConductSurveyMobileV2() {
             return newState;
           });
         }
-      } else if (cameraTarget === 'site') {
-        if (sitePhotos.length < 10) {
-          const photoIndex = sitePhotos.length;
-          setSitePhotos(prev => [...prev, photoData]);
-          analyzeSitePhoto(photoData, photoIndex);
+      } 
+      // For site photos, process multiple files
+      else if (cameraTarget === 'site') {
+        const filesToProcess = Array.from(files).slice(0, 10 - sitePhotos.length);
+        
+        if (filesToProcess.length === 0) {
+          toast({
+            title: "Maximum Photos Reached",
+            description: "You can take up to 10 site photos.",
+            variant: "destructive",
+          });
+          event.target.value = '';
+          return;
         }
+        
+        if (filesToProcess.length < files.length) {
+          toast({
+            title: "Photo Limit",
+            description: `Only adding ${filesToProcess.length} photo(s) to stay within 10 photo limit.`,
+          });
+        }
+        
+        // Process all selected files in parallel
+        const photoPromises = filesToProcess.map(async (file, index) => {
+          const compressedBlob = await compressImage(file, 800, 600, 0.7);
+          const photoUrl = URL.createObjectURL(compressedBlob);
+          
+          return {
+            id: `photo-${Date.now()}-${index}`,
+            blob: compressedBlob,
+            url: photoUrl,
+            aiAnalyzing: false,
+            aiViolations: [],
+            selectedViolationIndices: [],
+            autoSelectedIndices: [],
+            customViolations: [],
+          } as PhotoData;
+        });
+        
+        const newPhotos = await Promise.all(photoPromises);
+        
+        // Add all photos at once
+        setSitePhotos(prev => {
+          const updatedPhotos = [...prev, ...newPhotos];
+          
+          // Trigger AI analysis for each new photo
+          newPhotos.forEach((photo, index) => {
+            const photoIndex = prev.length + index;
+            analyzeSitePhoto(photo, photoIndex);
+          });
+          
+          return updatedPhotos;
+        });
+        
+        toast({
+          title: "Photos Added",
+          description: `Added ${newPhotos.length} photo(s) successfully.`,
+        });
       }
       
       // Reset file input
@@ -1854,6 +1906,7 @@ export default function ConductSurveyMobileV2() {
         ref={fileInputRef}
         type="file"
         accept="image/*"
+        multiple
         className="hidden"
         onChange={handleFileSelect}
       />

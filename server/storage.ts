@@ -180,7 +180,7 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
-  updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined>;
+  updateUser(id: string, user: Partial<Omit<User, 'id' | 'invitedAt'>>): Promise<User | undefined>;
   updateUserLastLogin(id: string): Promise<void>;
   deleteUser(id: string): Promise<void>;
 
@@ -767,8 +767,8 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async updateUser(id: string, updateData: Partial<InsertUser>): Promise<User | undefined> {
-    const [user] = await db.update(users).set(updateData).where(eq(users.id, id)).returning();
+  async updateUser(id: string, updateData: Partial<Omit<User, 'id' | 'invitedAt'>>): Promise<User | undefined> {
+    const [user] = await db.update(users).set(updateData as any).where(eq(users.id, id)).returning();
     return user || undefined;
   }
 

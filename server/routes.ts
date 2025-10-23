@@ -2,9 +2,11 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
-import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail } from "./email";
+import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail, sendPasswordResetEmail, sendPasswordSetupEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
 import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment } from "./ai-vision";
+import { requireAuth } from "./middleware";
+import passport from "./auth";
 import multer from "multer";
 import path from "path";
 import crypto from "crypto";
@@ -207,8 +209,182 @@ function generateScheduledDates(
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // =====================
+  // Authentication Routes
+  // =====================
+  
+  // Login
+  app.post("/api/auth/login", (req, res, next) => {
+    passport.authenticate("local", (err: any, user: any, info: any) => {
+      if (err) {
+        return res.status(500).json({ message: "Authentication error" });
+      }
+      if (!user) {
+        return res.status(401).json({ message: info?.message || "Invalid email or password" });
+      }
+      req.logIn(user, (err) => {
+        if (err) {
+          return res.status(500).json({ message: "Login failed" });
+        }
+        res.json({ user });
+      });
+    })(req, res, next);
+  });
+
+  // Logout
+  app.post("/api/auth/logout", (req, res) => {
+    req.logout((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
+  });
+
+  // Get current user
+  app.get("/api/auth/me", (req, res) => {
+    if (req.isAuthenticated()) {
+      res.json({ user: req.user });
+    } else {
+      res.status(401).json({ message: "Not authenticated" });
+    }
+  });
+
+  // Forgot password - generate reset token and send email
+  app.post("/api/auth/forgot-password", async (req, res) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+      }
+
+      const user = await storage.getUserByEmail(email.toLowerCase());
+      
+      // Don't reveal if email exists or not (security best practice)
+      if (!user) {
+        return res.json({ message: "If an account exists with that email, a password reset link has been sent." });
+      }
+
+      // Generate reset token
+      const resetToken = crypto.randomBytes(32).toString("hex");
+      const resetExpires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+      // Save token to database
+      await storage.updateUser(user.id, {
+        passwordResetToken: resetToken,
+        passwordResetExpires: resetExpires,
+      });
+
+      // Send reset email
+      const appUrl = process.env.REPL_SLUG 
+        ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+        : 'http://localhost:5000';
+      
+      const resetUrl = `${appUrl}/reset-password/${resetToken}`;
+
+      // We'll implement this email template later
+      await sendPasswordResetEmail(user.email, user.name, resetUrl);
+
+      res.json({ message: "If an account exists with that email, a password reset link has been sent." });
+    } catch (error) {
+      console.error("Forgot password error:", error);
+      res.status(500).json({ message: "Failed to process request" });
+    }
+  });
+
+  // Reset password with token
+  app.post("/api/auth/reset-password", async (req, res) => {
+    try {
+      const { token, password } = req.body;
+
+      if (!token || !password) {
+        return res.status(400).json({ message: "Token and password are required" });
+      }
+
+      if (password.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters long" });
+      }
+
+      // Find user by reset token
+      const users = await storage.getUsers();
+      const user = users.find(
+        (u) => u.passwordResetToken === token && 
+               u.passwordResetExpires && 
+               new Date(u.passwordResetExpires) > new Date()
+      );
+
+      if (!user) {
+        return res.status(400).json({ message: "Invalid or expired reset token" });
+      }
+
+      // Hash new password
+      const passwordHash = await bcrypt.hash(password, 10);
+
+      // Update password and clear reset token
+      await storage.updateUser(user.id, {
+        passwordHash,
+        passwordResetToken: null,
+        passwordResetExpires: null,
+      });
+
+      res.json({ message: "Password has been reset successfully" });
+    } catch (error) {
+      console.error("Reset password error:", error);
+      res.status(500).json({ message: "Failed to reset password" });
+    }
+  });
+
+  // Setup password with token (for new user invitations)
+  app.post("/api/auth/setup-password/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const { password } = req.body;
+
+      if (!password) {
+        return res.status(400).json({ message: "Password is required" });
+      }
+
+      if (password.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters long" });
+      }
+
+      // Find user by reset token (reusing same field for initial setup)
+      const users = await storage.getUsers();
+      const user = users.find(
+        (u) => u.passwordResetToken === token && 
+               u.passwordResetExpires && 
+               new Date(u.passwordResetExpires) > new Date()
+      );
+
+      if (!user) {
+        return res.status(400).json({ message: "Invalid or expired setup link" });
+      }
+
+      // Hash password
+      const passwordHash = await bcrypt.hash(password, 10);
+
+      // Update password, clear token, and update invitation status
+      await storage.updateUser(user.id, {
+        passwordHash,
+        passwordResetToken: null,
+        passwordResetExpires: null,
+        invitationStatus: "accepted",
+      });
+
+      res.json({ message: "Password has been set successfully. You can now log in." });
+    } catch (error) {
+      console.error("Setup password error:", error);
+      res.status(500).json({ message: "Failed to set password" });
+    }
+  });
+
+  // =====================
+  // Protected Routes (require authentication)
+  // =====================
+  
   // Statistics
-  app.get("/api/stats", async (_req, res) => {
+  app.get("/api/stats", requireAuth, async (_req, res) => {
     try {
       const stats = await storage.getStats();
       res.json(stats);

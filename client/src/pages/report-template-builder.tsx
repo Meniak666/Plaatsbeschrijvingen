@@ -114,7 +114,9 @@ export default function ReportTemplateBuilder() {
 
   // Generate live preview data whenever blocks change
   const livePreviewData = useMemo(() => {
-    if (!blocks || !sampleData) return null;
+    if (!blocks || blocks.length === 0 || !sampleData) {
+      return null;
+    }
     
     // Process blocks with sample data (mimic server-side processing)
     const processedBlocks = blocks.map(block => ({

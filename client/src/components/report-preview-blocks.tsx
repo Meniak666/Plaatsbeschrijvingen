@@ -207,6 +207,10 @@ export function SiteImageBlockPreview({ block, reportData }: BlockPreviewProps) 
   // Check for image URL in settings first (from V2 surveys), then content, then reportData
   const imageUrl = settings.imageUrl || content?.imageUrl || reportData?.siteImage || reportData?.globalPhotoUrl;
   
+  // Backward compatible caption: prefer settings.caption, fallback to content.caption
+  const caption = settings.caption || content?.caption || "";
+  const showCaption = settings.showCaption !== false; // Default to true for backward compatibility
+  
   if (!imageUrl) {
     return (
       <div className="flex items-center justify-center bg-muted/30 rounded-md h-48">
@@ -215,20 +219,36 @@ export function SiteImageBlockPreview({ block, reportData }: BlockPreviewProps) 
     );
   }
   
+  // Determine size classes based on settings
+  const size = settings.size || 'medium';
+  const getSizeClasses = () => {
+    switch (size) {
+      case 'small':
+        return 'max-w-sm mx-auto';
+      case 'medium':
+        return 'max-w-2xl mx-auto';
+      case 'large':
+        return 'max-w-4xl mx-auto';
+      case 'full':
+        return 'w-full';
+      default:
+        return 'max-w-2xl mx-auto';
+    }
+  };
+  
   return (
     <div className="space-y-2">
       <img 
         src={imageUrl} 
-        alt={content.caption || "Site image"}
-        className="w-full rounded-md"
+        alt={caption || "Site image"}
+        className={`rounded-md ${getSizeClasses()}`}
         style={{ 
-          maxHeight: settings.maxHeight || '400px',
           objectFit: 'cover'
         }}
       />
-      {settings.showCaption && content.caption && (
+      {showCaption && caption && (
         <p className="text-sm text-muted-foreground text-center italic">
-          {content.caption}
+          {caption}
         </p>
       )}
     </div>
@@ -259,17 +279,16 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
       <div className="space-y-3">
         {contacts.map((contact: any, idx: number) => {
           if (isCompactLayout) {
-            // Compact layout: horizontal with role, email, phone on same line
+            // Compact layout: truly compact with all info on same line, no boxes, no labels
+            const parts = [];
+            if (showName && contact.name) parts.push(contact.name);
+            if (showRole && contact.role) parts.push(contact.role);
+            if (showEmail && contact.email) parts.push(contact.email);
+            if (showPhone && contact.phone) parts.push(contact.phone);
+            
             return (
-              <div key={idx} className="p-3 border border-border rounded-md">
-                {showName && contact.name && (
-                  <div className="font-medium mb-1">{contact.name}</div>
-                )}
-                <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
-                  {showRole && contact.role && <span>{contact.role}</span>}
-                  {showEmail && contact.email && <span>Email: {contact.email}</span>}
-                  {showPhone && contact.phone && <span>Phone: {contact.phone}</span>}
-                </div>
+              <div key={idx} className="text-sm">
+                {parts.join(' - ')}
               </div>
             );
           } else {

@@ -105,9 +105,32 @@ function generateReportHTML(report: GeneratedReport): string {
         const imageUrl = settings.imageUrl || report.data.siteImage || report.data.globalPhotoUrl;
         if (imageUrl) {
           const absoluteImageUrl = makeAbsoluteUrl(imageUrl);
+          
+          // Backward compatible caption: prefer settings.caption, fallback to content.caption
+          const caption = settings.caption || content.caption || "";
+          const showCaption = settings.showCaption !== false; // Default to true
+          
+          // Determine max-width based on size setting (aligned with Tailwind breakpoints)
+          const size = settings.size || 'medium';
+          let maxWidth = '672px'; // default (medium = max-w-2xl = 42rem = 672px)
+          switch (size) {
+            case 'small':
+              maxWidth = '384px'; // max-w-sm = 24rem = 384px
+              break;
+            case 'medium':
+              maxWidth = '672px'; // max-w-2xl = 42rem = 672px
+              break;
+            case 'large':
+              maxWidth = '896px'; // max-w-4xl = 56rem = 896px
+              break;
+            case 'full':
+              maxWidth = '100%';
+              break;
+          }
+          
           return `<div class="block-site-image" style="text-align: center; margin: 1rem 0;">
-            <img src="${absoluteImageUrl}" alt="${content.caption || 'Site Image'}" style="max-width: 100%; height: auto;" />
-            ${content.caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${content.caption}</p>` : ''}
+            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; width: 100%; height: auto;" />
+            ${showCaption && caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${caption}</p>` : ''}
           </div>`;
         }
         return `<div class="block-site-image placeholder">Site Image</div>`;
@@ -127,15 +150,16 @@ function generateReportHTML(report: GeneratedReport): string {
           const showPhone = settings.showPhone !== false;
           
           if (isCompactLayout) {
-            // Compact layout: horizontal with role, email, phone on same line
+            // Compact layout: truly compact with all info on same line, no boxes, no labels
+            const parts = [];
+            if (showName && contact.name) parts.push(contact.name);
+            if (showRole && contact.role) parts.push(contact.role);
+            if (showEmail && contact.email) parts.push(contact.email);
+            if (showPhone && contact.phone) parts.push(contact.phone);
+            
             return `
-              <div style="margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px;">
-                ${showName && contact.name ? `<div style="font-weight: bold; margin-bottom: 0.25rem;">${contact.name}</div>` : ''}
-                <div style="font-size: 12px; display: flex; flex-wrap: wrap; gap: 0.75rem;">
-                  ${showRole && contact.role ? `<span>${contact.role}</span>` : ''}
-                  ${showEmail && contact.email ? `<span>Email: ${contact.email}</span>` : ''}
-                  ${showPhone && contact.phone ? `<span>Phone: ${contact.phone}</span>` : ''}
-                </div>
+              <div style="margin-bottom: 0.5rem; font-size: 12px;">
+                ${parts.join(' - ')}
               </div>
             `;
           } else {

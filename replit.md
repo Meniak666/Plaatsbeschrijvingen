@@ -18,6 +18,13 @@ SafetyPro is a comprehensive client safety survey management application designe
     - Fixed route ordering: `/api/report-templates/sample-data` now before `:id` route (resolves "Loading preview..." stuck state)
     - Fixed ContactsBlockPreview to support compact layout matching PDF generator behavior
     - Compact layout shows role, email, phone horizontally on same line; default layout shows vertically stacked
+- **Site Image Block Size Settings:**
+  - Implemented configurable size settings for Site Image blocks: "small", "medium", "large", "full width"
+  - Preview uses Tailwind classes: max-w-sm (384px), max-w-2xl (672px), max-w-4xl (896px), w-full
+  - PDF generator uses aligned pixel values: 384px, 672px, 896px, 100%
+  - Added backward compatible caption handling: `settings.caption` fallback to `content.caption`
+  - Respects `showCaption` setting (defaults to true for backward compatibility)
+  - Consistent sizing and caption behavior across live preview and PDF generation
 - **Report Template Validation & Safety:**
   - Added validation to prevent V2 survey creation if client lacks a valid default report template
   - Added validation to prevent deletion of report templates assigned to clients

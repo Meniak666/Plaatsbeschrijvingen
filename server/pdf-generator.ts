@@ -173,32 +173,57 @@ function generateReportHTML(report: GeneratedReport): string {
               return '<div class="block-report-data"><p style="font-size: 12px; color: #666;">No findings available for this category</p></div>';
             }
             
-            let html = '<div class="block-report-data">';
+            // Group findings by category
+            const findingsByCategory: Record<string, any[]> = {};
             findingsArray.forEach((finding: any) => {
-              const isPositive = finding.isPositive === true;
-              const bgColor = isPositive ? '#f0fdf4' : '#fef2f2';
-              const borderColor = isPositive ? '#86efac' : '#fca5a5';
-              
+              const category = finding.category || 'Other';
+              if (!findingsByCategory[category]) {
+                findingsByCategory[category] = [];
+              }
+              findingsByCategory[category].push(finding);
+            });
+            
+            let html = '<div class="block-report-data">';
+            
+            // Render findings grouped by category
+            Object.keys(findingsByCategory).forEach((category) => {
+              // Category header - bold, centered, underlined
               html += `
-                <div style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
-                  <div style="flex: 1;">
-                    <p style="font-size: 12px; line-height: 1.6; margin: 0 0 0.5rem 0;">
-                      ${finding.description || ''}
-                    </p>
-                    ${finding.solution ? `
-                      <p style="font-size: 12px; line-height: 1.6; color: #2563eb; margin: 0;">
-                        ${finding.solution}
-                      </p>
-                    ` : ''}
-                  </div>
-                  ${finding.photoUrl && settings.includePhotos !== false ? `
-                    <div style="flex-shrink: 0; width: 180px;">
-                      <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
-                    </div>
-                  ` : ''}
+                <div style="text-align: center; margin: 2rem 0 1rem 0;">
+                  <h2 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">
+                    ${category}
+                  </h2>
                 </div>
               `;
+              
+              // Render findings for this category
+              findingsByCategory[category].forEach((finding: any) => {
+                const isPositive = finding.isPositive === true;
+                const bgColor = isPositive ? '#f0fdf4' : '#fef2f2';
+                const borderColor = isPositive ? '#86efac' : '#fca5a5';
+                
+                html += `
+                  <div style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
+                    <div style="flex: 1;">
+                      <p style="font-size: 12px; line-height: 1.6; margin: 0 0 0.5rem 0;">
+                        ${finding.description || ''}
+                      </p>
+                      ${finding.solution ? `
+                        <p style="font-size: 12px; line-height: 1.6; color: #2563eb; margin: 0;">
+                          <strong>Solution:</strong> ${finding.solution}
+                        </p>
+                      ` : ''}
+                    </div>
+                    ${finding.photoUrl && settings.includePhotos !== false ? `
+                      <div style="flex-shrink: 0; width: 180px;">
+                        <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              });
             });
+            
             html += '</div>';
             return html;
           }

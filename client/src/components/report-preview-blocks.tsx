@@ -325,39 +325,59 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
     
     // Category Layout - colored backgrounds with photos on the right
     if (displayFormat === 'categoryLayout') {
+      if (findingsArray.length === 0) {
+        return <div className="text-muted-foreground italic">No findings available for this category</div>;
+      }
+      
+      // Group findings by category
+      const findingsByCategory: Record<string, any[]> = {};
+      findingsArray.forEach((finding) => {
+        const category = finding.category || 'Other';
+        if (!findingsByCategory[category]) {
+          findingsByCategory[category] = [];
+        }
+        findingsByCategory[category].push(finding);
+      });
+      
       return (
-        <div className="space-y-4">
-          {findingsArray.length === 0 ? (
-            <div className="text-muted-foreground italic">No findings available for this category</div>
-          ) : (
-            findingsArray.map((finding, idx) => {
-              const isPositive = finding.isPositive === true;
-              const bgColor = isPositive ? 'bg-green-50 dark:bg-green-950/20' : 'bg-red-50 dark:bg-red-950/20';
-              const borderColor = isPositive ? 'border-green-200 dark:border-green-800' : 'border-red-200 dark:border-red-800';
+        <div className="space-y-6">
+          {Object.keys(findingsByCategory).map((category) => (
+            <div key={category} className="space-y-3">
+              {/* Category header - bold, centered, underlined */}
+              <h2 className="text-center text-lg font-bold underline my-6">
+                {category}
+              </h2>
               
-              return (
-                <div key={idx} className={`flex gap-4 p-4 rounded-md border ${bgColor} ${borderColor}`}>
-                  <div className="flex-1 space-y-2">
-                    <p className="text-sm leading-relaxed">{finding.description}</p>
-                    {finding.solution && (
-                      <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed">
-                        {finding.solution}
-                      </p>
+              {/* Findings for this category */}
+              {findingsByCategory[category].map((finding, idx) => {
+                const isPositive = finding.isPositive === true;
+                const bgColor = isPositive ? 'bg-green-50 dark:bg-green-950/20' : 'bg-red-50 dark:bg-red-950/20';
+                const borderColor = isPositive ? 'border-green-200 dark:border-green-800' : 'border-red-200 dark:border-red-800';
+                
+                return (
+                  <div key={idx} className={`flex gap-4 p-4 rounded-md border ${bgColor} ${borderColor}`}>
+                    <div className="flex-1 space-y-2">
+                      <p className="text-sm leading-relaxed">{finding.description}</p>
+                      {finding.solution && (
+                        <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed">
+                          <strong>Solution:</strong> {finding.solution}
+                        </p>
+                      )}
+                    </div>
+                    {finding.photoUrl && settings.includePhotos !== false && (
+                      <div className="flex-shrink-0 w-48">
+                        <img 
+                          src={finding.photoUrl} 
+                          alt="Finding photo"
+                          className="w-full h-auto rounded-md object-cover"
+                        />
+                      </div>
                     )}
                   </div>
-                  {finding.photoUrl && settings.includePhotos !== false && (
-                    <div className="flex-shrink-0 w-48">
-                      <img 
-                        src={finding.photoUrl} 
-                        alt="Finding photo"
-                        className="w-full h-auto rounded-md object-cover"
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
+                );
+              })}
+            </div>
+          ))}
         </div>
       );
     }

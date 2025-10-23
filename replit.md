@@ -4,6 +4,12 @@
 SafetyPro is a comprehensive client safety survey management application designed to streamline safety inspections and reporting. It provides a robust system for managing clients, projects, contacts, and hierarchical survey templates. Key capabilities include weighted scoring, document generation, automated reporting, granular user permissions, and a mobile Progressive Web App (PWA) with AI-powered safety violation detection, offering a complete solution for safety professionals.
 
 ## Recent Changes (October 23, 2025)
+- **VGP (Veiligheids- en Gezondheidsplan) Scheduling Feature:**
+  - Added VGP toggle and date picker to project form for scheduling safety and health plan surveys
+  - Updated projects database schema with `vgp_enabled` boolean and `vgp_date` timestamp columns
+  - VGP surveys created as unassigned scheduled surveys, appearing automatically in Schedule page unassigned list
+  - Implemented unified regeneration logic to preserve both regular and VGP surveys when updating settings
+  - VGP surveys use client's template and can be assigned to field workers like regular surveys
 - **"No Activity on Site" Toggle Feature:**
   - Added toggle checkbox on mobile survey Overview page to mark when no site activity occurred
   - Integrated with offline storage for draft persistence and recovery

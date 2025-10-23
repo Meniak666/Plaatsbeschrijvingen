@@ -303,7 +303,66 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
     // Default to showing both summary and details if not explicitly set to false
     const showSummary = settings.showSummary !== false;
     const showDetails = settings.showDetails !== false;
+    const displayFormat = settings.displayFormat || 'sections';
+    const categoryFilter = settings.categoryFilter || '';
     
+    // Parse findings data if using categoryLayout
+    let findingsArray: any[] = [];
+    if (displayFormat === 'categoryLayout' && reportData?.findingsData) {
+      try {
+        findingsArray = typeof reportData.findingsData === 'string' 
+          ? JSON.parse(reportData.findingsData) 
+          : reportData.findingsData;
+        
+        // Filter by category if specified
+        if (categoryFilter) {
+          findingsArray = findingsArray.filter(f => f.category === categoryFilter);
+        }
+      } catch (e) {
+        console.error('Failed to parse findings data:', e);
+      }
+    }
+    
+    // Category Layout - colored backgrounds with photos on the right
+    if (displayFormat === 'categoryLayout') {
+      return (
+        <div className="space-y-4">
+          {findingsArray.length === 0 ? (
+            <div className="text-muted-foreground italic">No findings available for this category</div>
+          ) : (
+            findingsArray.map((finding, idx) => {
+              const isPositive = finding.isPositive === true;
+              const bgColor = isPositive ? 'bg-green-50 dark:bg-green-950/20' : 'bg-red-50 dark:bg-red-950/20';
+              const borderColor = isPositive ? 'border-green-200 dark:border-green-800' : 'border-red-200 dark:border-red-800';
+              
+              return (
+                <div key={idx} className={`flex gap-4 p-4 rounded-md border ${bgColor} ${borderColor}`}>
+                  <div className="flex-1 space-y-2">
+                    <p className="text-sm leading-relaxed">{finding.description}</p>
+                    {finding.solution && (
+                      <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed">
+                        {finding.solution}
+                      </p>
+                    )}
+                  </div>
+                  {finding.photoUrl && settings.includePhotos !== false && (
+                    <div className="flex-shrink-0 w-48">
+                      <img 
+                        src={finding.photoUrl} 
+                        alt="Finding photo"
+                        className="w-full h-auto rounded-md object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      );
+    }
+    
+    // Default layout (sections/detailed)
     return (
       <div className="space-y-4">
         <h3 className="font-bold text-lg">{settings.title || 'Survey Results'}</h3>

@@ -126,6 +126,20 @@ function generateReportHTML(report: GeneratedReport): string {
           ${contactsHTML}
         </div>`;
       
+      case 'findingSubject':
+        if (content.category) {
+          const fontSize = settings.fontSize === 'xl' ? '24px' : settings.fontSize === 'large' ? '20px' : settings.fontSize === 'small' ? '14px' : '16px';
+          const fontWeight = settings.bold !== false ? 'bold' : 'normal';
+          const textDecoration = settings.underlined !== false ? 'underline' : 'none';
+          
+          return `<div class="block-finding-subject" style="text-align: center; margin: 1.5rem 0 1rem 0;">
+            <h2 style="font-size: ${fontSize}; font-weight: ${fontWeight}; text-decoration: ${textDecoration}; margin: 0;">
+              ${content.category}
+            </h2>
+          </div>`;
+        }
+        return '';
+      
       case 'reportData':
         // Check if this is a V2 survey (has findings instead of surveyResponses)
         const isV2Survey = report.data.totalFindings || report.data.violations || report.data.goodPractices;
@@ -134,7 +148,62 @@ function generateReportHTML(report: GeneratedReport): string {
           const totalFindings = parseInt(report.data.totalFindings || '0');
           const totalViolations = parseInt(report.data.totalViolations || '0');
           const totalGoodPractices = parseInt(report.data.totalGoodPractices || '0');
+          const displayFormat = settings.displayFormat || 'sections';
+          const categoryFilter = settings.categoryFilter || '';
           
+          // Category Layout - colored backgrounds with photos
+          if (displayFormat === 'categoryLayout') {
+            // Parse findingsData if it's a string
+            let findingsArray: any[] = [];
+            try {
+              findingsArray = typeof report.data.findingsData === 'string' 
+                ? JSON.parse(report.data.findingsData) 
+                : (report.data.findingsData || []);
+            } catch (e) {
+              console.error('Failed to parse findingsData in PDF generator:', e);
+              findingsArray = [];
+            }
+            
+            // Filter by category if specified
+            if (categoryFilter) {
+              findingsArray = findingsArray.filter((f: any) => f.category === categoryFilter);
+            }
+            
+            if (findingsArray.length === 0) {
+              return '<div class="block-report-data"><p style="font-size: 12px; color: #666;">No findings available for this category</p></div>';
+            }
+            
+            let html = '<div class="block-report-data">';
+            findingsArray.forEach((finding: any) => {
+              const isPositive = finding.isPositive === true;
+              const bgColor = isPositive ? '#f0fdf4' : '#fef2f2';
+              const borderColor = isPositive ? '#86efac' : '#fca5a5';
+              
+              html += `
+                <div style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
+                  <div style="flex: 1;">
+                    <p style="font-size: 12px; line-height: 1.6; margin: 0 0 0.5rem 0;">
+                      ${finding.description || ''}
+                    </p>
+                    ${finding.solution ? `
+                      <p style="font-size: 12px; line-height: 1.6; color: #2563eb; margin: 0;">
+                        ${finding.solution}
+                      </p>
+                    ` : ''}
+                  </div>
+                  ${finding.photoUrl && settings.includePhotos !== false ? `
+                    <div style="flex-shrink: 0; width: 180px;">
+                      <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            });
+            html += '</div>';
+            return html;
+          }
+          
+          // Default layout
           let html = `<div class="block-report-data">`;
           html += `<h3 style="margin: 0 0 1rem 0; font-size: 16px; font-weight: bold;">${settings.title || 'Survey Results'}</h3>`;
           

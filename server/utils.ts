@@ -304,10 +304,32 @@ export function transformSurveyV2DataForReport(surveyData: {
     
     // Add raw findings for advanced templates
     data.findings = survey.findings;
+    
+    // Add detailed findings data for categoryLayout (with photo URLs and solutions)
+    data.findingsData = survey.findings.map((f: any) => {
+      const category = f.category ? getTextValue(f.category, survey.aiLanguage || 'nl') : '';
+      const description = f.description ? getTextValue(f.description, survey.aiLanguage || 'nl') : f.text || '';
+      const solution = f.solution ? getTextValue(f.solution, survey.aiLanguage || 'nl') : '';
+      
+      // Get photo URL for this finding based on photoIndex
+      let photoUrl = '';
+      if (f.photoIndex !== undefined && survey.sitePhotoUrls && survey.sitePhotoUrls[f.photoIndex]) {
+        photoUrl = survey.sitePhotoUrls[f.photoIndex];
+      }
+      
+      return {
+        category,
+        description,
+        solution,
+        isPositive: f.isPositive || false,
+        photoUrl,
+      };
+    });
   } else {
     data.totalFindings = '0';
     data.totalViolations = '0';
     data.totalGoodPractices = '0';
+    data.findingsData = [];
   }
   
   return data;

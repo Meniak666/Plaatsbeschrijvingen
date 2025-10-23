@@ -164,8 +164,8 @@ function generateReportHTML(report: GeneratedReport): string {
               findingsArray = [];
             }
             
-            // Filter by category if specified
-            if (categoryFilter) {
+            // Filter by category if specified (treat "__all__" as no filter)
+            if (categoryFilter && categoryFilter !== '__all__') {
               findingsArray = findingsArray.filter((f: any) => f.category === categoryFilter);
             }
             

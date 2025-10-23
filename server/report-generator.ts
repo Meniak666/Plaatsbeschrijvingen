@@ -204,7 +204,7 @@ export function generateSampleData(): ReportData {
       },
     ],
     
-    // Survey data
+    // Survey data (legacy template-based)
     surveyData: {
       subjects: [
         {
@@ -248,5 +248,51 @@ export function generateSampleData(): ReportData {
         },
       ],
     },
+    
+    // V2 Survey data (findings-based for mobile surveys)
+    totalFindings: '5',
+    totalViolations: '2',
+    totalGoodPractices: '3',
+    violations: '1. Fire Safety: Fire extinguisher blocked by storage boxes\n2. PPE: Worker observed without safety glasses in active work zone',
+    goodPractices: '1. Fire Safety: All emergency exits clearly marked and unobstructed\n2. PPE: Hard hats worn by all personnel on site\n3. Housekeeping: Work areas clean and organized',
+    
+    // Detailed findings data for categoryLayout
+    findingsData: [
+      {
+        category: 'Fire Safety',
+        description: 'Fire extinguisher blocked by storage boxes in the northwest corner of the warehouse. This creates a safety hazard as workers cannot quickly access emergency equipment during a fire emergency.',
+        solution: 'Remove storage boxes immediately and establish a clear 3-foot radius around all fire extinguishers. Post "Keep Clear" signage to prevent future obstructions.',
+        isPositive: false,
+        photoUrl: '/uploads/sample-photo-2.jpg',
+      },
+      {
+        category: 'Fire Safety',
+        description: 'All emergency exits are clearly marked with illuminated signs and pathways remain unobstructed. Exit doors are properly maintained and open freely without resistance.',
+        solution: 'This is an excellent safety practice. Continue monthly inspections of all exit routes and maintain current standards.',
+        isPositive: true,
+        photoUrl: '/uploads/sample-photo-1.jpg',
+      },
+      {
+        category: 'PPE',
+        description: 'Worker observed without safety glasses in active work zone where metal grinding operations were being performed. This violates OSHA eye protection requirements.',
+        solution: 'Provide immediate safety glasses to the worker and reinforce PPE requirements through toolbox talk. Consider implementing mandatory PPE check at entry points.',
+        isPositive: false,
+        photoUrl: '/uploads/ppe-check.jpg',
+      },
+      {
+        category: 'PPE',
+        description: 'All personnel on site are consistently wearing hard hats in designated areas. Workers demonstrate good understanding of head protection requirements and compliance is excellent.',
+        solution: 'Maintain current training standards and continue to recognize workers for consistent PPE compliance.',
+        isPositive: true,
+        photoUrl: '/uploads/ppe-check.jpg',
+      },
+      {
+        category: 'Housekeeping',
+        description: 'Work areas are clean and well-organized with tools properly stored when not in use. Material staging areas are clearly marked and maintained according to site standards.',
+        solution: 'This exemplary housekeeping reduces trip hazards and improves workflow efficiency. Continue current practices and share as a best practice example.',
+        isPositive: true,
+        photoUrl: '/uploads/sample-photo-1.jpg',
+      },
+    ],
   };
 }

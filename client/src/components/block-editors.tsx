@@ -1016,7 +1016,7 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
       dataType: block.settings?.dataType || "all",
       includePhotos: block.settings?.includePhotos ?? true,
       displayFormat: block.settings?.displayFormat || "sections",
-      categoryFilter: block.settings?.categoryFilter || "",
+      categoryFilter: block.settings?.categoryFilter || "__all__",
     },
   });
 
@@ -1100,7 +1100,7 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value="">All Categories</SelectItem>
+                  <SelectItem value="__all__">All Categories</SelectItem>
                   {categories.map(cat => (
                     <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                   ))}

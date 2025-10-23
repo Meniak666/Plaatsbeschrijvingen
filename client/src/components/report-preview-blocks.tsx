@@ -314,8 +314,8 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
           ? JSON.parse(reportData.findingsData) 
           : reportData.findingsData;
         
-        // Filter by category if specified
-        if (categoryFilter) {
+        // Filter by category if specified (treat "__all__" as no filter)
+        if (categoryFilter && categoryFilter !== '__all__') {
           findingsArray = findingsArray.filter(f => f.category === categoryFilter);
         }
       } catch (e) {

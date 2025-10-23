@@ -346,7 +346,25 @@ export function transformSurveyV2DataForReport(surveyData: {
     data.findingsData = survey.findings.map((f: any) => {
       const category = f.category ? getTextValue(f.category, survey.aiLanguage || 'nl') : '';
       const description = f.description ? getTextValue(f.description, survey.aiLanguage || 'nl') : f.text || '';
-      const solution = f.solution ? getTextValue(f.solution, survey.aiLanguage || 'nl') : '';
+      let solution = f.solution ? getTextValue(f.solution, survey.aiLanguage || 'nl') : '';
+      
+      // Generate generic solution if missing
+      if (!solution) {
+        const isPositive = f.isPositive || false;
+        const lang = survey.aiLanguage || 'nl';
+        
+        if (isPositive) {
+          // Good practice - explain why it's beneficial
+          solution = lang === 'nl' 
+            ? 'Deze goede praktijk draagt bij aan de veiligheid op de werf en moet worden voortgezet.'
+            : 'Cette bonne pratique contribue à la sécurité sur le chantier et doit être maintenue.';
+        } else {
+          // Violation - provide generic action
+          solution = lang === 'nl'
+            ? 'Neem onmiddellijk corrigerende maatregelen om dit veiligheidsrisico te verhelpen en herhaling te voorkomen.'
+            : 'Prenez immédiatement des mesures correctives pour remédier à ce risque de sécurité et prévenir sa récurrence.';
+        }
+      }
       
       // Get photo URL for this finding based on photoIndex
       let photoUrl = '';

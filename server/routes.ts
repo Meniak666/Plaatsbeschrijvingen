@@ -1215,6 +1215,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     globalPhotoUrl: z.string().optional(),
     contractorPhotoUrl: z.string().optional(),
     aiIntroText: z.object({ nl: z.string(), fr: z.string() }).nullable().optional(),
+    noActivity: z.boolean().optional(),
     sitePhotoUrls: z.array(z.string()).default([]),
     findings: z.array(z.any()).default([]),
     sitePhotosData: z.array(z.object({
@@ -1269,6 +1270,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         globalPhotoUrl: surveyData.globalPhotoUrl || null,
         contractorPhotoUrl: surveyData.contractorPhotoUrl || null,
         aiIntroText: surveyData.aiIntroText || null,
+        noActivity: surveyData.noActivity || false,
         sitePhotoUrls: surveyData.sitePhotoUrls,
         findings: surveyData.findings,
         notes: surveyData.notes || null,

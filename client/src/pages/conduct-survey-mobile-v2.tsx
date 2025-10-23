@@ -640,6 +640,7 @@ export default function ConductSurveyMobileV2() {
         globalPhotoUrl,
         contractorPhotoUrl,
         aiIntroText: overview.aiIntroText,
+        noActivity: overview.noActivity,
         sitePhotoUrls,
         findings: findingsData,
         sitePhotosData,

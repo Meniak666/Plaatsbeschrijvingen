@@ -247,6 +247,7 @@ export const surveysV2 = pgTable("surveys_v2", {
   globalPhotoUrl: text("global_photo_url"),
   contractorPhotoUrl: text("contractor_photo_url"),
   aiIntroText: jsonb("ai_intro_text"), // { nl: string, fr: string }
+  noActivity: boolean("no_activity").default(false), // True if no activity on site
   
   // Site photos
   sitePhotoUrls: text("site_photo_urls").array(),

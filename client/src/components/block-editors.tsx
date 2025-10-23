@@ -883,6 +883,8 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
 // Contacts Block Editor
 const contactsSettingsSchema = z.object({
   displayFormat: z.enum(["table", "list", "cards"]).default("table"),
+  layout: z.enum(["default", "compact"]).default("default"),
+  showName: z.boolean().default(true),
   showEmail: z.boolean().default(true),
   showPhone: z.boolean().default(true),
   showRole: z.boolean().default(true),
@@ -893,6 +895,8 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
     resolver: zodResolver(contactsSettingsSchema),
     defaultValues: {
       displayFormat: block.settings?.displayFormat || "table",
+      layout: block.settings?.layout || "default",
+      showName: block.settings?.showName ?? true,
       showEmail: block.settings?.showEmail ?? true,
       showPhone: block.settings?.showPhone ?? true,
       showRole: block.settings?.showRole ?? true,
@@ -933,8 +937,48 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
           )}
         />
 
+        <FormField
+          control={form.control}
+          name="layout"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Layout</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-contacts-layout">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="default">Default (stacked)</SelectItem>
+                  <SelectItem value="compact">Compact (horizontal)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormDescription>Compact layout displays role, email, and phone on the same line</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         <div className="space-y-3">
           <Label>Fields to Display</Label>
+          <FormField
+            control={form.control}
+            name="showName"
+            render={({ field }) => (
+              <FormItem className="flex items-center gap-2">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    data-testid="checkbox-contacts-showname"
+                  />
+                </FormControl>
+                <FormLabel className="!mt-0">Show Name</FormLabel>
+              </FormItem>
+            )}
+          />
+
           <FormField
             control={form.control}
             name="showRole"

@@ -30,6 +30,9 @@ function makeAbsoluteUrl(url: string): string {
 function generateReportHTML(report: GeneratedReport): string {
   const { template, blocks } = report;
   
+  // Extract survey language for translations (default to 'nl')
+  const surveyLanguage = report.data.aiLanguage || 'nl';
+  
   // Group blocks by zone using new zone keys
   const blocksByZone: Record<string, any[]> = {
     header: [],
@@ -64,8 +67,10 @@ function generateReportHTML(report: GeneratedReport): string {
     
     switch (block.type) {
       case 'logo':
-        if (settings.logoUrl) {
-          const absoluteLogoUrl = makeAbsoluteUrl(settings.logoUrl);
+        // Logo URL can be in either settings.logoUrl OR content.logoUrl (check both)
+        const logoUrl = settings.logoUrl || content.logoUrl;
+        if (logoUrl) {
+          const absoluteLogoUrl = makeAbsoluteUrl(logoUrl);
           return `<div class="block-logo" style="text-align: ${settings.alignment || 'left'};">
             <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
           </div>`;
@@ -112,17 +117,45 @@ function generateReportHTML(report: GeneratedReport): string {
           return '<div class="block-contacts"><p>No contacts available</p></div>';
         }
         
-        const contactsHTML = report.data.contacts.map((contact: any) => `
-          <div style="margin-bottom: 1rem; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px;">
-            ${settings.showName && contact.name ? `<div style="font-weight: bold; margin-bottom: 0.25rem;">${contact.name}</div>` : ''}
-            ${settings.showRole && contact.role ? `<div style="font-size: 12px; color: #666; margin-bottom: 0.25rem;">${contact.role}</div>` : ''}
-            ${settings.showEmail && contact.email ? `<div style="font-size: 12px;">Email: ${contact.email}</div>` : ''}
-            ${settings.showPhone && contact.phone ? `<div style="font-size: 12px;">Phone: ${contact.phone}</div>` : ''}
-          </div>
-        `).join('');
+        const isCompactLayout = settings.layout === 'compact';
+        
+        const contactsHTML = report.data.contacts.map((contact: any) => {
+          // Default to true for backwards compatibility with existing blocks
+          const showName = settings.showName !== false;
+          const showRole = settings.showRole !== false;
+          const showEmail = settings.showEmail !== false;
+          const showPhone = settings.showPhone !== false;
+          
+          if (isCompactLayout) {
+            // Compact layout: horizontal with role, email, phone on same line
+            return `
+              <div style="margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px;">
+                ${showName && contact.name ? `<div style="font-weight: bold; margin-bottom: 0.25rem;">${contact.name}</div>` : ''}
+                <div style="font-size: 12px; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                  ${showRole && contact.role ? `<span>${contact.role}</span>` : ''}
+                  ${showEmail && contact.email ? `<span>Email: ${contact.email}</span>` : ''}
+                  ${showPhone && contact.phone ? `<span>Phone: ${contact.phone}</span>` : ''}
+                </div>
+              </div>
+            `;
+          } else {
+            // Default stacked layout
+            return `
+              <div style="margin-bottom: 1rem; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px;">
+                ${showName && contact.name ? `<div style="font-weight: bold; margin-bottom: 0.25rem;">${contact.name}</div>` : ''}
+                ${showRole && contact.role ? `<div style="font-size: 12px; color: #666; margin-bottom: 0.25rem;">${contact.role}</div>` : ''}
+                ${showEmail && contact.email ? `<div style="font-size: 12px;">Email: ${contact.email}</div>` : ''}
+                ${showPhone && contact.phone ? `<div style="font-size: 12px;">Phone: ${contact.phone}</div>` : ''}
+              </div>
+            `;
+          }
+        }).join('');
+        
+        // Translate header based on survey language
+        const defaultTitle = surveyLanguage === 'nl' ? 'Contacten' : 'Contacts';
         
         return `<div class="block-contacts">
-          ${content.title ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${content.title}</h3>` : ''}
+          ${content.title ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${content.title}</h3>` : `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${defaultTitle}</h3>`}
           ${contactsHTML}
         </div>`;
       
@@ -210,7 +243,7 @@ function generateReportHTML(report: GeneratedReport): string {
                       </p>
                       ${finding.solution ? `
                         <p style="font-size: 12px; line-height: 1.6; color: #2563eb; margin: 0;">
-                          <strong>Solution:</strong> ${finding.solution}
+                          <strong>${surveyLanguage === 'nl' ? 'Oplossing:' : 'Solution:'}</strong> ${finding.solution}
                         </p>
                       ` : ''}
                     </div>
@@ -297,19 +330,33 @@ function generateReportHTML(report: GeneratedReport): string {
       return '';
     }
     
+    // If only one alignment group has content, render it without flex layout
+    const hasLeft = aligned.left.length > 0;
+    const hasCenter = aligned.center.length > 0;
+    const hasRight = aligned.right.length > 0;
+    const alignmentCount = (hasLeft ? 1 : 0) + (hasCenter ? 1 : 0) + (hasRight ? 1 : 0);
+    
+    if (alignmentCount === 1) {
+      // Only one alignment group - render blocks stacked vertically
+      if (hasLeft) return aligned.left.map(renderBlock).join('\n');
+      if (hasCenter) return aligned.center.map(renderBlock).join('\n');
+      if (hasRight) return aligned.right.map(renderBlock).join('\n');
+    }
+    
+    // Multiple alignment groups - use flex layout
     const leftHTML = aligned.left.map(renderBlock).join('\n');
     const centerHTML = aligned.center.map(renderBlock).join('\n');
     const rightHTML = aligned.right.map(renderBlock).join('\n');
     
     return `
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; width: 100%;">
-        <div style="flex: 1; min-width: 0;">
+        ${hasLeft ? `<div style="flex: 1; min-width: 0;">
           ${leftHTML}
-        </div>
-        ${centerHTML ? `<div style="flex: 1; min-width: 0; text-align: center;">
+        </div>` : ''}
+        ${hasCenter ? `<div style="flex: 1; min-width: 0; text-align: center;">
           ${centerHTML}
         </div>` : ''}
-        ${rightHTML ? `<div style="flex: 1; min-width: 0; text-align: right;">
+        ${hasRight ? `<div style="flex: 1; min-width: 0; text-align: right;">
           ${rightHTML}
         </div>` : ''}
       </div>

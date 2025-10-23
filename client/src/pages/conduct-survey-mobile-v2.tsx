@@ -29,6 +29,15 @@ type Project = {
   clientId: string;
 };
 
+type Contact = {
+  id: string;
+  name: string;
+  role: string;
+  email: string | null;
+  phone: string | null;
+  projectId: string;
+};
+
 interface AIViolation {
   category: string | { nl: string; fr: string };
   description: string | { nl: string; fr: string };
@@ -74,9 +83,11 @@ export default function ConductSurveyMobileV2() {
   
   // State
   const [selectedProject, setSelectedProject] = useState<string>("");
-  const [currentPage, setCurrentPage] = useState<number>(0); // 0 = overview, 1 = site photos, 2 = summary
+  const [currentPage, setCurrentPage] = useState<number>(0); // 0 = overview, 1 = site photos, 2 = contacts, 3 = summary
   const [isOnline, setIsOnline] = useState(true); // Default to true, test connectivity below
   const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr' | 'both'>('nl');
+  const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
+  const [contactSearchQuery, setContactSearchQuery] = useState("");
   
   // Helper function to get string from dual-language field
   function getStringValue(value: string | { nl: string; fr: string }, lang: 'nl' | 'fr' = 'nl'): string {
@@ -213,6 +224,11 @@ export default function ConductSurveyMobileV2() {
 
   const { data: projects } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
+  });
+
+  const { data: contacts = [] } = useQuery<Contact[]>({
+    queryKey: ["/api/projects", selectedProject, "contacts"],
+    enabled: !!selectedProject,
   });
 
   // Restore draft on mount
@@ -1339,6 +1355,7 @@ export default function ConductSurveyMobileV2() {
             <p className="text-sm text-muted-foreground">
               {currentPage === 0 ? "Site Overview" : 
                currentPage === 1 ? `Site Photos (${sitePhotos.length}/10)` : 
+               currentPage === 2 ? `Contacts (${selectedContactIds.length} selected)` :
                "Summary"}
             </p>
           </div>
@@ -1701,8 +1718,92 @@ export default function ConductSurveyMobileV2() {
               ))}
             </CardContent>
           </Card>
+        ) : currentPage === 2 ? (
+          /* PAGE 3: CONTACTS */
+          <Card>
+            <CardHeader>
+              <CardTitle>Add Contacts to Report</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Search Bar */}
+              <div>
+                <Input
+                  placeholder="Search contacts by name, role, or email..."
+                  value={contactSearchQuery}
+                  onChange={(e) => setContactSearchQuery(e.target.value)}
+                  data-testid="input-contact-search"
+                />
+              </div>
+
+              {/* Contacts List */}
+              {contacts.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <p>No contacts available for this project.</p>
+                  <p className="text-sm mt-2">Contacts can be added from the desktop version.</p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[500px] overflow-y-auto">
+                  {contacts
+                    .filter(contact => {
+                      if (!contactSearchQuery) return true;
+                      const query = contactSearchQuery.toLowerCase();
+                      return (
+                        contact.name.toLowerCase().includes(query) ||
+                        contact.role.toLowerCase().includes(query) ||
+                        contact.email?.toLowerCase().includes(query) ||
+                        contact.phone?.toLowerCase().includes(query)
+                      );
+                    })
+                    .map((contact) => {
+                      const isSelected = selectedContactIds.includes(contact.id);
+                      return (
+                        <div
+                          key={contact.id}
+                          onClick={() => {
+                            setSelectedContactIds(prev =>
+                              isSelected
+                                ? prev.filter(id => id !== contact.id)
+                                : [...prev, contact.id]
+                            );
+                          }}
+                          className="p-3 border rounded-lg cursor-pointer hover-elevate active-elevate-2"
+                          data-testid={`contact-${contact.id}`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <Checkbox
+                              checked={isSelected}
+                              className="mt-1"
+                              data-testid={`checkbox-contact-${contact.id}`}
+                            />
+                            <div className="flex-1">
+                              <p className="font-medium">{contact.name}</p>
+                              <p className="text-sm text-muted-foreground">{contact.role}</p>
+                              {contact.email && (
+                                <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
+                              )}
+                              {contact.phone && (
+                                <p className="text-xs text-muted-foreground">{contact.phone}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+
+              {/* Selected Count */}
+              {selectedContactIds.length > 0 && (
+                <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
+                  <p className="text-sm font-medium">
+                    {selectedContactIds.length} contact{selectedContactIds.length !== 1 ? 's' : ''} selected
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         ) : (
-          /* PAGE 3: SUMMARY */
+          /* PAGE 4: SUMMARY */
           <Card>
             <CardHeader>
               <CardTitle>Survey Summary</CardTitle>
@@ -1845,11 +1946,17 @@ export default function ConductSurveyMobileV2() {
           )}
           {currentPage === 1 && sitePhotos.length > 0 && (
             <Button onClick={() => setCurrentPage(2)} className="flex-1" data-testid="button-next-page2">
-              Review Summary
+              Next: Contacts
               <ChevronRight className="h-4 w-4 ml-2" />
             </Button>
           )}
           {currentPage === 2 && (
+            <Button onClick={() => setCurrentPage(3)} className="flex-1" data-testid="button-next-page3">
+              Review Summary
+              <ChevronRight className="h-4 w-4 ml-2" />
+            </Button>
+          )}
+          {currentPage === 3 && (
             <Button onClick={handleSubmitSurvey} className="flex-1" data-testid="button-submit-survey">
               <Check className="h-4 w-4 mr-2" />
               Submit Survey

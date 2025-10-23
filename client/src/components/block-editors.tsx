@@ -1120,6 +1120,31 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
 
         <FormField
           control={form.control}
+          name="categoryDisplayMode"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Category Ordering Mode</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-category-display-mode">
+                    <SelectValue placeholder="Choose ordering mode" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="auto">Auto (Use client scoring weights)</SelectItem>
+                  <SelectItem value="custom">Custom (Manual category ordering)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                Auto mode orders categories by client scoring configuration. Custom mode lets you manually order and add categories.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
           name="includePhotos"
           render={({ field }) => (
             <FormItem className="flex items-center gap-2">

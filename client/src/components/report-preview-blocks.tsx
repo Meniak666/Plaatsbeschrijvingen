@@ -323,6 +323,10 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
       }
     }
     
+    // Get AI intro text if available
+    const showIntroText = settings.showIntroText !== false;
+    const aiIntroText = reportData?.aiIntroText || '';
+    
     // Category Layout - colored backgrounds with photos on the right
     if (displayFormat === 'categoryLayout') {
       if (findingsArray.length === 0) {
@@ -341,6 +345,13 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
       
       return (
         <div className="space-y-6">
+          {/* AI-generated introduction text */}
+          {showIntroText && aiIntroText && (
+            <div className="p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-md">
+              <p className="text-sm leading-relaxed">{aiIntroText}</p>
+            </div>
+          )}
+          
           {Object.keys(findingsByCategory).map((category) => (
             <div key={category} className="space-y-3">
               {/* Category header - bold, centered, underlined */}
@@ -386,6 +397,13 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
     return (
       <div className="space-y-4">
         <h3 className="font-bold text-lg">{settings.title || 'Survey Results'}</h3>
+        
+        {/* AI-generated introduction text */}
+        {showIntroText && aiIntroText && (
+          <div className="p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-md">
+            <p className="text-sm leading-relaxed">{aiIntroText}</p>
+          </div>
+        )}
         
         {showSummary && (
           <div className="grid grid-cols-3 gap-4 p-4 bg-muted/30 rounded-md">

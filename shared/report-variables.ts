@@ -118,6 +118,11 @@ export interface ReportDataContext {
   violations?: string;
   goodPractices?: string;
   findingsData?: any[]; // Array of findings for categoryLayout display
+  // AI-generated introduction text
+  aiIntroText?: string; // Language-specific intro (based on aiLanguage)
+  aiIntroTextNl?: string; // Dutch intro
+  aiIntroTextFr?: string; // French intro
+  aiLanguage?: string; // Language of the survey ('nl' or 'fr')
   // Photo URLs
   siteImage?: string;
   globalPhotoUrl?: string;
@@ -206,6 +211,12 @@ export const reportDataContextSchema = z.object({
   totalGoodPractices: z.string().optional(),
   violations: z.string().optional(),
   goodPractices: z.string().optional(),
+  findingsData: z.array(z.any()).optional(),
+  // AI-generated introduction text
+  aiIntroText: z.string().optional(),
+  aiIntroTextNl: z.string().optional(),
+  aiIntroTextFr: z.string().optional(),
+  aiLanguage: z.string().optional(),
   // Photo URLs
   siteImage: z.string().optional(),
   globalPhotoUrl: z.string().optional(),

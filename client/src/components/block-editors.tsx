@@ -1047,6 +1047,7 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
 const reportDataSettingsSchema = z.object({
   dataType: z.enum(["scores", "responses", "summary", "all"]).default("all"),
   includePhotos: z.boolean().default(true),
+  showIntroText: z.boolean().default(true),
   displayFormat: z.enum(["table", "sections", "detailed", "categoryLayout"]).default("sections"),
   categoryFilter: z.string().optional(),
   categoryDisplayMode: z.enum(["auto", "custom"]).default("auto"),
@@ -1061,6 +1062,7 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
     defaultValues: {
       dataType: block.settings?.dataType || "all",
       includePhotos: block.settings?.includePhotos ?? true,
+      showIntroText: block.settings?.showIntroText ?? true,
       displayFormat: block.settings?.displayFormat || "sections",
       categoryFilter: block.settings?.categoryFilter || "__all__",
       categoryDisplayMode: block.settings?.categoryDisplayMode || "auto",
@@ -1200,6 +1202,24 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
                 />
               </FormControl>
               <FormLabel className="!mt-0">Include Photos from Survey</FormLabel>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="showIntroText"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-reportdata-introtext"
+                />
+              </FormControl>
+              <FormLabel className="!mt-0">Show AI Introduction Text</FormLabel>
               <FormMessage />
             </FormItem>
           )}

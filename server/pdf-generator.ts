@@ -204,6 +204,20 @@ function generateReportHTML(report: GeneratedReport): string {
             
             let html = '<div class="block-report-data">';
             
+            // AI-generated introduction text
+            const showIntroText = settings.showIntroText !== false;
+            const aiIntroText = report.data.aiIntroText || '';
+            
+            if (showIntroText && aiIntroText) {
+              html += `
+                <div style="padding: 1rem; margin-bottom: 1.5rem; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 4px;">
+                  <p style="font-size: 12px; line-height: 1.6; margin: 0;">
+                    ${aiIntroText}
+                  </p>
+                </div>
+              `;
+            }
+            
             // Render findings grouped by category
             Object.keys(findingsByCategory).forEach((category) => {
               // Category header - bold, centered, underlined
@@ -250,6 +264,20 @@ function generateReportHTML(report: GeneratedReport): string {
           // Default layout
           let html = `<div class="block-report-data">`;
           html += `<h3 style="margin: 0 0 1rem 0; font-size: 16px; font-weight: bold;">${settings.title || 'Survey Results'}</h3>`;
+          
+          // AI-generated introduction text
+          const showIntroText = settings.showIntroText !== false;
+          const aiIntroText = report.data.aiIntroText || '';
+          
+          if (showIntroText && aiIntroText) {
+            html += `
+              <div style="padding: 1rem; margin-bottom: 1.5rem; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 4px;">
+                <p style="font-size: 12px; line-height: 1.6; margin: 0;">
+                  ${aiIntroText}
+                </p>
+              </div>
+            `;
+          }
           
           if (settings.showSummary) {
             html += `

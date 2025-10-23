@@ -212,6 +212,7 @@ export interface OfflineSurveyV2 {
     noActivity?: boolean;
   };
   sitePhotoIds: string[];
+  selectedContactIds?: string[]; // Optional for backwards compatibility
   timestamp: number;
   synced: boolean;
 }

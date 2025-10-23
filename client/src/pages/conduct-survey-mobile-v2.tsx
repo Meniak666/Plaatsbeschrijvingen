@@ -246,6 +246,9 @@ export default function ConductSurveyMobileV2() {
         if (draft.projectId && !selectedProject) {
           setSelectedProject(draft.projectId);
         }
+        if (draft.selectedContactIds) {
+          setSelectedContactIds(draft.selectedContactIds);
+        }
         
         // Restore overview photos
         if (draft.overview.globalPhotoId) {
@@ -354,6 +357,7 @@ export default function ConductSurveyMobileV2() {
             noActivity: overview.noActivity,
           },
           sitePhotoIds: sitePhotos.map(p => p.id),
+          selectedContactIds,
           timestamp: Date.now(),
           synced: false,
         };
@@ -412,7 +416,7 @@ export default function ConductSurveyMobileV2() {
     }, 1000);
     
     return () => clearTimeout(timeoutId);
-  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos]);
+  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds]);
 
   // Auto-select project from URL
   useEffect(() => {

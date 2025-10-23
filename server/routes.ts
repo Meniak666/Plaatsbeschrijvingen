@@ -2674,9 +2674,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       // Build setup URL
-      const appUrl = process.env.REPL_SLUG 
-        ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-        : 'http://localhost:5000';
+      const appUrl = getAppUrl();
       const setupUrl = `${appUrl}/setup-password/${setupToken}`;
       
       // Send password setup email

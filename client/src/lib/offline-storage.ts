@@ -209,6 +209,7 @@ export interface OfflineSurveyV2 {
     globalPhotoId: string | null;
     contractorPhotoId: string | null;
     aiIntroText: { nl: string; fr: string } | null;
+    noActivity?: boolean;
   };
   sitePhotoIds: string[];
   timestamp: number;

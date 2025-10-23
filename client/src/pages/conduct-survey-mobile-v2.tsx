@@ -65,6 +65,7 @@ interface OverviewData {
   } | null;
   analyzing: boolean;
   streetAddress: string | null;
+  noActivity: boolean;
 }
 
 export default function ConductSurveyMobileV2() {
@@ -184,6 +185,7 @@ export default function ConductSurveyMobileV2() {
     aiIntroText: null,
     analyzing: false,
     streetAddress: null,
+    noActivity: false,
   });
   
   // Page 2: Site Photos (up to 10)
@@ -277,6 +279,13 @@ export default function ConductSurveyMobileV2() {
           }));
         }
         
+        if (draft.overview.noActivity !== undefined) {
+          setOverview(prev => ({
+            ...prev,
+            noActivity: draft.overview.noActivity,
+          }));
+        }
+        
         // Restore site photos
         const restoredPhotos: PhotoData[] = [];
         for (const photoId of draft.sitePhotoIds) {
@@ -326,6 +335,7 @@ export default function ConductSurveyMobileV2() {
             globalPhotoId: overview.globalPhoto?.id || null,
             contractorPhotoId: overview.contractorPhoto?.id || null,
             aiIntroText: overview.aiIntroText,
+            noActivity: overview.noActivity,
           },
           sitePhotoIds: sitePhotos.map(p => p.id),
           timestamp: Date.now(),
@@ -1368,6 +1378,24 @@ export default function ConductSurveyMobileV2() {
                     </Button>
                   </div>
                 )}
+              </div>
+
+              {/* No Activity Toggle */}
+              <div className="flex items-center space-x-3 p-3 border rounded-lg bg-muted/20">
+                <Checkbox
+                  id="no-activity"
+                  checked={overview.noActivity}
+                  onCheckedChange={(checked) => 
+                    setOverview(prev => ({ ...prev, noActivity: checked === true }))
+                  }
+                  data-testid="checkbox-no-activity"
+                />
+                <label
+                  htmlFor="no-activity"
+                  className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                >
+                  No activity on site
+                </label>
               </div>
 
               {/* AI Intro Text - Editable */}

@@ -263,6 +263,9 @@ export const surveysV2 = pgTable("surveys_v2", {
   // Findings (violations + custom observations)
   findings: jsonb("findings"), // Array of {photoIndex, type, category, description, isPositive, language}
   
+  // Selected contacts for this survey/report
+  selectedContactIds: text("selected_contact_ids").array(),
+  
   // Summary
   notes: text("notes"),
   status: text("status").default("completed").notNull(),

@@ -664,6 +664,7 @@ export default function ConductSurveyMobileV2() {
         sitePhotoUrls,
         findings: findingsData,
         sitePhotosData,
+        selectedContactIds,
         notes: surveyNotes,
       });
       

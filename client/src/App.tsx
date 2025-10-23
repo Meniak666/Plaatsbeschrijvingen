@@ -25,11 +25,19 @@ import ReportTemplates from "@/pages/report-templates";
 import ReportTemplateBuilder from "@/pages/report-template-builder";
 import AIFeedbackPage from "@/pages/ai-feedback";
 import AITrainingPage from "@/pages/ai-training";
+import LoginPage from "@/pages/login";
+import ForgotPasswordPage from "@/pages/forgot-password";
+import ResetPasswordPage from "@/pages/reset-password";
+import SetupPasswordPage from "@/pages/setup-password";
 import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
     <Switch>
+      <Route path="/login" component={LoginPage} />
+      <Route path="/forgot-password" component={ForgotPasswordPage} />
+      <Route path="/reset-password/:token" component={ResetPasswordPage} />
+      <Route path="/setup-password/:token" component={SetupPasswordPage} />
       <Route path="/" component={Dashboard} />
       <Route path="/clients" component={Clients} />
       <Route path="/projects" component={Projects} />

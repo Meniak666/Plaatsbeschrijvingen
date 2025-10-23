@@ -2476,6 +2476,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get sample data for live preview (MUST be before :id route)
+  app.get("/api/report-templates/sample-data", async (req, res) => {
+    try {
+      const { generateSampleData } = await import('./report-generator.js');
+      const sampleData = generateSampleData();
+      res.json(sampleData);
+    } catch (error) {
+      console.error("Error generating sample data:", error);
+      res.status(500).json({ error: "Failed to generate sample data" });
+    }
+  });
+
   // Get a single report template
   app.get("/api/report-templates/:id", async (req, res) => {
     try {
@@ -2784,18 +2796,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting template asset:", error);
       res.status(500).json({ error: "Failed to delete template asset" });
-    }
-  });
-
-  // Get sample data for live preview
-  app.get("/api/report-templates/sample-data", async (req, res) => {
-    try {
-      const { generateSampleData } = await import('./report-generator.js');
-      const sampleData = generateSampleData();
-      res.json(sampleData);
-    } catch (error) {
-      console.error("Error generating sample data:", error);
-      res.status(500).json({ error: "Failed to generate sample data" });
     }
   });
 

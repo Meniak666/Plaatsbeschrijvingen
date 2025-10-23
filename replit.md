@@ -14,6 +14,10 @@ SafetyPro is a comprehensive client safety survey management application designe
   - Removed legacy preview dialog and associated state (previewMutation, previewData, previewOpen)
   - Added "Download Test PDF" button for quick PDF generation with sample data
   - Layout structure: Left sidebar (block palette) + Main content area (canvas + preview) + Right sidebar (block properties)
+  - **Bug Fixes:**
+    - Fixed route ordering: `/api/report-templates/sample-data` now before `:id` route (resolves "Loading preview..." stuck state)
+    - Fixed ContactsBlockPreview to support compact layout matching PDF generator behavior
+    - Compact layout shows role, email, phone horizontally on same line; default layout shows vertically stacked
 - **Report Template Validation & Safety:**
   - Added validation to prevent V2 survey creation if client lacks a valid default report template
   - Added validation to prevent deletion of report templates assigned to clients

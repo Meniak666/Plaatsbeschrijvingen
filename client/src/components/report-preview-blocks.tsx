@@ -247,34 +247,57 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
   }
   
   // Default to showing all fields if not explicitly set to false
+  const showName = settings.showName !== false;
   const showRole = settings.showRole !== false;
   const showEmail = settings.showEmail !== false;
   const showPhone = settings.showPhone !== false;
+  const isCompactLayout = settings.layout === 'compact';
   
   return (
     <div className="space-y-3">
       <h3 className="font-bold text-lg">{settings.title || 'Contacts'}</h3>
       <div className="space-y-3">
-        {contacts.map((contact: any, idx: number) => (
-          <div key={idx} className="space-y-1 pb-2 border-b border-border last:border-0">
-            <div className="font-medium">{contact.name}</div>
-            {showRole && contact.role && (
-              <div className="text-sm text-muted-foreground">{contact.role}</div>
-            )}
-            {showEmail && contact.email && (
-              <div className="flex items-center gap-2 text-sm">
-                <Mail className="w-3 h-3 text-muted-foreground" />
-                <span>{contact.email}</span>
+        {contacts.map((contact: any, idx: number) => {
+          if (isCompactLayout) {
+            // Compact layout: horizontal with role, email, phone on same line
+            return (
+              <div key={idx} className="p-3 border border-border rounded-md">
+                {showName && contact.name && (
+                  <div className="font-medium mb-1">{contact.name}</div>
+                )}
+                <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
+                  {showRole && contact.role && <span>{contact.role}</span>}
+                  {showEmail && contact.email && <span>Email: {contact.email}</span>}
+                  {showPhone && contact.phone && <span>Phone: {contact.phone}</span>}
+                </div>
               </div>
-            )}
-            {showPhone && contact.phone && (
-              <div className="flex items-center gap-2 text-sm">
-                <Phone className="w-3 h-3 text-muted-foreground" />
-                <span>{contact.phone}</span>
+            );
+          } else {
+            // Default stacked layout
+            return (
+              <div key={idx} className="space-y-1 pb-2 border-b border-border last:border-0">
+                {showName && contact.name && (
+                  <div className="font-medium">{contact.name}</div>
+                )}
+                {showRole && contact.role && (
+                  <div className="text-sm text-muted-foreground">{contact.role}</div>
+                )}
+                {showEmail && contact.email && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Mail className="w-3 h-3 text-muted-foreground" />
+                    <span>{contact.email}</span>
+                  </div>
+                )}
+                {showPhone && contact.phone && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Phone className="w-3 h-3 text-muted-foreground" />
+                    <span>{contact.phone}</span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        ))}
+            );
+          }
+        })}
       </div>
     </div>
   );

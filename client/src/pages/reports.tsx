@@ -144,12 +144,6 @@ export default function Reports() {
               {t("reports.description")}
             </p>
           </div>
-          <Button asChild data-testid="button-new-survey">
-            <a href="/surveys/new">
-              <FileText className="h-4 w-4 mr-2" />
-              {t("reports.conductReport")}
-            </a>
-          </Button>
         </div>
 
         <Card>
@@ -217,14 +211,6 @@ export default function Reports() {
                 ? t("reports.adjustFilters")
                 : t("reports.noReportsDesc")}
             </p>
-            {statusFilter === "all" && clientFilter === "all" && (
-              <Button asChild>
-                <a href="/surveys/new">
-                  <FileText className="h-4 w-4 mr-2" />
-                  {t("reports.conductReport")}
-                </a>
-              </Button>
-            )}
           </Card>
         ) : (
           <div className="space-y-4">

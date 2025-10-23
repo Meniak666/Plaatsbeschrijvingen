@@ -159,20 +159,6 @@ function generateReportHTML(report: GeneratedReport): string {
           ${contactsHTML}
         </div>`;
       
-      case 'findingSubject':
-        if (content.category) {
-          const fontSize = settings.fontSize === 'xl' ? '24px' : settings.fontSize === 'large' ? '20px' : settings.fontSize === 'small' ? '14px' : '16px';
-          const fontWeight = settings.bold !== false ? 'bold' : 'normal';
-          const textDecoration = settings.underlined !== false ? 'underline' : 'none';
-          
-          return `<div class="block-finding-subject" style="text-align: center; margin: 1.5rem 0 1rem 0;">
-            <h2 style="font-size: ${fontSize}; font-weight: ${fontWeight}; text-decoration: ${textDecoration}; margin: 0;">
-              ${content.category}
-            </h2>
-          </div>`;
-        }
-        return '';
-      
       case 'reportData':
         // Check if this is a V2 survey (has findings instead of surveyResponses)
         const isV2Survey = report.data.totalFindings || report.data.violations || report.data.goodPractices;

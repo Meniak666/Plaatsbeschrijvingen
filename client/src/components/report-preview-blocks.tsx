@@ -517,35 +517,6 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
   );
 }
 
-export function FindingSubjectBlockPreview({ block }: BlockPreviewProps) {
-  const content = block.processedContent || block.content;
-  const settings = block.settings || {};
-  
-  if (!content?.category) {
-    return <div className="text-muted-foreground italic">No category selected</div>;
-  }
-  
-  const getFontSize = () => {
-    switch (settings.fontSize) {
-      case 'small': return 'text-lg';
-      case 'medium': return 'text-xl';
-      case 'large': return 'text-2xl';
-      case 'xl': return 'text-3xl';
-      default: return 'text-2xl';
-    }
-  };
-  
-  return (
-    <div className="text-center py-3">
-      <h2 
-        className={`${getFontSize()} ${settings.bold !== false ? 'font-bold' : ''} ${settings.underlined !== false ? 'underline' : ''}`}
-      >
-        {content.category}
-      </h2>
-    </div>
-  );
-}
-
 export function BlockPreview({ block, reportData }: BlockPreviewProps) {
   switch (block.type) {
     case 'logo':
@@ -560,8 +531,6 @@ export function BlockPreview({ block, reportData }: BlockPreviewProps) {
       return <SiteImageBlockPreview block={block} reportData={reportData} />;
     case 'contacts':
       return <ContactsBlockPreview block={block} reportData={reportData} />;
-    case 'findingSubject':
-      return <FindingSubjectBlockPreview block={block} reportData={reportData} />;
     case 'reportData':
       return <ReportDataBlockPreview block={block} reportData={reportData} />;
     default:

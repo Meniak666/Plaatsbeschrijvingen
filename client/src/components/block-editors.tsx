@@ -1005,6 +1005,8 @@ const reportDataSettingsSchema = z.object({
   includePhotos: z.boolean().default(true),
   displayFormat: z.enum(["table", "sections", "detailed", "categoryLayout"]).default("sections"),
   categoryFilter: z.string().optional(),
+  categoryDisplayMode: z.enum(["auto", "custom"]).default("auto"),
+  customCategoryOrder: z.array(z.string()).optional(),
 });
 
 export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
@@ -1017,6 +1019,8 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
       includePhotos: block.settings?.includePhotos ?? true,
       displayFormat: block.settings?.displayFormat || "sections",
       categoryFilter: block.settings?.categoryFilter || "__all__",
+      categoryDisplayMode: block.settings?.categoryDisplayMode || "auto",
+      customCategoryOrder: block.settings?.customCategoryOrder || [],
     },
   });
 

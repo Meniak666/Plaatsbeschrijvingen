@@ -15,6 +15,7 @@ export const clients = pgTable("clients", {
   notes: text("notes"),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
   defaultReportTemplateId: varchar("default_report_template_id").references(() => reportTemplates.id, { onDelete: "set null" }),
+  scoringConfig: jsonb("scoring_config"), // Scoring configuration for safety violation categories, weights, and thresholds
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -490,7 +491,6 @@ export const reportTemplates = pgTable("report_templates", {
   defaultLocale: text("default_locale").default("en").notNull(),
   thumbnailUrl: text("thumbnail_url"),
   allowedVariables: jsonb("allowed_variables"), // Array of allowed variable keys
-  scoringConfig: jsonb("scoring_config"), // Scoring configuration for subjects, weights, and thresholds
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

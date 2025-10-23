@@ -33,10 +33,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertClientSchema, type Client, type InsertClient, type SurveyTemplate } from "@shared/schema";
+import { insertClientSchema, type Client, type InsertClient, type SurveyTemplate, type ScoringConfig } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ScoringConfigEditor } from "@/components/scoring-config-editor";
+import { Separator } from "@/components/ui/separator";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,6 +55,7 @@ export default function Clients() {
   const [open, setOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [deleteClient, setDeleteClient] = useState<Client | null>(null);
+  const [scoringConfig, setScoringConfig] = useState<ScoringConfig | null>(null);
   const { toast } = useToast();
 
   const { data: clients, isLoading } = useQuery<Client[]>({
@@ -111,15 +114,20 @@ export default function Clients() {
   });
 
   const onSubmit = (data: InsertClient) => {
+    const clientData = {
+      ...data,
+      scoringConfig,
+    };
     if (editingClient) {
-      updateMutation.mutate({ id: editingClient.id, data });
+      updateMutation.mutate({ id: editingClient.id, data: clientData });
     } else {
-      createMutation.mutate(data);
+      createMutation.mutate(clientData);
     }
   };
 
   const handleEdit = (client: Client) => {
     setEditingClient(client);
+    setScoringConfig(client.scoringConfig as ScoringConfig | null);
     form.reset({
       name: client.name,
       number: client.number || "",
@@ -134,6 +142,7 @@ export default function Clients() {
 
   const handleNew = () => {
     setEditingClient(null);
+    setScoringConfig(null);
     form.reset();
     setOpen(true);
   };
@@ -157,7 +166,7 @@ export default function Clients() {
                 {t("clients.addClient")}
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>
                   {editingClient ? t("clients.editClient") : t("clients.newClient")}
@@ -303,6 +312,14 @@ export default function Clients() {
                       </FormItem>
                     )}
                   />
+                  
+                  <Separator />
+                  
+                  <ScoringConfigEditor
+                    value={scoringConfig}
+                    onChange={setScoringConfig}
+                  />
+                  
                   <DialogFooter>
                     <Button
                       type="button"

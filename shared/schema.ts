@@ -562,8 +562,32 @@ export const reportAssetsRelations = relations(reportAssets, ({ one }) => ({
   }),
 }));
 
+// Scoring Configuration Zod Schemas (defined before insert schemas to avoid circular dependency)
+export const scoringSubjectSchema = z.object({
+  id: z.string().min(1),
+  name: z.object({
+    nl: z.string().min(1),
+    fr: z.string().min(1),
+  }),
+  weight: z.number().min(0).max(100),
+  priority: z.number().int().min(1),
+});
+
+export const scoringConfigSchema = z.object({
+  subjects: z.array(scoringSubjectSchema).min(1),
+  scoreMethod: z.literal("deductive"),
+  startScore: z.number().min(0).max(100).default(100),
+  passThreshold: z.number().min(0).max(100).optional(),
+});
+
+// Scoring Configuration Types
+export type ScoringSubject = z.infer<typeof scoringSubjectSchema>;
+export type ScoringConfig = z.infer<typeof scoringConfigSchema>;
+
 // Insert schemas
-export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true });
+export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true }).extend({
+  scoringConfig: scoringConfigSchema.nullable().optional(),
+});
 export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true });
 export const insertSurveyTemplateSchema = createInsertSchema(surveyTemplates).omit({ id: true, createdAt: true });
 export const insertTemplateCheckSchema = createInsertSchema(templateChecks).omit({ id: true });
@@ -644,25 +668,3 @@ export type AiTraining = typeof aiTraining.$inferSelect;
 export type InsertAiTraining = z.infer<typeof insertAiTrainingSchema>;
 export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
-
-// Scoring Configuration Zod Schemas
-export const scoringSubjectSchema = z.object({
-  id: z.string().min(1),
-  name: z.object({
-    nl: z.string().min(1),
-    fr: z.string().min(1),
-  }),
-  weight: z.number().min(0).max(100),
-  priority: z.number().int().min(1),
-});
-
-export const scoringConfigSchema = z.object({
-  subjects: z.array(scoringSubjectSchema).min(1),
-  scoreMethod: z.literal("deductive"),
-  startScore: z.number().min(0).max(100).default(100),
-  passThreshold: z.number().min(0).max(100).optional(),
-});
-
-// Scoring Configuration Types
-export type ScoringSubject = z.infer<typeof scoringSubjectSchema>;
-export type ScoringConfig = z.infer<typeof scoringConfigSchema>;

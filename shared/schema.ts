@@ -69,6 +69,8 @@ export const projects = pgTable("projects", {
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
   scheduleType: text("schedule_type").default("none"),
   scheduleCount: integer("schedule_count"),
+  vgpEnabled: boolean("vgp_enabled").default(false),
+  vgpDate: timestamp("vgp_date"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -577,6 +579,7 @@ export const insertUserSchema = createInsertSchema(users).omit({ id: true, invit
 export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true }).extend({
   startDate: z.coerce.date().optional().nullable(),
   endDate: z.coerce.date().optional().nullable(),
+  vgpDate: z.coerce.date().optional().nullable(),
 });
 export const insertReportTemplateSchema = createInsertSchema(reportTemplates).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZones).omit({ id: true, createdAt: true });

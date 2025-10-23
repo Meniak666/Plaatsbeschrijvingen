@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -1003,18 +1003,30 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
 const reportDataSettingsSchema = z.object({
   dataType: z.enum(["scores", "responses", "summary", "all"]).default("all"),
   includePhotos: z.boolean().default(true),
-  displayFormat: z.enum(["table", "sections", "detailed"]).default("sections"),
+  displayFormat: z.enum(["table", "sections", "detailed", "categoryLayout"]).default("sections"),
+  categoryFilter: z.string().optional(),
 });
 
 export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const [categories, setCategories] = useState<string[]>([]);
+
   const form = useForm({
     resolver: zodResolver(reportDataSettingsSchema),
     defaultValues: {
       dataType: block.settings?.dataType || "all",
       includePhotos: block.settings?.includePhotos ?? true,
       displayFormat: block.settings?.displayFormat || "sections",
+      categoryFilter: block.settings?.categoryFilter || "",
     },
   });
+
+  // Fetch categories
+  useEffect(() => {
+    fetch('/api/surveys-v2/categories')
+      .then(res => res.json())
+      .then(data => setCategories(data))
+      .catch(err => console.error('Failed to fetch categories:', err));
+  }, []);
 
   const onSubmit = (data: z.infer<typeof reportDataSettingsSchema>) => {
     onUpdate(block.id, data, block.content || {});
@@ -1067,8 +1079,36 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
                   <SelectItem value="table">Table View</SelectItem>
                   <SelectItem value="sections">Sections</SelectItem>
                   <SelectItem value="detailed">Detailed</SelectItem>
+                  <SelectItem value="categoryLayout">Category Layout (with colored backgrounds)</SelectItem>
                 </SelectContent>
               </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="categoryFilter"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Filter by Category (Optional)</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-category-filter">
+                    <SelectValue placeholder="Show all categories" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="">All Categories</SelectItem>
+                  {categories.map(cat => (
+                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                Leave empty to show all findings, or select a specific category
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -1097,6 +1137,155 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
         <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
 
         <Button type="submit" disabled={isPending} data-testid="button-save-reportdata">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
+// Finding/Subject Block Editor
+const findingSubjectSettingsSchema = z.object({
+  fontSize: z.enum(["small", "medium", "large", "xl"]).default("large"),
+  bold: z.boolean().default(true),
+  underlined: z.boolean().default(true),
+});
+
+const findingSubjectContentSchema = z.object({
+  category: z.string().min(1, "Category is required"),
+});
+
+export function FindingSubjectBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
+  const [categories, setCategories] = useState<string[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
+
+  const form = useForm({
+    resolver: zodResolver(findingSubjectSettingsSchema.merge(findingSubjectContentSchema)),
+    defaultValues: {
+      fontSize: block.settings?.fontSize || "large",
+      bold: block.settings?.bold !== undefined ? block.settings.bold : true,
+      underlined: block.settings?.underlined !== undefined ? block.settings.underlined : true,
+      category: block.content?.category || "",
+    },
+  });
+
+  // Fetch categories from surveys
+  useEffect(() => {
+    setLoadingCategories(true);
+    fetch('/api/surveys-v2/categories')
+      .then(res => res.json())
+      .then(data => setCategories(data))
+      .catch(err => console.error('Failed to fetch categories:', err))
+      .finally(() => setLoadingCategories(false));
+  }, []);
+
+  const onSubmit = (data: z.infer<typeof findingSubjectSettingsSchema & typeof findingSubjectContentSchema>) => {
+    const { category, ...settings } = data;
+    onUpdate(block.id, settings, { category }, "center");
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="category"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Category / Subject</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-category">
+                    <SelectValue placeholder="Select a category..." />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {loadingCategories ? (
+                    <SelectItem value="_loading" disabled>Loading categories...</SelectItem>
+                  ) : categories.length > 0 ? (
+                    categories.map(cat => (
+                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                    ))
+                  ) : (
+                    <SelectItem value="_empty" disabled>No categories available</SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                Select from existing categories or type a new one
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="fontSize"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Font Size</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-fontsize">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="small">Small</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="large">Large</SelectItem>
+                  <SelectItem value="xl">Extra Large</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="bold"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-bold"
+                />
+              </FormControl>
+              <FormLabel className="!mt-0">Bold</FormLabel>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="underlined"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-underlined"
+                />
+              </FormControl>
+              <FormLabel className="!mt-0">Underlined</FormLabel>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Separator />
+
+        <p className="text-sm text-muted-foreground">
+          This block will always be centered in the report.
+        </p>
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-subject">
           Save Changes
         </Button>
       </form>
@@ -1141,6 +1330,8 @@ export function BlockEditorWrapper({ block, onUpdate, isPending, allowedVariable
       return <SiteImageBlockEditor {...editorProps} />;
     case "contacts":
       return <ContactsBlockEditor {...editorProps} />;
+    case "findingSubject":
+      return <FindingSubjectBlockEditor {...editorProps} />;
     case "reportData":
       return <ReportDataBlockEditor {...editorProps} />;
     default:

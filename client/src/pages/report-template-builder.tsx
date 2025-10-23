@@ -49,6 +49,7 @@ const BLOCK_TYPES: Array<{
   { id: "reportHeader", label: "Report Header", icon: FileText, description: "Report title and metadata" },
   { id: "siteImage", label: "Site Image", icon: MapPin, description: "Project site photographs" },
   { id: "contacts", label: "Contact List", icon: Users, description: "Project contact information" },
+  { id: "findingSubject", label: "Finding/Subject", icon: FileText, description: "Category title for safety findings" },
   { id: "text", label: "Text Block", icon: Type, description: "Custom text content" },
   { id: "reportData", label: "Report Data", icon: BarChart3, description: "Survey results and scores" },
 ];

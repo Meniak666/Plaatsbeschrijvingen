@@ -1415,6 +1415,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all unique categories from surveys (for finding/subject block dropdown)
+  app.get("/api/surveys-v2/categories", async (_req, res) => {
+    try {
+      const surveys = await storage.getAllSurveysV2();
+      const categories = new Set<string>();
+      
+      surveys.forEach(survey => {
+        if (survey.findings && Array.isArray(survey.findings)) {
+          (survey.findings as any[]).forEach((finding: any) => {
+            if (finding.category) {
+              // Handle both string and multilingual category formats
+              if (typeof finding.category === 'string') {
+                categories.add(finding.category);
+              } else if (finding.category.nl) {
+                categories.add(finding.category.nl);
+              }
+            }
+          });
+        }
+      });
+      
+      res.json(Array.from(categories).sort());
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to fetch categories:", error);
+      res.status(500).json({ error: "Failed to fetch categories" });
+    }
+  });
+
   // Get V2 Survey report context (for preview page)
   app.get("/api/surveys-v2/:id/report-context", async (req, res) => {
     try {

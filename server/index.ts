@@ -1,4 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
+import passport from "./auth";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
@@ -6,6 +8,24 @@ const app = express();
 app.use(express.json({ limit: '10mb' })); // Increase limit for base64 image uploads
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 app.use("/uploads", express.static("uploads"));
+
+// Configure session
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "safetypro-secret-key-change-in-production",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: process.env.NODE_ENV === "production",
+      httpOnly: true,
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    },
+  })
+);
+
+// Initialize Passport
+app.use(passport.initialize());
+app.use(passport.session());
 
 app.use((req, res, next) => {
   const start = Date.now();

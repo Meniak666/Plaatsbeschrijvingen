@@ -1986,8 +1986,8 @@ export default function ConductSurveyMobileV2() {
               {sitePhotos.length} / 10
             </div>
           )}
-          <div className="absolute bottom-0 left-0 right-0 pb-8 pt-12 px-6 bg-gradient-to-t from-black via-black/60 to-transparent">
-            <div className="flex items-center justify-center gap-6">
+          <div className="absolute bottom-0 left-0 right-0 pb-8 pt-12 px-6 bg-gradient-to-t from-black via-black/60 to-transparent landscape:top-0 landscape:right-0 landscape:bottom-0 landscape:left-auto landscape:pb-6 landscape:pt-6 landscape:px-8 landscape:pr-12 landscape:bg-gradient-to-l">
+            <div className="flex items-center justify-center gap-6 landscape:flex-col">
               <Button 
                 size="lg" 
                 variant="destructive" 

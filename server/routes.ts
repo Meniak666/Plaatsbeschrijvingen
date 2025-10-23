@@ -376,6 +376,119 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check for duplicate contacts
+  app.post("/api/contacts/check-duplicates", async (req, res) => {
+    try {
+      const { name, email, phone, excludeId } = req.body;
+      
+      if (!name && !email && !phone) {
+        return res.status(400).json({ error: "At least one field (name, email, or phone) is required" });
+      }
+
+      // Helper: Calculate Levenshtein distance for fuzzy matching
+      const levenshteinDistance = (a: string, b: string): number => {
+        const matrix: number[][] = [];
+        const aLen = a.length;
+        const bLen = b.length;
+
+        for (let i = 0; i <= bLen; i++) {
+          matrix[i] = [i];
+        }
+
+        for (let j = 0; j <= aLen; j++) {
+          matrix[0][j] = j;
+        }
+
+        for (let i = 1; i <= bLen; i++) {
+          for (let j = 1; j <= aLen; j++) {
+            if (b.charAt(i - 1) === a.charAt(j - 1)) {
+              matrix[i][j] = matrix[i - 1][j - 1];
+            } else {
+              matrix[i][j] = Math.min(
+                matrix[i - 1][j - 1] + 1,
+                matrix[i][j - 1] + 1,
+                matrix[i - 1][j] + 1
+              );
+            }
+          }
+        }
+
+        return matrix[bLen][aLen];
+      };
+
+      // Helper: Calculate similarity percentage
+      const similarityScore = (str1: string, str2: string): number => {
+        const longer = str1.length > str2.length ? str1 : str2;
+        const shorter = str1.length > str2.length ? str2 : str1;
+        const distance = levenshteinDistance(longer.toLowerCase(), shorter.toLowerCase());
+        const maxLength = longer.length;
+        if (maxLength === 0) return 100;
+        return ((maxLength - distance) / maxLength) * 100;
+      };
+
+      const allContacts = await storage.getContacts();
+      const duplicates: Array<{
+        contact: any;
+        matchType: 'name' | 'email' | 'phone';
+        similarity: number;
+      }> = [];
+
+      for (const contact of allContacts) {
+        // Skip the contact being edited
+        if (excludeId && contact.id === excludeId) {
+          continue;
+        }
+
+        let matched = false;
+        let matchType: 'name' | 'email' | 'phone' = 'name';
+        let similarity = 0;
+
+        // Check exact email match
+        if (email && contact.email && 
+            email.toLowerCase().trim() === contact.email.toLowerCase().trim()) {
+          matched = true;
+          matchType = 'email';
+          similarity = 100;
+        }
+
+        // Check exact phone match
+        if (phone && contact.phone && 
+            phone.replace(/\D/g, '') === contact.phone.replace(/\D/g, '')) {
+          matched = true;
+          matchType = 'phone';
+          similarity = 100;
+        }
+
+        // Check fuzzy name match (only if name similarity > 70%)
+        if (name && contact.name && name.trim().length >= 3) {
+          const nameSimilarity = similarityScore(name, contact.name);
+          if (nameSimilarity >= 70) {
+            matched = true;
+            matchType = 'name';
+            similarity = Math.max(similarity, nameSimilarity);
+          }
+        }
+
+        if (matched) {
+          duplicates.push({
+            contact,
+            matchType,
+            similarity: Math.round(similarity),
+          });
+        }
+      }
+
+      // Sort by similarity (highest first)
+      duplicates.sort((a, b) => b.similarity - a.similarity);
+
+      // Return top 5 matches
+      res.json(duplicates.slice(0, 5));
+    } catch (error) {
+      console.error("Failed to check duplicates:", error);
+      res.status(500).json({ error: "Failed to check duplicates" });
+    }
+  });
+
   // Projects with client and template relations
   app.get("/api/projects", async (_req, res) => {
     try {

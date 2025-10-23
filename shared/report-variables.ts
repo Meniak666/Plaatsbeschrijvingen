@@ -117,6 +117,7 @@ export interface ReportDataContext {
   totalGoodPractices?: string;
   violations?: string;
   goodPractices?: string;
+  findingsData?: any[]; // Array of findings for categoryLayout display
   // Photo URLs
   siteImage?: string;
   globalPhotoUrl?: string;

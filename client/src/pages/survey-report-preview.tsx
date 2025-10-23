@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import type { ReportTemplate, ReportTemplateBlock } from "@shared/schema";
+import type { ReportDataContext } from "@shared/report-variables";
 import {
   TextBlockPreview,
   LogoBlockPreview,
@@ -22,7 +23,7 @@ export default function SurveyReportPreview() {
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
 
-  const { data: reportContext, isLoading: isLoadingContext, error: contextError } = useQuery({
+  const { data: reportContext, isLoading: isLoadingContext, error: contextError } = useQuery<Partial<ReportDataContext>>({
     queryKey: [`/api/surveys-v2/${params.surveyId}/report-context`],
     enabled: !!params.surveyId,
   });

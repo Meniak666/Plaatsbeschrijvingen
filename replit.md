@@ -17,12 +17,13 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Button Placement:** Standardized "Add" button in the top-right header.
 
 **Technical Implementations:**
+- **Authentication System:** Production-ready Passport.js authentication with session-based login, secure password reset/setup via 24-hour expiring email tokens, comprehensive route protection, and race-condition-free auth state management using TanStack Query with await refetchQueries pattern. All auth mutations refetch user state before navigation to prevent redirect loops.
 - **Hierarchical Survey Templates:** Three-level structure (Subjects → Subsections → Selectable Texts) with weighted scoring.
 - **Survey Execution:** Projects link to surveys; templates auto-select from client or are manually chosen. Supports text selection, photo uploads, and custom notes.
 - **Automated Scoring:** Weighted scoring based on selected texts; scoring configuration is client-specific.
 - **Document Generation:** Customizable templates for reports, emails, and PDFs with dynamic placeholders. A block-based visual report template builder with split-screen live preview is implemented for PDF report generation.
-- **Email Integration:** Transactional email system for user invitations and notifications.
-- **User Management:** Role-based permissions and email invitations.
+- **Email Integration:** Transactional email system for user invitations, password resets, and notifications via Resend.
+- **User Management:** Role-based permissions, email invitations with secure setup links, and user account management.
 - **Contact Management:** CRUD operations with CSV import and real-time duplicate detection.
 - **Client Management:** CRUD with optional survey template and scoring configuration assignment.
 - **Project Management:** Organization of surveys by project locations; projects inherit client survey templates. Includes VGP (Veiligheids- en Gezondheidsplan) scheduling.
@@ -33,6 +34,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Mobile PWA with AI Vision:** A Progressive Web App for field workers with a camera-first workflow, offline support, and AI analysis (OpenAI Vision API) for safety violation detection. Includes draft restoration, background sync, and an AI feedback system. Supports "No Activity on Site" toggle with multi-language reporting.
 
 **Feature Specifications:**
+- **Authentication:** Secure login/logout, password reset via email, new user password setup via email, session management, route protection.
 - **Client Management:** CRUD operations.
 - **Project Management:** Creation, tracking, and association with clients and templates.
 - **Contact Management:** CRUD with CSV import and duplicate detection.
@@ -41,14 +43,15 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Document Generation:** Creation of various document types from templates, including dynamic PDF reports.
 - **Calendar Scheduling:** Assignment of daily safety surveys and VGP surveys.
 - **Document Management:** Secure unique upload links.
-- **User Management:** User creation, permission toggles, invitation workflow.
+- **User Management:** User creation, permission toggles, invitation workflow with secure email links.
 - **Dashboard:** Real-time statistics and analytics.
 
 **System Design Choices:**
-- **Database Schema:** Designed for clients, projects, contacts, survey templates, surveys, document templates, documents, upload links, scheduled surveys, users, and visual report templates.
-- **API Endpoints:** Comprehensive RESTful API.
+- **Database Schema:** Designed for clients, projects, contacts, survey templates, surveys, document templates, documents, upload links, scheduled surveys, users with authentication fields (passwordResetToken, passwordSetupToken, lastLoginAt), and visual report templates.
+- **API Endpoints:** Comprehensive RESTful API with authentication middleware protecting all routes except public auth endpoints.
 - **Project Structure:** Clear separation of concerns (`client/`, `server/`, `shared/`).
 - **Development Environment:** Vite (frontend), Express (backend).
+- **Authentication Architecture:** Passport.js with local strategy, session store in PostgreSQL, AuthProvider with TanStack Query (staleTime: 0), await refetchQueries pattern to prevent race conditions.
 
 ## External Dependencies
 - **PostgreSQL (Neon):** Primary database.

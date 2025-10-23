@@ -4,6 +4,16 @@
 SafetyPro is a comprehensive client safety survey management application designed to streamline safety inspections and reporting. It provides a robust system for managing clients, projects, contacts, and hierarchical survey templates. Key capabilities include weighted scoring, document generation, automated reporting, granular user permissions, and a mobile Progressive Web App (PWA) with AI-powered safety violation detection, offering a complete solution for safety professionals.
 
 ## Recent Changes (October 23, 2025)
+- **Report Preview Enhancement:**
+  - Fixed report preview to display new categoryLayout format with colored backgrounds and photos
+  - Added `findingsData` field to `ReportDataContext` TypeScript type for proper type safety
+  - Report preview now shows violations (red background) and good practices (green background) with photos on the right
+- **V1 Survey System Deprecation:**
+  - Removed V1 survey template builder UI (`/survey-templates` page)
+  - Removed V1 survey execution pages (`/surveys/new` and legacy mobile pages)
+  - Removed navigation menu items and routes for deprecated V1 components
+  - Removed "Conduct Report" buttons from Reports page
+  - **Note:** Backend template API and schema retained for scheduling system compatibility; full removal requires refactoring scheduled surveys system
 - **VGP (Veiligheids- en Gezondheidsplan) Scheduling Feature:**
   - Added VGP toggle and date picker to project form for scheduling safety and health plan surveys
   - Updated projects database schema with `vgp_enabled` boolean and `vgp_date` timestamp columns

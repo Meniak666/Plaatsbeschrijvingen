@@ -38,6 +38,29 @@ import {
 } from "@shared/schema";
 import { z } from "zod";
 
+/**
+ * Get the application URL based on the current environment
+ * - Development: Uses REPLIT_DEV_DOMAIN (.replit.dev)
+ * - Published: Uses REPLIT_DOMAINS (.replit.app)
+ * - Fallback: localhost:5000
+ */
+function getAppUrl(): string {
+  // Check if running in published Replit environment
+  if (process.env.REPLIT_DEPLOYMENT === '1' && process.env.REPLIT_DOMAINS) {
+    // REPLIT_DOMAINS is a comma-separated list, take the first one
+    const domains = process.env.REPLIT_DOMAINS.split(',');
+    return `https://${domains[0].trim()}`;
+  }
+  
+  // Check if running in development Replit environment
+  if (process.env.REPLIT_DEV_DOMAIN) {
+    return `https://${process.env.REPLIT_DEV_DOMAIN}`;
+  }
+  
+  // Fallback to localhost for local development
+  return 'http://localhost:5000';
+}
+
 // Configure multer for file uploads
 const upload = multer({
   storage: multer.diskStorage({

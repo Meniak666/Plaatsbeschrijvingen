@@ -4,6 +4,17 @@
 SafetyPro is a comprehensive client safety survey management application designed to streamline safety inspections and reporting. It provides a robust system for managing clients, projects, contacts, and hierarchical survey templates. Key capabilities include weighted scoring, document generation, automated reporting, granular user permissions, and a mobile Progressive Web App (PWA) with AI-powered safety violation detection, offering a complete solution for safety professionals.
 
 ## Recent Changes (October 23, 2025)
+- **Real-Time Duplicate Contact Detection:**
+  - Implemented comprehensive duplicate detection system with fuzzy name matching and exact email/phone matching
+  - Backend API endpoint: POST `/api/contacts/check-duplicates` using Levenshtein distance algorithm (70% threshold) for name similarity
+  - Frontend: Real-time duplicate checking with 500ms debouncing to prevent excessive API calls
+  - Triggers on ANY meaningful input: name (3+ characters) OR email OR phone
+  - UI displays warning card showing potential duplicates with match reasons (name similarity %, exact email/phone)
+  - "View Existing Contact" dialog shows full contact details (name, email, phone, role, client) with avatar
+  - Edit mode uses `excludeId` parameter to prevent showing contact being edited as duplicate
+  - Non-blocking UX: Users can still "Create Anyway" if they confirm it's not a duplicate
+  - Error handling with toast notifications for failed duplicate checks
+  - Comprehensive test coverage: exact matches, typos, similar names, email-only, phone-only, combined matches
 - **Report Template Builder: Split-Screen Live Preview:**
   - **MAJOR REFACTOR:** Replaced modal-based preview with split-screen live preview layout
   - Preview panel displays alongside canvas, auto-updating when blocks change via TanStack Query cache invalidation

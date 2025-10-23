@@ -78,9 +78,40 @@ export function validateBlockContent(content: any, allowedVariables: string[]): 
 }
 
 /**
+ * Generates a variation of "no activity" message based on survey ID
+ * @param language - The language for the message ('nl' or 'fr')
+ * @param surveyId - The survey ID (used to pick variation deterministically)
+ * @returns A localized "no activity" message
+ */
+function getNoActivityMessage(language: 'nl' | 'fr', surveyId: string): string {
+  const dutchVariations = [
+    'Er was geen activiteit op de werf, ondanks dat de planning aangaf dat er werkzaamheden zouden plaatsvinden.',
+    'Hoewel de planning werkzaamheden voorzag, werd er geen activiteit op de bouwplaats waargenomen.',
+    'De werf was verlaten tijdens het bezoek, in tegenstelling tot wat in de planning was aangegeven.',
+    'Volgens de planning zouden er werkzaamheden zijn, maar er was geen enkele activiteit op de locatie.',
+    'Bij aankomst op de werf bleek er geen activiteit te zijn, hoewel dit volgens planning wel het geval zou zijn.',
+  ];
+  
+  const frenchVariations = [
+    'Il n\'y avait aucune activité sur le chantier, bien que la planification indiquait qu\'il y aurait des travaux.',
+    'Bien que la planification prévoyait des travaux, aucune activité n\'a été observée sur le chantier.',
+    'Le chantier était désert lors de la visite, contrairement à ce qui était indiqué dans la planification.',
+    'Selon la planification, il devrait y avoir des travaux, mais il n\'y avait aucune activité sur place.',
+    'À l\'arrivée sur le chantier, il s\'est avéré qu\'il n\'y avait aucune activité, bien que cela devrait être le cas selon la planification.',
+  ];
+  
+  // Use survey ID to deterministically pick a variation (so same survey always gets same message)
+  const variations = language === 'nl' ? dutchVariations : frenchVariations;
+  const hash = surveyId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  const index = hash % variations.length;
+  
+  return variations[index];
+}
+
+/**
  * Transforms survey data (with related entities) into a flat data object for report generation
  * @param surveyData - Object containing survey and related entities
- * @returns Flat object with all variables for template substitution
+ * @returns Flat object for all variables for template substitution
  */
 export function transformSurveyDataForReport(surveyData: {
   survey: any;
@@ -220,10 +251,16 @@ export function transformSurveyV2DataForReport(surveyData: {
     conductedBy: survey?.conductedBy || '',
     aiLanguage: survey?.aiLanguage || 'nl',
     
-    // AI-generated intro text (support both languages)
-    aiIntroTextNl: survey?.aiIntroText ? getTextValue(survey.aiIntroText, 'nl') : '',
-    aiIntroTextFr: survey?.aiIntroText ? getTextValue(survey.aiIntroText, 'fr') : '',
-    aiIntroText: survey?.aiIntroText ? getTextValue(survey.aiIntroText, survey.aiLanguage || 'nl') : '',
+    // AI-generated intro text (support both languages) or no activity message
+    aiIntroTextNl: survey?.noActivity 
+      ? getNoActivityMessage('nl', survey?.id || '')
+      : (survey?.aiIntroText ? getTextValue(survey.aiIntroText, 'nl') : ''),
+    aiIntroTextFr: survey?.noActivity 
+      ? getNoActivityMessage('fr', survey?.id || '')
+      : (survey?.aiIntroText ? getTextValue(survey.aiIntroText, 'fr') : ''),
+    aiIntroText: survey?.noActivity 
+      ? getNoActivityMessage(survey.aiLanguage || 'nl', survey?.id || '')
+      : (survey?.aiIntroText ? getTextValue(survey.aiIntroText, survey.aiLanguage || 'nl') : ''),
     
     // Photos - Global photo is mapped to siteImage
     siteImage: survey?.globalPhotoUrl || '',

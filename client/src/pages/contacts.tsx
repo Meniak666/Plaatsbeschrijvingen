@@ -1,6 +1,6 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Users, Mail, Phone, Briefcase, Edit, Trash2, Building2, Upload, Download, CheckCircle2, XCircle, AlertCircle } from "lucide-react";
+import { Plus, Users, Mail, Phone, Briefcase, Edit, Trash2, Building2, Upload, Download, CheckCircle2, XCircle, AlertCircle, Eye } from "lucide-react";
 import Papa from "papaparse";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,12 @@ type ParsedContact = {
   isValid: boolean;
 };
 
+type DuplicateMatch = {
+  contact: Contact;
+  matchType: 'name' | 'email' | 'phone';
+  similarity: number;
+};
+
 export default function Contacts() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -69,6 +75,9 @@ export default function Contacts() {
   const [deleteContact, setDeleteContact] = useState<Contact | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [parsedContacts, setParsedContacts] = useState<ParsedContact[]>([]);
+  const [duplicates, setDuplicates] = useState<DuplicateMatch[]>([]);
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
+  const [viewingContact, setViewingContact] = useState<Contact | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -179,6 +188,50 @@ export default function Contacts() {
       });
     },
   });
+
+  // Check for duplicates with debouncing
+  useEffect(() => {
+    const name = form.watch("name");
+    const email = form.watch("email");
+    const phone = form.watch("phone");
+
+    // Check if there's any meaningful input to check
+    const hasName = name && name.trim().length >= 3;
+    const hasEmail = email && email.trim().length > 0;
+    const hasPhone = phone && phone.trim().length > 0;
+
+    // Only check if at least one field has meaningful input
+    if (!hasName && !hasEmail && !hasPhone) {
+      setDuplicates([]);
+      return;
+    }
+
+    const timeoutId = setTimeout(async () => {
+      setCheckingDuplicates(true);
+      try {
+        const response = await apiRequest("POST", "/api/contacts/check-duplicates", {
+          name: hasName ? name.trim() : undefined,
+          email: hasEmail ? email.trim() : undefined,
+          phone: hasPhone ? phone.trim() : undefined,
+          excludeId: editingContact?.id || undefined,
+        });
+        const matches = await response.json();
+        setDuplicates(matches);
+      } catch (error) {
+        console.error("Failed to check duplicates:", error);
+        setDuplicates([]);
+        toast({
+          title: "Duplicate Check Failed",
+          description: "Unable to check for duplicate contacts. Please try again.",
+          variant: "destructive",
+        });
+      } finally {
+        setCheckingDuplicates(false);
+      }
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [form.watch("name"), form.watch("email"), form.watch("phone"), editingContact?.id, toast]);
 
   const onSubmit = (data: InsertContact) => {
     // Convert empty strings to undefined for optional fields
@@ -495,6 +548,78 @@ export default function Contacts() {
                       </FormItem>
                     )}
                   />
+                  
+                  {/* Duplicate Warning */}
+                  {(checkingDuplicates || duplicates.length > 0) && (
+                    <Card className="border-amber-500 bg-amber-50 dark:bg-amber-950/20" data-testid="card-duplicate-warning">
+                      <CardHeader className="pb-3">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="h-5 w-5 text-amber-600" />
+                          <CardTitle className="text-base">
+                            {checkingDuplicates 
+                              ? "Checking for duplicates..." 
+                              : `${duplicates.length} Similar Contact${duplicates.length > 1 ? 's' : ''} Found`}
+                          </CardTitle>
+                        </div>
+                      </CardHeader>
+                      {duplicates.length > 0 && (
+                        <CardContent className="space-y-2">
+                          {duplicates.map((match, idx) => (
+                            <div 
+                              key={match.contact.id} 
+                              className="flex items-start justify-between p-3 bg-white dark:bg-gray-900 rounded-md border"
+                              data-testid={`duplicate-match-${idx}`}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="font-medium">{match.contact.name}</span>
+                                  <Badge variant={match.matchType === 'email' || match.matchType === 'phone' ? 'destructive' : 'secondary'} className="text-xs">
+                                    {match.matchType === 'email' && 'Same Email'}
+                                    {match.matchType === 'phone' && 'Same Phone'}
+                                    {match.matchType === 'name' && `${match.similarity}% match`}
+                                  </Badge>
+                                </div>
+                                <div className="text-sm text-muted-foreground space-y-1">
+                                  {match.contact.role && (
+                                    <div className="flex items-center gap-1">
+                                      <Briefcase className="h-3 w-3" />
+                                      {match.contact.role}
+                                    </div>
+                                  )}
+                                  {match.contact.email && (
+                                    <div className="flex items-center gap-1">
+                                      <Mail className="h-3 w-3" />
+                                      {match.contact.email}
+                                    </div>
+                                  )}
+                                  {match.contact.phone && (
+                                    <div className="flex items-center gap-1">
+                                      <Phone className="h-3 w-3" />
+                                      {match.contact.phone}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setViewingContact(match.contact)}
+                                data-testid={`button-view-duplicate-${idx}`}
+                              >
+                                <Eye className="h-4 w-4 mr-1" />
+                                View
+                              </Button>
+                            </div>
+                          ))}
+                          <p className="text-xs text-muted-foreground pt-2">
+                            If this is a different person, you can continue creating this contact. Otherwise, consider using the existing contact.
+                          </p>
+                        </CardContent>
+                      )}
+                    </Card>
+                  )}
+                  
                   <DialogFooter>
                     <Button
                       type="button"
@@ -502,6 +627,7 @@ export default function Contacts() {
                       onClick={() => {
                         setOpen(false);
                         setEditingContact(null);
+                        setDuplicates([]);
                         form.reset();
                       }}
                       data-testid="button-cancel"
@@ -515,7 +641,7 @@ export default function Contacts() {
                     >
                       {createMutation.isPending || updateMutation.isPending
                         ? t("common.saving")
-                        : t("common.save")}
+                        : (duplicates.length > 0 ? "Create Anyway" : t("common.save"))}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -775,6 +901,60 @@ export default function Contacts() {
                 </div>
               </>
             )}
+          </DialogContent>
+        </Dialog>
+
+        {/* View Existing Contact Dialog */}
+        <Dialog open={!!viewingContact} onOpenChange={() => setViewingContact(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Existing Contact Details</DialogTitle>
+              <DialogDescription>
+                This contact already exists in the system.
+              </DialogDescription>
+            </DialogHeader>
+            {viewingContact && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <Avatar className="h-16 w-16">
+                    <AvatarFallback className="bg-primary text-primary-foreground font-semibold text-lg">
+                      {getInitials(viewingContact.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="text-lg font-semibold">{viewingContact.name}</h3>
+                    {viewingContact.role && (
+                      <p className="text-sm text-muted-foreground">{viewingContact.role}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="space-y-3 pt-2">
+                  {viewingContact.email && (
+                    <div className="flex items-center gap-3">
+                      <Mail className="h-4 w-4 text-muted-foreground" />
+                      <span>{viewingContact.email}</span>
+                    </div>
+                  )}
+                  {viewingContact.phone && (
+                    <div className="flex items-center gap-3">
+                      <Phone className="h-4 w-4 text-muted-foreground" />
+                      <span>{viewingContact.phone}</span>
+                    </div>
+                  )}
+                  {viewingContact.clientId && (
+                    <div className="flex items-center gap-3">
+                      <Building2 className="h-4 w-4 text-muted-foreground" />
+                      <span>{clients?.find(c => c.id === viewingContact.clientId)?.name || 'Unknown Client'}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+            <DialogFooter>
+              <Button onClick={() => setViewingContact(null)} data-testid="button-close-view-contact">
+                Close
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>

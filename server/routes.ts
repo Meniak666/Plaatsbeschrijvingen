@@ -44,7 +44,7 @@ import { z } from "zod";
  * - Published: Uses REPLIT_DOMAINS (.replit.app)
  * - Fallback: localhost:5000
  */
-function getAppUrl(): string {
+export function getAppUrl(): string {
   // Check if running in published Replit environment
   if (process.env.REPLIT_DEPLOYMENT === '1' && process.env.REPLIT_DOMAINS) {
     // REPLIT_DOMAINS is a comma-separated list, take the first one

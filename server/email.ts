@@ -1,4 +1,5 @@
 import { Resend } from 'resend';
+import { getAppUrl } from './routes';
 
 let connectionSettings: any;
 
@@ -48,9 +49,7 @@ export async function sendUserInvitationEmail(to: string, userName: string, temp
     console.log(`  To: ${to}`);
     console.log(`  User: ${userName}`);
     
-    const appUrl = process.env.REPL_SLUG 
-      ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-      : 'http://localhost:5000';
+    const appUrl = getAppUrl();
 
     const result = await client.emails.send({
       from: fromEmail,

@@ -4,10 +4,23 @@
 SafetyPro is a comprehensive client safety survey management application designed to streamline safety inspections and reporting. It provides a robust system for managing clients, projects, contacts, and hierarchical survey templates. Key capabilities include weighted scoring, document generation, automated reporting, granular user permissions, and a mobile Progressive Web App (PWA) with AI-powered safety violation detection, offering a complete solution for safety professionals.
 
 ## Recent Changes (October 23, 2025)
+- **Report Template Validation & Safety:**
+  - Added validation to prevent V2 survey creation if client lacks a valid default report template
+  - Added validation to prevent deletion of report templates assigned to clients
+  - Added `defaultReportTemplateId` field to clients table for V2 report template association
+  - Created Zod schemas for validating scoring configuration format
+- **Dynamic Scoring System (Foundation):**
+  - Designed flexible scoring configuration schema for report templates
+  - Added `scoringConfig` JSONB field to report templates table
+  - Created TypeScript types and Zod validators for ScoringSubject and ScoringConfig
+  - Scoring supports: multi-language subject names, configurable weights (% deductions), priority ordering, and pass thresholds
+  - Deductive scoring method: starts at 100%, subtracts weight for each unique violation subject found
+  - Client-specific scoring via report template association enables different configurations per client
 - **Report Preview Enhancement:**
   - Fixed report preview to display new categoryLayout format with colored backgrounds and photos
   - Added `findingsData` field to `ReportDataContext` TypeScript type for proper type safety
   - Report preview now shows violations (red background) and good practices (green background) with photos on the right
+  - Removed unsafe `as any` type casts from alignment checks
 - **V1 Survey System Deprecation:**
   - Removed V1 survey template builder UI (`/survey-templates` page)
   - Removed V1 survey execution pages (`/surveys/new` and legacy mobile pages)

@@ -1286,6 +1286,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         clientId = surveyData.clientId;
       }
       
+      // Validate that the client has a default report template
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      
+      if (!client.defaultReportTemplateId) {
+        return res.status(400).json({ 
+          error: "Client does not have a default report template configured",
+          clientId: client.id,
+          clientName: client.name,
+          hint: "Please assign a report template to this client before creating surveys"
+        });
+      }
+      
+      // Verify the client's default report template exists
+      const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId);
+      if (!reportTemplate) {
+        return res.status(400).json({ 
+          error: "Client's default report template no longer exists",
+          clientId: client.id,
+          templateId: client.defaultReportTemplateId,
+          hint: "Please assign a valid report template to this client"
+        });
+      }
+      
       // Get current user or default
       const conductedBy = (req as any).user?.username || "Field Worker";
       
@@ -2500,6 +2526,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Delete a report template
   app.delete("/api/report-templates/:id", async (req, res) => {
     try {
+      // Check if any clients are using this template as their default
+      const allClients = await storage.getClients();
+      const clientsUsingTemplate = allClients.filter(
+        client => client.defaultReportTemplateId === req.params.id
+      );
+      
+      if (clientsUsingTemplate.length > 0) {
+        const clientNames = clientsUsingTemplate.map(c => c.name).join(", ");
+        return res.status(400).json({ 
+          error: "Cannot delete report template",
+          reason: "This template is currently assigned as the default template for one or more clients",
+          affectedClients: clientsUsingTemplate.map(c => ({ id: c.id, name: c.name })),
+          hint: `Please remove this template from the following clients first: ${clientNames}`
+        });
+      }
+      
       await storage.deleteReportTemplate(req.params.id);
       res.status(204).send();
     } catch (error) {

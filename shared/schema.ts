@@ -14,6 +14,7 @@ export const clients = pgTable("clients", {
   phone: text("phone"),
   notes: text("notes"),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
+  defaultReportTemplateId: varchar("default_report_template_id").references(() => reportTemplates.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -21,6 +22,10 @@ export const clientsRelations = relations(clients, ({ one, many }) => ({
   template: one(surveyTemplates, {
     fields: [clients.templateId],
     references: [surveyTemplates.id],
+  }),
+  defaultReportTemplate: one(reportTemplates, {
+    fields: [clients.defaultReportTemplateId],
+    references: [reportTemplates.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -485,6 +490,7 @@ export const reportTemplates = pgTable("report_templates", {
   defaultLocale: text("default_locale").default("en").notNull(),
   thumbnailUrl: text("thumbnail_url"),
   allowedVariables: jsonb("allowed_variables"), // Array of allowed variable keys
+  scoringConfig: jsonb("scoring_config"), // Scoring configuration for subjects, weights, and thresholds
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -638,3 +644,25 @@ export type AiTraining = typeof aiTraining.$inferSelect;
 export type InsertAiTraining = z.infer<typeof insertAiTrainingSchema>;
 export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
+
+// Scoring Configuration Zod Schemas
+export const scoringSubjectSchema = z.object({
+  id: z.string().min(1),
+  name: z.object({
+    nl: z.string().min(1),
+    fr: z.string().min(1),
+  }),
+  weight: z.number().min(0).max(100),
+  priority: z.number().int().min(1),
+});
+
+export const scoringConfigSchema = z.object({
+  subjects: z.array(scoringSubjectSchema).min(1),
+  scoreMethod: z.literal("deductive"),
+  startScore: z.number().min(0).max(100).default(100),
+  passThreshold: z.number().min(0).max(100).optional(),
+});
+
+// Scoring Configuration Types
+export type ScoringSubject = z.infer<typeof scoringSubjectSchema>;
+export type ScoringConfig = z.infer<typeof scoringConfigSchema>;

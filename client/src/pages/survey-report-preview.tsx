@@ -101,9 +101,9 @@ export default function SurveyReportPreview() {
 
   // Group blocks by alignment within a zone
   const groupBlocksByAlignment = (zoneBlocks: ReportTemplateBlock[]) => {
-    const left = zoneBlocks.filter((b) => (b as any).alignment === "left" || !(b as any).alignment);
-    const center = zoneBlocks.filter((b) => (b as any).alignment === "center");
-    const right = zoneBlocks.filter((b) => (b as any).alignment === "right");
+    const left = zoneBlocks.filter((b) => b.alignment === "left" || !b.alignment);
+    const center = zoneBlocks.filter((b) => b.alignment === "center");
+    const right = zoneBlocks.filter((b) => b.alignment === "right");
     return { left, center, right };
   };
 

@@ -229,10 +229,14 @@ export default function ConductSurveyMobileV2() {
 
   const projects = projectsResponse?.data;
 
-  const { data: contacts = [] } = useQuery<Contact[]>({
-    queryKey: ["/api/projects", selectedProject, "contacts"],
+  const { data: contactsResponse } = useQuery<{ data: Contact[], total: number }>({
+    queryKey: selectedProject 
+      ? [`/api/contacts?projectId=${selectedProject}&limit=100`]
+      : ["/api/contacts?limit=100"],
     enabled: !!selectedProject,
   });
+  
+  const contacts = contactsResponse?.data || [];
 
   // Restore draft on mount
   useEffect(() => {

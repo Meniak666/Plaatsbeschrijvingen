@@ -87,6 +87,7 @@ export interface IStorage {
   getContacts(page?: number, limit?: number): Promise<{ data: Contact[], total: number, page: number, totalPages: number }>;
   getContact(id: string): Promise<Contact | undefined>;
   getContactsByClient(clientId: string): Promise<Contact[]>;
+  getContactsByProject(projectId: string, page?: number, limit?: number): Promise<{ data: Contact[], total: number, page: number, totalPages: number }>;
   createContact(contact: InsertContact): Promise<Contact>;
   updateContact(id: string, contact: InsertContact): Promise<Contact | undefined>;
   deleteContact(id: string): Promise<void>;
@@ -286,6 +287,29 @@ export class DatabaseStorage implements IStorage {
 
   async getContactsByClient(clientId: string): Promise<Contact[]> {
     return await db.select().from(contacts).where(eq(contacts.clientId, clientId));
+  }
+
+  async getContactsByProject(projectId: string, page: number = 1, limit: number = 100): Promise<{ data: Contact[], total: number, page: number, totalPages: number }> {
+    const offset = (page - 1) * limit;
+    
+    // Get total count for this project
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(contacts)
+      .where(eq(contacts.projectId, projectId));
+    const total = count || 0;
+    const totalPages = Math.ceil(total / limit);
+    
+    // Get paginated data for this project
+    const data = await db
+      .select()
+      .from(contacts)
+      .where(eq(contacts.projectId, projectId))
+      .orderBy(desc(contacts.createdAt))
+      .limit(limit)
+      .offset(offset);
+    
+    return { data, total, page, totalPages };
   }
 
   async createContact(insertContact: InsertContact): Promise<Contact> {

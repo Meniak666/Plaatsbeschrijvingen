@@ -479,6 +479,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Parse pagination parameters with proper validation
       const pageParam = req.query.page as string;
       const limitParam = req.query.limit as string;
+      const projectId = req.query.projectId as string | undefined;
       
       let page = 1;
       let limit = 50;
@@ -509,7 +510,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Limit must be between 1 and 100" });
       }
       
-      const { data: contacts, total, totalPages } = await storage.getContacts(page, limit);
+      // If projectId is provided, use project-filtered query
+      let contacts, total, totalPages;
+      if (projectId) {
+        const result = await storage.getContactsByProject(projectId, page, limit);
+        contacts = result.data;
+        total = result.total;
+        totalPages = result.totalPages;
+      } else {
+        const result = await storage.getContacts(page, limit);
+        contacts = result.data;
+        total = result.total;
+        totalPages = result.totalPages;
+      }
+      
       const clients = await storage.getClients();
       const clientMap = new Map(clients.map(c => [c.id, c]));
       
@@ -1018,8 +1032,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Project-specific routes
   app.get("/api/projects/:id/contacts", async (req, res) => {
     try {
-      const { data: contacts } = await storage.getContacts(1, 10000); // Get all contacts for filtering
-      const projectContacts = contacts.filter(c => c.projectId === req.params.id);
+      const { data: projectContacts } = await storage.getContactsByProject(req.params.id, 1, 100);
       res.json(projectContacts);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch project contacts" });
@@ -1088,8 +1101,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Fetch project contacts
-      const allContacts = await storage.getContacts();
-      const projectContacts = allContacts.filter(c => c.projectId === req.params.id);
+      const { data: projectContacts } = await storage.getContactsByProject(req.params.id, 1, 100);
       
       // If no project contacts, use client email
       const recipientEmail = projectContacts.length > 0 

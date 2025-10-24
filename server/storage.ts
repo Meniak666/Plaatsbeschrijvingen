@@ -1,6 +1,7 @@
 // Reference: javascript_database blueprint - adapted for comprehensive storage interface
 import { db } from "./db";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
+import { ReportTypeRegistry } from "./report-type-registry";
 import {
   clients,
   contacts,
@@ -97,7 +98,7 @@ export interface IStorage {
   importContacts(contacts: InsertContact[]): Promise<{ imported: number; failed: number; errors: string[] }>;
 
   // Projects
-  getProjects(page?: number, limit?: number): Promise<{ data: Project[], total: number, page: number, totalPages: number }>;
+  getProjects(page?: number, limit?: number, options?: { reportTypeId?: string }): Promise<{ data: Project[], total: number, page: number, totalPages: number }>;
   getProject(id: string): Promise<Project | undefined>;
   getProjectsByClient(clientId: string): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
@@ -105,7 +106,7 @@ export interface IStorage {
   deleteProject(id: string): Promise<void>;
 
   // Survey Templates
-  getTemplates(): Promise<SurveyTemplate[]>;
+  getTemplates(options?: { reportTypeId?: string }): Promise<SurveyTemplate[]>;
   getTemplate(id: string): Promise<SurveyTemplate | undefined>;
   createTemplate(template: InsertSurveyTemplate): Promise<SurveyTemplate>;
   updateTemplate(id: string, template: InsertSurveyTemplate): Promise<SurveyTemplate | undefined>;
@@ -135,7 +136,7 @@ export interface IStorage {
   deleteTemplateText(id: string): Promise<void>;
 
   // Surveys
-  getSurveys(page?: number, limit?: number): Promise<{ data: Survey[], total: number, page: number, totalPages: number }>;
+  getSurveys(page?: number, limit?: number, options?: { reportTypeId?: string }): Promise<{ data: Survey[], total: number, page: number, totalPages: number }>;
   getSurvey(id: string): Promise<Survey | undefined>;
   getSurveyReportContext(id: string): Promise<any>; // Returns complete survey context with all relations
   createSurvey(survey: InsertSurvey): Promise<Survey>;
@@ -381,21 +382,33 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Projects
-  async getProjects(page: number = 1, limit: number = 50): Promise<{ data: Project[], total: number, page: number, totalPages: number }> {
+  async getProjects(page: number = 1, limit: number = 50, options?: { reportTypeId?: string }): Promise<{ data: Project[], total: number, page: number, totalPages: number }> {
     const offset = (page - 1) * limit;
     
-    // Get total count
-    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(projects);
+    // Get total count with optional filter
+    const [{ count }] = options?.reportTypeId
+      ? await db.select({ count: sql<number>`count(*)::int` })
+          .from(projects)
+          .where(eq(projects.reportTypeId, options.reportTypeId))
+      : await db.select({ count: sql<number>`count(*)::int` })
+          .from(projects);
+    
     const total = count || 0;
     const totalPages = Math.ceil(total / limit);
     
-    // Get paginated data
-    const data = await db
-      .select()
-      .from(projects)
-      .orderBy(desc(projects.createdAt))
-      .limit(limit)
-      .offset(offset);
+    // Get paginated data with optional filter
+    const data = options?.reportTypeId
+      ? await db.select()
+          .from(projects)
+          .where(eq(projects.reportTypeId, options.reportTypeId))
+          .orderBy(desc(projects.createdAt))
+          .limit(limit)
+          .offset(offset)
+      : await db.select()
+          .from(projects)
+          .orderBy(desc(projects.createdAt))
+          .limit(limit)
+          .offset(offset);
     
     return { data, total, page, totalPages };
   }
@@ -424,8 +437,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Survey Templates
-  async getTemplates(): Promise<SurveyTemplate[]> {
-    return await db.select().from(surveyTemplates).orderBy(desc(surveyTemplates.createdAt));
+  async getTemplates(options?: { reportTypeId?: string }): Promise<SurveyTemplate[]> {
+    const query = db.select().from(surveyTemplates);
+    
+    if (options?.reportTypeId) {
+      return await query
+        .where(eq(surveyTemplates.reportTypeId, options.reportTypeId))
+        .orderBy(desc(surveyTemplates.createdAt));
+    }
+    
+    return await query.orderBy(desc(surveyTemplates.createdAt));
   }
 
   async getTemplate(id: string): Promise<SurveyTemplate | undefined> {
@@ -459,21 +480,33 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Surveys
-  async getSurveys(page: number = 1, limit: number = 50): Promise<{ data: Survey[], total: number, page: number, totalPages: number }> {
+  async getSurveys(page: number = 1, limit: number = 50, options?: { reportTypeId?: string }): Promise<{ data: Survey[], total: number, page: number, totalPages: number }> {
     const offset = (page - 1) * limit;
     
-    // Get total count
-    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(surveys);
+    // Get total count with optional filter
+    const [{ count }] = options?.reportTypeId
+      ? await db.select({ count: sql<number>`count(*)::int` })
+          .from(surveys)
+          .where(eq(surveys.reportTypeId, options.reportTypeId))
+      : await db.select({ count: sql<number>`count(*)::int` })
+          .from(surveys);
+    
     const total = count || 0;
     const totalPages = Math.ceil(total / limit);
     
-    // Get paginated data
-    const data = await db
-      .select()
-      .from(surveys)
-      .orderBy(desc(surveys.date))
-      .limit(limit)
-      .offset(offset);
+    // Get paginated data with optional filter
+    const data = options?.reportTypeId
+      ? await db.select()
+          .from(surveys)
+          .where(eq(surveys.reportTypeId, options.reportTypeId))
+          .orderBy(desc(surveys.date))
+          .limit(limit)
+          .offset(offset)
+      : await db.select()
+          .from(surveys)
+          .orderBy(desc(surveys.date))
+          .limit(limit)
+          .offset(offset);
     
     return { data, total, page, totalPages };
   }

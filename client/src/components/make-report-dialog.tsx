@@ -1,0 +1,325 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Project, ReportType, Survey } from "@shared/schema";
+
+interface MakeReportDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+type Step = "project" | "upload" | "analysis" | "grouping" | "contacts" | "generate";
+
+const STEPS: { id: Step; label: string; description: string }[] = [
+  { id: "project", label: "Select Project", description: "Choose the project and report type" },
+  { id: "upload", label: "Upload Photos", description: "Drag and drop photos to upload" },
+  { id: "analysis", label: "AI Analysis", description: "Review AI-detected findings" },
+  { id: "grouping", label: "Group Items", description: "Organize photos into report items" },
+  { id: "contacts", label: "Select Recipients", description: "Choose who receives the report" },
+  { id: "generate", label: "Generate Report", description: "Create and send the PDF report" },
+];
+
+export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) {
+  const { toast } = useToast();
+  const [currentStep, setCurrentStep] = useState<Step>("project");
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [selectedReportTypeId, setSelectedReportTypeId] = useState<string>("");
+  const [createdSurveyId, setCreatedSurveyId] = useState<string | null>(null);
+
+  const { data: projects, isLoading: projectsLoading } = useQuery<Project[]>({
+    queryKey: ["/api/projects"],
+    enabled: open,
+  });
+
+  const { data: reportTypes, isLoading: reportTypesLoading } = useQuery<ReportType[]>({
+    queryKey: ["/api/report-types"],
+    enabled: open,
+  });
+
+  const createSurveyMutation = useMutation({
+    mutationFn: async () => {
+      const selectedProject = projects?.find((p) => p.id === selectedProjectId);
+      if (!selectedProject) throw new Error("Project not found");
+
+      const surveyData = {
+        projectId: selectedProjectId,
+        clientId: selectedProject.clientId,
+        reportTypeId: selectedReportTypeId,
+        conductedBy: "Current User", // TODO: Get from auth context
+        aiLanguage: "nl" as const,
+        status: "draft" as const,
+      };
+
+      const response = await apiRequest("POST", "/api/surveys-v2", surveyData);
+      return response as any as Survey;
+    },
+    onSuccess: (survey: Survey) => {
+      setCreatedSurveyId(survey.id);
+      setCurrentStep("upload");
+      toast({
+        title: "Survey created",
+        description: "You can now upload photos for this report.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to create survey. Please try again.",
+        variant: "destructive",
+      });
+      console.error("Failed to create survey:", error);
+    },
+  });
+
+  const currentStepIndex = STEPS.findIndex((s) => s.id === currentStep);
+  const canGoBack = currentStepIndex > 0;
+  const canGoNext = currentStepIndex < STEPS.length - 1 && isStepComplete(currentStep);
+
+  function isStepComplete(step: Step): boolean {
+    switch (step) {
+      case "project":
+        return selectedProjectId !== "" && selectedReportTypeId !== "";
+      case "upload":
+        // Temporarily allow progression - actual validation will be added in task 7
+        return createdSurveyId !== null;
+      case "analysis":
+        // Temporarily allow progression - actual validation will be added in task 8
+        return true;
+      case "grouping":
+        // Temporarily allow progression - actual validation will be added in task 9
+        return true;
+      case "contacts":
+        // Temporarily allow progression - actual validation will be added in task 14
+        return true;
+      case "generate":
+        // Final step, no next button
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  function handleNext() {
+    if (!canGoNext) return;
+
+    // If moving from project selection to upload, create the survey first
+    if (currentStep === "project" && !createdSurveyId && !createSurveyMutation.isPending) {
+      createSurveyMutation.mutate();
+      return; // Survey creation will advance to next step on success
+    }
+    
+    setCurrentStep(STEPS[currentStepIndex + 1].id);
+  }
+
+  function handleBack() {
+    if (canGoBack) {
+      setCurrentStep(STEPS[currentStepIndex - 1].id);
+    }
+  }
+
+  function handleClose() {
+    setCurrentStep("project");
+    setSelectedProjectId("");
+    setSelectedReportTypeId("");
+    setCreatedSurveyId(null);
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle>Make Report</DialogTitle>
+          <DialogDescription>
+            Create a new report with photo uploads and AI analysis
+          </DialogDescription>
+        </DialogHeader>
+
+        {/* Progress Steps */}
+        <div className="flex items-center justify-between mb-6">
+          {STEPS.map((step, index) => {
+            const isActive = step.id === currentStep;
+            const isCompleted = index < currentStepIndex;
+
+            return (
+              <div key={step.id} className="flex items-center flex-1">
+                <div className="flex flex-col items-center">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-colors ${
+                      isCompleted
+                        ? "bg-primary text-primary-foreground"
+                        : isActive
+                        ? "bg-primary text-primary-foreground ring-4 ring-primary/20"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                    data-testid={`step-indicator-${step.id}`}
+                  >
+                    {isCompleted ? <Check className="h-4 w-4" /> : index + 1}
+                  </div>
+                  <div className="text-xs mt-2 text-center max-w-[100px]">
+                    <div className="font-medium">{step.label}</div>
+                  </div>
+                </div>
+                {index < STEPS.length - 1 && (
+                  <div
+                    className={`flex-1 h-0.5 mx-2 transition-colors ${
+                      index < currentStepIndex ? "bg-primary" : "bg-muted"
+                    }`}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Step Content */}
+        <div className="flex-1 overflow-y-auto min-h-[400px]">
+          {currentStep === "project" && (
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <Label htmlFor="project-select">Select Project</Label>
+                <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                  <SelectTrigger id="project-select" data-testid="select-project">
+                    <SelectValue placeholder="Choose a project..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projectsLoading ? (
+                      <SelectItem value="loading" disabled>
+                        Loading projects...
+                      </SelectItem>
+                    ) : projects && projects.length > 0 ? (
+                      projects.map((project) => (
+                        <SelectItem key={project.id} value={project.id}>
+                          {project.name}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="none" disabled>
+                        No projects available
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+                {selectedProjectId && projects && (
+                  <p className="text-sm text-muted-foreground">
+                    Selected: {projects.find((p) => p.id === selectedProjectId)?.name}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="report-type-select">Select Report Type</Label>
+                <Select value={selectedReportTypeId} onValueChange={setSelectedReportTypeId}>
+                  <SelectTrigger id="report-type-select" data-testid="select-report-type">
+                    <SelectValue placeholder="Choose a report type..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {reportTypesLoading ? (
+                      <SelectItem value="loading" disabled>
+                        Loading report types...
+                      </SelectItem>
+                    ) : reportTypes && reportTypes.length > 0 ? (
+                      reportTypes.map((type) => (
+                        <SelectItem key={type.id} value={type.id}>
+                          {type.displayName}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="none" disabled>
+                        No report types available
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+                {selectedReportTypeId && reportTypes && (
+                  <p className="text-sm text-muted-foreground">
+                    Selected: {reportTypes.find((rt) => rt.id === selectedReportTypeId)?.displayName}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {currentStep === "upload" && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Photo upload functionality will be implemented here
+              </p>
+            </div>
+          )}
+
+          {currentStep === "analysis" && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                AI analysis review will be implemented here
+              </p>
+            </div>
+          )}
+
+          {currentStep === "grouping" && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Photo grouping functionality will be implemented here
+              </p>
+            </div>
+          )}
+
+          {currentStep === "contacts" && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Contact selection will be implemented here
+              </p>
+            </div>
+          )}
+
+          {currentStep === "generate" && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Report generation will be implemented here
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Navigation Footer */}
+        <div className="flex items-center justify-between pt-4 border-t">
+          <Button
+            variant="outline"
+            onClick={handleBack}
+            disabled={!canGoBack || createSurveyMutation.isPending}
+            data-testid="button-back"
+          >
+            <ChevronLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
+
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={handleClose} disabled={createSurveyMutation.isPending} data-testid="button-cancel">
+              Cancel
+            </Button>
+            {currentStep === "generate" ? (
+              <Button onClick={handleClose} data-testid="button-finish">
+                Finish
+              </Button>
+            ) : (
+              <Button 
+                onClick={handleNext} 
+                disabled={!canGoNext || createSurveyMutation.isPending} 
+                data-testid="button-next"
+              >
+                {createSurveyMutation.isPending ? "Creating Survey..." : "Next"}
+                {!createSurveyMutation.isPending && <ChevronRight className="h-4 w-4 ml-2" />}
+              </Button>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

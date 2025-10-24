@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown, Trash2 } from "lucide-react";
+import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown, Trash2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +35,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { MakeReportDialog } from "@/components/make-report-dialog";
 
 type SurveyWithRelations = Survey & {
   client?: Client;
@@ -52,6 +53,7 @@ export default function Reports() {
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [surveyToDelete, setSurveyToDelete] = useState<Survey | null>(null);
+  const [makeReportDialogOpen, setMakeReportDialogOpen] = useState(false);
 
   const { data: surveysResponse, isLoading } = useQuery<{ data: SurveyWithRelations[], total: number, page: number, limit: number, totalPages: number }>({
     queryKey: ["/api/surveys-v2/all"],
@@ -146,6 +148,10 @@ export default function Reports() {
               {t("reports.description")}
             </p>
           </div>
+          <Button onClick={() => setMakeReportDialogOpen(true)} data-testid="button-make-report">
+            <Plus className="h-4 w-4 mr-2" />
+            Make Report
+          </Button>
         </div>
 
         <Card>
@@ -349,6 +355,11 @@ export default function Reports() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        <MakeReportDialog
+          open={makeReportDialogOpen}
+          onOpenChange={setMakeReportDialogOpen}
+        />
       </div>
     </div>
   );

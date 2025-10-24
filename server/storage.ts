@@ -24,6 +24,7 @@ import {
   reportTemplateZones,
   reportTemplateBlocks,
   reportAssets,
+  reportTypes,
   type Client,
   type InsertClient,
   type Contact,
@@ -68,6 +69,8 @@ import {
   type InsertReportTemplateBlock,
   type ReportAsset,
   type InsertReportAsset,
+  type ReportType,
+  type InsertReportType,
   aiFeedback,
   type AiFeedback,
   type InsertAiFeedback,
@@ -233,6 +236,11 @@ export interface IStorage {
   createAiTraining(training: InsertAiTraining): Promise<AiTraining>;
   getAiTraining(filters?: { category?: string; isGoodPractice?: boolean; language?: string; limit?: number }): Promise<AiTraining[]>;
   deleteAiTraining(id: string): Promise<void>;
+  
+  // Report Types
+  getReportTypes(): Promise<ReportType[]>;
+  getReportType(id: string): Promise<ReportType | undefined>;
+  getReportTypeBySlug(slug: string): Promise<ReportType | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1156,6 +1164,21 @@ export class DatabaseStorage implements IStorage {
   async deleteAiTraining(id: string): Promise<void> {
     const { aiTraining } = await import("@shared/schema");
     await db.delete(aiTraining).where(eq(aiTraining.id, id));
+  }
+  
+  // Report Types
+  async getReportTypes(): Promise<ReportType[]> {
+    return await db.select().from(reportTypes).orderBy(reportTypes.slug);
+  }
+
+  async getReportType(id: string): Promise<ReportType | undefined> {
+    const [reportType] = await db.select().from(reportTypes).where(eq(reportTypes.id, id));
+    return reportType || undefined;
+  }
+
+  async getReportTypeBySlug(slug: string): Promise<ReportType | undefined> {
+    const [reportType] = await db.select().from(reportTypes).where(eq(reportTypes.slug, slug));
+    return reportType || undefined;
   }
 }
 

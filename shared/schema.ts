@@ -76,6 +76,7 @@ export const projects = pgTable("projects", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   scheduleType: text("schedule_type").default("none"),
   scheduleCount: integer("schedule_count"),
   vgpEnabled: boolean("vgp_enabled").default(false),
@@ -83,6 +84,7 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   clientIdIdx: index("projects_client_id_idx").on(table.clientId),
+  reportTypeIdIdx: index("projects_report_type_id_idx").on(table.reportTypeId),
   startDateIdx: index("projects_start_date_idx").on(table.startDate),
   endDateIdx: index("projects_end_date_idx").on(table.endDate),
 }));
@@ -91,6 +93,10 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
   client: one(clients, {
     fields: [projects.clientId],
     references: [clients.id],
+  }),
+  reportType: one(reportTypes, {
+    fields: [projects.reportTypeId],
+    references: [reportTypes.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -103,10 +109,17 @@ export const surveyTemplates = pgTable("survey_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  reportTypeIdIdx: index("survey_templates_report_type_id_idx").on(table.reportTypeId),
+}));
 
-export const surveyTemplatesRelations = relations(surveyTemplates, ({ many }) => ({
+export const surveyTemplatesRelations = relations(surveyTemplates, ({ one, many }) => ({
+  reportType: one(reportTypes, {
+    fields: [surveyTemplates.reportTypeId],
+    references: [reportTypes.id],
+  }),
   checks: many(templateChecks),
   subjects: many(templateSubjects),
   surveys: many(surveys),
@@ -233,6 +246,7 @@ export const surveys = pgTable("surveys", {
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "restrict" }).notNull(),
   projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   conductedBy: text("conducted_by").notNull(),
   date: timestamp("date").defaultNow().notNull(),
   score: numeric("score"),
@@ -244,6 +258,7 @@ export const surveys = pgTable("surveys", {
   clientIdIdx: index("surveys_client_id_idx").on(table.clientId),
   projectIdIdx: index("surveys_project_id_idx").on(table.projectId),
   templateIdIdx: index("surveys_template_id_idx").on(table.templateId),
+  reportTypeIdIdx: index("surveys_report_type_id_idx").on(table.reportTypeId),
   dateIdx: index("surveys_date_idx").on(table.date),
   statusIdx: index("surveys_status_idx").on(table.status),
 }));
@@ -261,6 +276,10 @@ export const surveysRelations = relations(surveys, ({ one, many }) => ({
     fields: [surveys.projectId],
     references: [projects.id],
   }),
+  reportType: one(reportTypes, {
+    fields: [surveys.reportTypeId],
+    references: [reportTypes.id],
+  }),
   responses: many(surveyResponses),
   subsectionResponses: many(surveySubsectionResponses),
   parties: many(surveyParties),
@@ -271,6 +290,7 @@ export const surveysV2 = pgTable("surveys_v2", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   conductedBy: text("conducted_by").notNull(),
   date: timestamp("date").defaultNow().notNull(),
   aiLanguage: text("ai_language").default("nl").notNull(), // 'nl', 'fr', or 'both'
@@ -297,6 +317,7 @@ export const surveysV2 = pgTable("surveys_v2", {
 }, (table) => ({
   projectIdIdx: index("surveys_v2_project_id_idx").on(table.projectId),
   clientIdIdx: index("surveys_v2_client_id_idx").on(table.clientId),
+  reportTypeIdIdx: index("surveys_v2_report_type_id_idx").on(table.reportTypeId),
   dateIdx: index("surveys_v2_date_idx").on(table.date),
 }));
 
@@ -308,6 +329,10 @@ export const surveysV2Relations = relations(surveysV2, ({ one }) => ({
   project: one(projects, {
     fields: [surveysV2.projectId],
     references: [projects.id],
+  }),
+  reportType: one(reportTypes, {
+    fields: [surveysV2.reportTypeId],
+    references: [reportTypes.id],
   }),
 }));
 
@@ -548,14 +573,21 @@ export const reportTemplates = pgTable("report_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   defaultLocale: text("default_locale").default("en").notNull(),
   thumbnailUrl: text("thumbnail_url"),
   allowedVariables: jsonb("allowed_variables"), // Array of allowed variable keys
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  reportTypeIdIdx: index("report_templates_report_type_id_idx").on(table.reportTypeId),
+}));
 
-export const reportTemplatesRelations = relations(reportTemplates, ({ many }) => ({
+export const reportTemplatesRelations = relations(reportTemplates, ({ one, many }) => ({
+  reportType: one(reportTypes, {
+    fields: [reportTemplates.reportTypeId],
+    references: [reportTypes.id],
+  }),
   blocks: many(reportTemplateBlocks),
   assets: many(reportAssets),
   zones: many(reportTemplateZones),
@@ -628,6 +660,28 @@ export const reportAssetsRelations = relations(reportAssets, ({ one }) => ({
   }),
 }));
 
+// Report Types table (defines different types of reports: safety-survey, photo-report, site-description)
+export const reportTypes = pgTable("report_types", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  slug: text("slug").notNull().unique(), // e.g., "safety-survey", "photo-report", "site-description"
+  displayName: text("display_name").notNull(), // User-friendly name
+  description: text("description"), // Optional description
+  usesScoring: boolean("uses_scoring").default(false).notNull(), // Does this type use weighted scoring?
+  requiresContacts: boolean("requires_contacts").default(false).notNull(), // Are contacts required?
+  hasPhotoGallery: boolean("has_photo_gallery").default(false).notNull(), // Special photo gallery block in PDF?
+  requiresAIAnalysis: boolean("requires_ai_analysis").default(false).notNull(), // AI hazard detection active?
+  allowsScheduling: boolean("allows_scheduling").default(false).notNull(), // Can this type be scheduled?
+  requiresProject: boolean("requires_project").default(true).notNull(), // Must be associated with a project?
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const reportTypesRelations = relations(reportTypes, ({ many }) => ({
+  surveyTemplates: many(surveyTemplates),
+  projects: many(projects),
+  surveys: many(surveys),
+  reportTemplates: many(reportTemplates),
+}));
+
 // Scoring Configuration Zod Schemas (defined before insert schemas to avoid circular dependency)
 export const scoringSubjectSchema = z.object({
   id: z.string().min(1),
@@ -684,6 +738,7 @@ export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ i
 export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: true, createdAt: true });
 export const insertAiTrainingSchema = createInsertSchema(aiTraining).omit({ id: true, createdAt: true });
 export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
+export const insertReportTypeSchema = createInsertSchema(reportTypes).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -734,3 +789,5 @@ export type AiTraining = typeof aiTraining.$inferSelect;
 export type InsertAiTraining = z.infer<typeof insertAiTrainingSchema>;
 export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
+export type ReportType = typeof reportTypes.$inferSelect;
+export type InsertReportType = z.infer<typeof insertReportTypeSchema>;

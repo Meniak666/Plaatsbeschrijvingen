@@ -380,7 +380,8 @@
         "siteImage": "Site Image",
         "contacts": "Contact List",
         "text": "Text Block",
-        "reportData": "Report Data"
+        "reportData": "Report Data",
+        "photoGallery": "Photo Gallery"
       }
     }
   },

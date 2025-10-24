@@ -380,7 +380,8 @@
         "siteImage": "Image du site",
         "contacts": "Liste des contacts",
         "text": "Bloc de texte",
-        "reportData": "Données du rapport"
+        "reportData": "Données du rapport",
+        "photoGallery": "Galerie de photos"
       }
     }
   },

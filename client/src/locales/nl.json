@@ -380,7 +380,8 @@
         "siteImage": "Siteafbeelding",
         "contacts": "Contactenlijst",
         "text": "Tekstblok",
-        "reportData": "Rapportgegevens"
+        "reportData": "Rapportgegevens",
+        "photoGallery": "Fotogalerij"
       }
     }
   },

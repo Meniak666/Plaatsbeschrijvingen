@@ -88,6 +88,7 @@ export default function ConductSurveyMobileV2() {
   const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr' | 'both'>('nl');
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
   const [contactSearchQuery, setContactSearchQuery] = useState("");
+  const [pendingOfflineSurveys, setPendingOfflineSurveys] = useState<number>(0);
   
   // Helper function to get string from dual-language field
   function getStringValue(value: string | { nl: string; fr: string }, lang: 'nl' | 'fr' = 'nl'): string {
@@ -490,6 +491,253 @@ export default function ConductSurveyMobileV2() {
     };
   }, []);
 
+  // Helper function to retry a single offline survey
+  async function retrySingleSurvey(surveyId: string) {
+    const { 
+      getSurveyDraftV2,
+      getPhotosForSurveyV2,
+      markSurveyAsSyncedV2,
+      deleteSurveyDraftV2
+    } = await import('@/lib/offline-storage');
+    
+    // Load draft
+    const draft = await getSurveyDraftV2(surveyId);
+    if (!draft) {
+      console.warn('[SYNC] Draft not found:', surveyId);
+      return { success: false, error: 'Draft not found' };
+    }
+    
+    // Load photos
+    const photos = await getPhotosForSurveyV2(surveyId);
+    const globalPhoto = photos.find(p => p.id === draft.overview.globalPhotoId);
+    const contractorPhoto = photos.find(p => p.id === draft.overview.contractorPhotoId);
+    const sitePhotos = photos.filter(p => draft.sitePhotoIds.includes(p.id));
+    
+    if (!globalPhoto || !contractorPhoto) {
+      console.warn('[SYNC] Missing overview photos for:', surveyId);
+      return { success: false, error: 'Missing photos' };
+    }
+    
+    try {
+      // Convert data URLs to blobs
+      const dataURLToBlob = async (dataUrl: string): Promise<Blob> => {
+        const response = await fetch(dataUrl);
+        return await response.blob();
+      };
+      
+      // Upload global photo
+      const globalBlob = await dataURLToBlob(globalPhoto.dataUrl);
+      const globalFormData = new FormData();
+      globalFormData.append('file', globalBlob, `global-${Date.now()}.jpg`);
+      const globalResponse = await apiRequest('POST', '/api/upload', globalFormData);
+      const globalResult = await globalResponse.json();
+      const globalPhotoUrl = globalResult.url;
+      
+      // Upload contractor photo
+      const contractorBlob = await dataURLToBlob(contractorPhoto.dataUrl);
+      const contractorFormData = new FormData();
+      contractorFormData.append('file', contractorBlob, `contractor-${Date.now()}.jpg`);
+      const contractorResponse = await apiRequest('POST', '/api/upload', contractorFormData);
+      const contractorResult = await contractorResponse.json();
+      const contractorPhotoUrl = contractorResult.url;
+      
+      // Upload site photos
+      const sitePhotoUrls: string[] = [];
+      for (let i = 0; i < sitePhotos.length; i++) {
+        const photo = sitePhotos[i];
+        const blob = await dataURLToBlob(photo.dataUrl);
+        const formData = new FormData();
+        formData.append('file', blob, `site-${i + 1}-${Date.now()}.jpg`);
+        const response = await apiRequest('POST', '/api/upload', formData);
+        const result = await response.json();
+        sitePhotoUrls.push(result.url);
+      }
+      
+      // Reconstruct findings
+      const findingsData = sitePhotos.map((photo, photoIndex) => {
+        const selectedViolations = photo.aiViolations
+          .filter((_, vIdx) => photo.selectedViolationIndices.includes(vIdx))
+          .map((violation) => ({
+            photoIndex,
+            type: 'ai',
+            category: violation.category,
+            description: violation.description,
+            isPositive: violation.isPositive || false,
+            severity: violation.severity,
+          }));
+        
+        const customObs = photo.customViolations.map((text) => ({
+          photoIndex,
+          type: 'custom',
+          text,
+        }));
+        
+        return [...selectedViolations, ...customObs];
+      }).flat();
+      
+      // Reconstruct site photos data
+      const sitePhotosData = sitePhotos.map((photo, photoIndex) => ({
+        photoUrl: sitePhotoUrls[photoIndex],
+        aiPrediction: photo.aiViolations.map((v) => ({
+          category: v.category,
+          description: v.description,
+          isPositive: v.isPositive || false,
+          severity: v.severity,
+          confidence: v.confidence || 0.8,
+        })),
+        selectedIndices: photo.selectedViolationIndices,
+        customViolations: photo.customViolations,
+      }));
+      
+      // Build survey notes
+      const allFindings: string[] = [];
+      sitePhotos.forEach((photo, idx) => {
+        const selectedViolations = photo.aiViolations.filter((_, vIdx) =>
+          photo.selectedViolationIndices.includes(vIdx)
+        );
+        selectedViolations.forEach(v => {
+          const description = typeof v.description === 'string' ? v.description : v.description.nl;
+          allFindings.push(`[Photo ${idx + 1}] ${description}`);
+        });
+        photo.customViolations.forEach(custom => {
+          allFindings.push(`[Photo ${idx + 1}] ${custom}`);
+        });
+      });
+      
+      let surveyNotes = '';
+      if (draft.overview.aiIntroText) {
+        surveyNotes += draft.overview.aiIntroText.nl + '\n\n';
+      }
+      if (allFindings.length > 0) {
+        surveyNotes += 'Findings:\n' + allFindings.join('\n');
+      }
+      
+      // Get project and client
+      const project = projects?.find(p => p.id === draft.projectId);
+      
+      // Submit survey
+      const response = await apiRequest('POST', '/api/surveys-v2', {
+        projectId: draft.projectId,
+        clientId: project?.clientId,
+        aiLanguage: draft.aiLanguage,
+        globalPhotoUrl,
+        contractorPhotoUrl,
+        aiIntroText: draft.overview.aiIntroText,
+        noActivity: draft.overview.noActivity || false,
+        sitePhotoUrls,
+        findings: findingsData,
+        sitePhotosData,
+        selectedContactIds: draft.selectedContactIds || [],
+        notes: surveyNotes,
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        const errorMessage = errorData.error || `Server responded with ${response.status}`;
+        const isValidationError = response.status >= 400 && response.status < 500;
+        
+        // For validation errors, mark as needing manual attention (don't retry)
+        if (isValidationError) {
+          console.warn('[SYNC] Validation error, marking survey for manual review:', surveyId, errorMessage);
+          return { success: false, error: errorMessage, skipRetry: true };
+        }
+        
+        throw new Error(errorMessage);
+      }
+      
+      // Success - mark as synced and delete
+      await markSurveyAsSyncedV2(surveyId);
+      await deleteSurveyDraftV2(surveyId);
+      
+      console.log('[SYNC] Successfully synced survey:', surveyId);
+      return { success: true };
+      
+    } catch (error: any) {
+      console.error('[SYNC] Failed to sync survey:', surveyId, error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  // Background sync for offline surveys
+  useEffect(() => {
+    async function syncOfflineSurveys() {
+      if (!isOnline) return;
+      
+      try {
+        const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
+        const unsyncedSurveys = await getUnsyncedSurveysV2();
+        
+        if (unsyncedSurveys.length === 0) {
+          setPendingOfflineSurveys(0);
+          return;
+        }
+        
+        console.log(`[SYNC] Found ${unsyncedSurveys.length} offline surveys to sync`);
+        
+        // Attempt to sync each survey
+        let successCount = 0;
+        let validationErrorCount = 0;
+        let networkErrorCount = 0;
+        
+        for (const survey of unsyncedSurveys) {
+          const result = await retrySingleSurvey(survey.id);
+          if (result.success) {
+            successCount++;
+          } else if ((result as any).skipRetry) {
+            validationErrorCount++;
+          } else {
+            networkErrorCount++;
+          }
+        }
+        
+        // Update count after sync attempts
+        const remainingUnsyncedSurveys = await getUnsyncedSurveysV2();
+        setPendingOfflineSurveys(remainingUnsyncedSurveys.length);
+        
+        // Notify user of results
+        if (successCount > 0) {
+          toast({
+            title: "Surveys Synced",
+            description: `Successfully synced ${successCount} survey(s).${validationErrorCount > 0 ? ` ${validationErrorCount} require manual review.` : ''}`,
+          });
+        } else if (validationErrorCount > 0) {
+          toast({
+            title: "Validation Errors",
+            description: `${validationErrorCount} survey(s) have validation errors and need manual review.`,
+            variant: "destructive",
+          });
+        } else if (networkErrorCount > 0) {
+          toast({
+            title: "Sync Failed",
+            description: `${networkErrorCount} survey(s) failed to sync. Will retry next time.`,
+            variant: "destructive",
+          });
+        }
+      } catch (error) {
+        console.error('[SYNC] Background sync error:', error);
+      }
+    }
+    
+    // Run sync when coming online
+    if (isOnline) {
+      syncOfflineSurveys();
+    }
+  }, [isOnline, toast, projects]);
+  
+  // Update pending count on mount
+  useEffect(() => {
+    async function updateCount() {
+      try {
+        const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
+        const unsyncedSurveys = await getUnsyncedSurveysV2();
+        setPendingOfflineSurveys(unsyncedSurveys.length);
+      } catch (error) {
+        console.error('[COUNT] Failed to get unsynced count:', error);
+      }
+    }
+    updateCount();
+  }, []);
+
   // Submit Survey Function
   async function handleSubmitSurvey() {
     if (!selectedProject) return;
@@ -507,6 +755,11 @@ export default function ConductSurveyMobileV2() {
           currentDraft.synced = false;
           await saveSurveyDraftV2(currentDraft);
         }
+        
+        // Update pending count
+        const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
+        const unsyncedSurveys = await getUnsyncedSurveysV2();
+        setPendingOfflineSurveys(unsyncedSurveys.length);
         
         toast({
           title: "Saved Offline",
@@ -672,7 +925,13 @@ export default function ConductSurveyMobileV2() {
       
       // Check response status
       if (!response.ok) {
-        throw new Error(`Server responded with ${response.status}`);
+        const errorData = await response.json().catch(() => ({}));
+        const errorMessage = errorData.error || errorData.message || `Server responded with ${response.status}`;
+        const hint = errorData.hint || '';
+        const error: any = new Error(hint ? `${errorMessage}. ${hint}` : errorMessage);
+        error.status = response.status;
+        error.isValidation = response.status >= 400 && response.status < 500;
+        throw error;
       }
       
       const createdSurvey = await response.json();
@@ -695,7 +954,7 @@ export default function ConductSurveyMobileV2() {
       setTimeout(() => {
         window.location.href = '/schedule';
       }, 1500);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Survey submission error:", error);
       
       // Save offline for later sync
@@ -705,9 +964,18 @@ export default function ConductSurveyMobileV2() {
         await saveSurveyDraftV2(currentDraft);
       }
       
+      // Update pending count
+      const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
+      const unsyncedSurveys = await getUnsyncedSurveysV2();
+      setPendingOfflineSurveys(unsyncedSurveys.length);
+      
+      // Extract error message and type
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      const isValidationError = error.isValidation === true;
+      
       toast({
-        title: "Submission Failed",
-        description: "Survey saved offline. Will sync when online.",
+        title: isValidationError ? "Validation Error" : "Submission Failed",
+        description: isValidationError ? errorMessage : "Survey saved offline. Will sync when online.",
         variant: "destructive",
       });
     }
@@ -1367,11 +1635,18 @@ export default function ConductSurveyMobileV2() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {isOnline ? (
-              <Wifi className="h-4 w-4 text-green-600" />
-            ) : (
-              <WifiOff className="h-4 w-4 text-destructive" />
-            )}
+            <div className="flex items-center gap-1">
+              {isOnline ? (
+                <Wifi className="h-4 w-4 text-green-600" />
+              ) : (
+                <WifiOff className="h-4 w-4 text-destructive" />
+              )}
+              {pendingOfflineSurveys > 0 && (
+                <Badge variant="destructive" className="h-5 px-1.5 text-xs" data-testid="badge-offline-surveys">
+                  {pendingOfflineSurveys}
+                </Badge>
+              )}
+            </div>
             <Select value={aiLanguage} onValueChange={(val) => setAiLanguage(val as 'nl' | 'fr' | 'both')}>
               <SelectTrigger className="w-24">
                 <SelectValue />

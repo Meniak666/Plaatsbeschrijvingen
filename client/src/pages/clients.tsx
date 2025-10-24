@@ -33,12 +33,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertClientSchema, type Client, type InsertClient, type SurveyTemplate, type ScoringConfig } from "@shared/schema";
+import { insertClientSchema, type Client, type InsertClient, type SurveyTemplate, type ScoringConfig, type ReportType } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScoringConfigEditor } from "@/components/scoring-config-editor";
 import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -66,6 +67,10 @@ export default function Clients() {
     queryKey: ["/api/templates"],
   });
 
+  const { data: reportTypes } = useQuery<ReportType[]>({
+    queryKey: ["/api/report-types"],
+  });
+
   const form = useForm<InsertClient>({
     resolver: zodResolver(insertClientSchema),
     defaultValues: {
@@ -76,6 +81,7 @@ export default function Clients() {
       phone: "",
       notes: "",
       templateId: undefined,
+      reportTypeId: undefined,
     },
   });
 
@@ -136,6 +142,7 @@ export default function Clients() {
       phone: client.phone || "",
       notes: client.notes || "",
       templateId: client.templateId || undefined,
+      reportTypeId: client.reportTypeId || undefined,
     });
     setOpen(true);
   };
@@ -239,6 +246,51 @@ export default function Clients() {
                         <FormMessage />
                       </FormItem>
                     )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="reportTypeId"
+                    render={({ field }) => {
+                      const selectedType = reportTypes?.find(rt => rt.id === field.value);
+                      return (
+                        <FormItem>
+                          <FormLabel>Default Report Type</FormLabel>
+                          <Select
+                            onValueChange={(value) => field.onChange(value || undefined)}
+                            value={field.value || undefined}
+                          >
+                            <FormControl>
+                              <SelectTrigger data-testid="select-client-report-type">
+                                <SelectValue placeholder="Select report type for projects (optional)" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {reportTypes?.map((type) => (
+                                <SelectItem key={type.id} value={type.id} data-testid={`client-report-type-${type.slug}`}>
+                                  <div className="flex flex-col">
+                                    <span className="font-medium">{type.displayName}</span>
+                                    {type.description && (
+                                      <span className="text-xs text-muted-foreground">{type.description}</span>
+                                    )}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {selectedType && (
+                            <div className="flex flex-wrap gap-1 mt-2">
+                              {selectedType.usesScoring && <Badge variant="outline" className="text-xs" data-testid="badge-scoring">Scoring</Badge>}
+                              {selectedType.requiresContacts && <Badge variant="outline" className="text-xs" data-testid="badge-contacts">Contacts</Badge>}
+                              {selectedType.hasPhotoGallery && <Badge variant="outline" className="text-xs" data-testid="badge-photos">Photos</Badge>}
+                              {selectedType.requiresAIAnalysis && <Badge variant="outline" className="text-xs" data-testid="badge-ai">AI Analysis</Badge>}
+                              {selectedType.allowsScheduling && <Badge variant="outline" className="text-xs" data-testid="badge-scheduling">Scheduling</Badge>}
+                              {selectedType.requiresProject && <Badge variant="outline" className="text-xs" data-testid="badge-project">Requires Project</Badge>}
+                            </div>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
                   />
                   <FormField
                     control={form.control}
@@ -422,6 +474,23 @@ export default function Clients() {
                       <span>{client.phone}</span>
                     </div>
                   )}
+                  {client.reportTypeId && (() => {
+                    const clientReportType = reportTypes?.find(rt => rt.id === client.reportTypeId);
+                    return clientReportType && (
+                      <div className="pt-2 border-t">
+                        <div className="text-xs text-muted-foreground mb-1">Default Report Type:</div>
+                        <div className="font-medium text-xs mb-1">{clientReportType.displayName}</div>
+                        <div className="flex flex-wrap gap-1">
+                          {clientReportType.usesScoring && <Badge variant="outline" className="text-xs" data-testid={`badge-scoring-${client.id}`}>Scoring</Badge>}
+                          {clientReportType.requiresContacts && <Badge variant="outline" className="text-xs" data-testid={`badge-contacts-${client.id}`}>Contacts</Badge>}
+                          {clientReportType.hasPhotoGallery && <Badge variant="outline" className="text-xs" data-testid={`badge-photos-${client.id}`}>Photos</Badge>}
+                          {clientReportType.requiresAIAnalysis && <Badge variant="outline" className="text-xs" data-testid={`badge-ai-${client.id}`}>AI</Badge>}
+                          {clientReportType.allowsScheduling && <Badge variant="outline" className="text-xs" data-testid={`badge-scheduling-${client.id}`}>Scheduling</Badge>}
+                          {clientReportType.requiresProject && <Badge variant="outline" className="text-xs" data-testid={`badge-project-${client.id}`}>Requires Project</Badge>}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </CardContent>
               </Card>
             ))}

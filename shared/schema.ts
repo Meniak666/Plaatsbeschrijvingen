@@ -15,9 +15,12 @@ export const clients = pgTable("clients", {
   notes: text("notes"),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
   defaultReportTemplateId: varchar("default_report_template_id").references(() => reportTemplates.id, { onDelete: "set null" }),
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "set null" }), // Default report type for projects under this client
   scoringConfig: jsonb("scoring_config"), // Scoring configuration for safety violation categories, weights, and thresholds
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  reportTypeIdIdx: index("clients_report_type_id_idx").on(table.reportTypeId),
+}));
 
 export const clientsRelations = relations(clients, ({ one, many }) => ({
   template: one(surveyTemplates, {
@@ -27,6 +30,10 @@ export const clientsRelations = relations(clients, ({ one, many }) => ({
   defaultReportTemplate: one(reportTemplates, {
     fields: [clients.defaultReportTemplateId],
     references: [reportTemplates.id],
+  }),
+  reportType: one(reportTypes, {
+    fields: [clients.reportTypeId],
+    references: [reportTypes.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),

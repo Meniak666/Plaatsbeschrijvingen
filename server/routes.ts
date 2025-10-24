@@ -474,9 +474,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Contacts with client relations
-  app.get("/api/contacts", async (_req, res) => {
+  app.get("/api/contacts", async (req, res) => {
     try {
-      const contacts = await storage.getContacts();
+      // Parse pagination parameters with proper validation
+      const pageParam = req.query.page as string;
+      const limitParam = req.query.limit as string;
+      
+      let page = 1;
+      let limit = 50;
+      
+      // If page is provided, validate it
+      if (pageParam !== undefined) {
+        const parsedPage = parseInt(pageParam, 10);
+        if (isNaN(parsedPage) || !Number.isInteger(Number(pageParam))) {
+          return res.status(400).json({ error: "Page must be a valid integer" });
+        }
+        page = parsedPage;
+      }
+      
+      // If limit is provided, validate it
+      if (limitParam !== undefined) {
+        const parsedLimit = parseInt(limitParam, 10);
+        if (isNaN(parsedLimit) || !Number.isInteger(Number(limitParam))) {
+          return res.status(400).json({ error: "Limit must be a valid integer" });
+        }
+        limit = parsedLimit;
+      }
+      
+      // Range validation
+      if (page < 1 || page > 10000) {
+        return res.status(400).json({ error: "Page must be between 1 and 10000" });
+      }
+      if (limit < 1 || limit > 100) {
+        return res.status(400).json({ error: "Limit must be between 1 and 100" });
+      }
+      
+      const { data: contacts, total, totalPages } = await storage.getContacts(page, limit);
       const clients = await storage.getClients();
       const clientMap = new Map(clients.map(c => [c.id, c]));
       
@@ -485,7 +518,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         client: contact.clientId ? clientMap.get(contact.clientId) : undefined,
       }));
       
-      res.json(contactsWithClient);
+      res.json({
+        data: contactsWithClient,
+        total,
+        page,
+        limit,
+        totalPages
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch contacts" });
     }
@@ -622,7 +661,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return ((maxLength - distance) / maxLength) * 100;
       };
 
-      const allContacts = await storage.getContacts();
+      const { data: allContacts } = await storage.getContacts(1, 10000); // Get up to 10k contacts for duplicate check
       const duplicates: Array<{
         contact: any;
         matchType: 'name' | 'email' | 'phone';
@@ -686,9 +725,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Projects with client and template relations
-  app.get("/api/projects", async (_req, res) => {
+  app.get("/api/projects", async (req, res) => {
     try {
-      const projects = await storage.getProjects();
+      // Parse pagination parameters with proper validation
+      const pageParam = req.query.page as string;
+      const limitParam = req.query.limit as string;
+      
+      let page = 1;
+      let limit = 50;
+      
+      // If page is provided, validate it
+      if (pageParam !== undefined) {
+        const parsedPage = parseInt(pageParam, 10);
+        if (isNaN(parsedPage) || !Number.isInteger(Number(pageParam))) {
+          return res.status(400).json({ error: "Page must be a valid integer" });
+        }
+        page = parsedPage;
+      }
+      
+      // If limit is provided, validate it
+      if (limitParam !== undefined) {
+        const parsedLimit = parseInt(limitParam, 10);
+        if (isNaN(parsedLimit) || !Number.isInteger(Number(limitParam))) {
+          return res.status(400).json({ error: "Limit must be a valid integer" });
+        }
+        limit = parsedLimit;
+      }
+      
+      // Range validation
+      if (page < 1 || page > 10000) {
+        return res.status(400).json({ error: "Page must be between 1 and 10000" });
+      }
+      if (limit < 1 || limit > 100) {
+        return res.status(400).json({ error: "Limit must be between 1 and 100" });
+      }
+      
+      const { data: projects, total, totalPages } = await storage.getProjects(page, limit);
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
       
@@ -704,7 +776,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
       });
       
-      res.json(projectsWithRelations);
+      res.json({
+        data: projectsWithRelations,
+        total,
+        page,
+        limit,
+        totalPages
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch projects" });
     }
@@ -950,7 +1028,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/projects/:id/surveys", async (req, res) => {
     try {
-      const surveys = await storage.getSurveys();
+      // For project-specific surveys, fetch all and filter (small result set expected)
+      const { data: surveys } = await storage.getSurveys(1, 1000); // Get up to 1000 surveys
       const projectSurveys = surveys.filter(s => s.projectId === req.params.id);
       res.json(projectSurveys);
     } catch (error) {
@@ -1285,9 +1364,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Surveys with relations
-  app.get("/api/surveys", async (_req, res) => {
+  app.get("/api/surveys", async (req, res) => {
     try {
-      const surveys = await storage.getSurveys();
+      // Parse pagination parameters with proper validation
+      const pageParam = req.query.page as string;
+      const limitParam = req.query.limit as string;
+      
+      let page = 1;
+      let limit = 50;
+      
+      // If page is provided, validate it
+      if (pageParam !== undefined) {
+        const parsedPage = parseInt(pageParam, 10);
+        if (isNaN(parsedPage) || !Number.isInteger(Number(pageParam))) {
+          return res.status(400).json({ error: "Page must be a valid integer" });
+        }
+        page = parsedPage;
+      }
+      
+      // If limit is provided, validate it
+      if (limitParam !== undefined) {
+        const parsedLimit = parseInt(limitParam, 10);
+        if (isNaN(parsedLimit) || !Number.isInteger(Number(limitParam))) {
+          return res.status(400).json({ error: "Limit must be a valid integer" });
+        }
+        limit = parsedLimit;
+      }
+      
+      // Range validation
+      if (page < 1 || page > 10000) {
+        return res.status(400).json({ error: "Page must be between 1 and 10000" });
+      }
+      if (limit < 1 || limit > 100) {
+        return res.status(400).json({ error: "Limit must be between 1 and 100" });
+      }
+      
+      const { data: surveys, total, totalPages } = await storage.getSurveys(page, limit);
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
       const projects = await storage.getProjects();
@@ -1302,7 +1414,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         project: projectMap.get(survey.projectId),
       }));
       
-      res.json(surveysWithRelations);
+      res.json({
+        data: surveysWithRelations,
+        total,
+        page,
+        limit,
+        totalPages
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch surveys" });
     }
@@ -1693,9 +1811,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all V2 Surveys with relations (for Reports page)
-  app.get("/api/surveys-v2/all", async (_req, res) => {
+  app.get("/api/surveys-v2/all", async (req, res) => {
     try {
-      const surveys = await storage.getAllSurveysV2();
+      // Parse pagination parameters with proper validation
+      const pageParam = req.query.page as string;
+      const limitParam = req.query.limit as string;
+      
+      let page = 1;
+      let limit = 50;
+      
+      // If page is provided, validate it
+      if (pageParam !== undefined) {
+        const parsedPage = parseInt(pageParam, 10);
+        if (isNaN(parsedPage) || !Number.isInteger(Number(pageParam))) {
+          return res.status(400).json({ error: "Page must be a valid integer" });
+        }
+        page = parsedPage;
+      }
+      
+      // If limit is provided, validate it
+      if (limitParam !== undefined) {
+        const parsedLimit = parseInt(limitParam, 10);
+        if (isNaN(parsedLimit) || !Number.isInteger(Number(limitParam))) {
+          return res.status(400).json({ error: "Limit must be a valid integer" });
+        }
+        limit = parsedLimit;
+      }
+      
+      // Range validation
+      if (page < 1 || page > 10000) {
+        return res.status(400).json({ error: "Page must be between 1 and 10000" });
+      }
+      if (limit < 1 || limit > 100) {
+        return res.status(400).json({ error: "Limit must be between 1 and 100" });
+      }
+      
+      const { data: surveys, total, totalPages } = await storage.getAllSurveysV2(page, limit);
       const clients = await storage.getClients();
       const projects = await storage.getProjects();
       
@@ -1708,7 +1859,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         project: survey.projectId ? projectMap.get(survey.projectId) : undefined,
       }));
       
-      res.json(surveysWithRelations);
+      res.json({
+        data: surveysWithRelations,
+        total,
+        page,
+        limit,
+        totalPages
+      });
     } catch (error) {
       console.error("[SURVEYS V2] Failed to get all surveys:", error);
       res.status(500).json({ error: "Failed to get surveys" });
@@ -1786,7 +1943,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all unique categories from surveys (for finding/subject block dropdown)
   app.get("/api/surveys-v2/categories", async (_req, res) => {
     try {
-      const surveys = await storage.getAllSurveysV2();
+      // Fetch all surveys (with high limit) for category extraction
+      const { data: surveys } = await storage.getAllSurveysV2(1, 10000);
       const categories = new Set<string>();
       
       surveys.forEach(survey => {

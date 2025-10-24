@@ -1,6 +1,6 @@
 // Reference: javascript_database blueprint - adapted for comprehensive storage interface
 import { db } from "./db";
-import { eq, desc, inArray, and } from "drizzle-orm";
+import { eq, desc, inArray, and, sql } from "drizzle-orm";
 import {
   clients,
   contacts,
@@ -84,7 +84,7 @@ export interface IStorage {
   deleteClient(id: string): Promise<void>;
 
   // Contacts
-  getContacts(): Promise<Contact[]>;
+  getContacts(page?: number, limit?: number): Promise<{ data: Contact[], total: number, page: number, totalPages: number }>;
   getContact(id: string): Promise<Contact | undefined>;
   getContactsByClient(clientId: string): Promise<Contact[]>;
   createContact(contact: InsertContact): Promise<Contact>;
@@ -93,7 +93,7 @@ export interface IStorage {
   importContacts(contacts: InsertContact[]): Promise<{ imported: number; failed: number; errors: string[] }>;
 
   // Projects
-  getProjects(): Promise<Project[]>;
+  getProjects(page?: number, limit?: number): Promise<{ data: Project[], total: number, page: number, totalPages: number }>;
   getProject(id: string): Promise<Project | undefined>;
   getProjectsByClient(clientId: string): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
@@ -131,7 +131,7 @@ export interface IStorage {
   deleteTemplateText(id: string): Promise<void>;
 
   // Surveys
-  getSurveys(): Promise<Survey[]>;
+  getSurveys(page?: number, limit?: number): Promise<{ data: Survey[], total: number, page: number, totalPages: number }>;
   getSurvey(id: string): Promise<Survey | undefined>;
   getSurveyReportContext(id: string): Promise<any>; // Returns complete survey context with all relations
   createSurvey(survey: InsertSurvey): Promise<Survey>;
@@ -260,8 +260,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Contacts
-  async getContacts(): Promise<Contact[]> {
-    return await db.select().from(contacts).orderBy(desc(contacts.createdAt));
+  async getContacts(page: number = 1, limit: number = 50): Promise<{ data: Contact[], total: number, page: number, totalPages: number }> {
+    const offset = (page - 1) * limit;
+    
+    // Get total count
+    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(contacts);
+    const total = count || 0;
+    const totalPages = Math.ceil(total / limit);
+    
+    // Get paginated data
+    const data = await db
+      .select()
+      .from(contacts)
+      .orderBy(desc(contacts.createdAt))
+      .limit(limit)
+      .offset(offset);
+    
+    return { data, total, page, totalPages };
   }
 
   async getContact(id: string): Promise<Contact | undefined> {
@@ -334,8 +349,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Projects
-  async getProjects(): Promise<Project[]> {
-    return await db.select().from(projects).orderBy(desc(projects.createdAt));
+  async getProjects(page: number = 1, limit: number = 50): Promise<{ data: Project[], total: number, page: number, totalPages: number }> {
+    const offset = (page - 1) * limit;
+    
+    // Get total count
+    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(projects);
+    const total = count || 0;
+    const totalPages = Math.ceil(total / limit);
+    
+    // Get paginated data
+    const data = await db
+      .select()
+      .from(projects)
+      .orderBy(desc(projects.createdAt))
+      .limit(limit)
+      .offset(offset);
+    
+    return { data, total, page, totalPages };
   }
 
   async getProject(id: string): Promise<Project | undefined> {
@@ -397,8 +427,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Surveys
-  async getSurveys(): Promise<Survey[]> {
-    return await db.select().from(surveys).orderBy(desc(surveys.date));
+  async getSurveys(page: number = 1, limit: number = 50): Promise<{ data: Survey[], total: number, page: number, totalPages: number }> {
+    const offset = (page - 1) * limit;
+    
+    // Get total count
+    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(surveys);
+    const total = count || 0;
+    const totalPages = Math.ceil(total / limit);
+    
+    // Get paginated data
+    const data = await db
+      .select()
+      .from(surveys)
+      .orderBy(desc(surveys.date))
+      .limit(limit)
+      .offset(offset);
+    
+    return { data, total, page, totalPages };
   }
 
   async getSurvey(id: string): Promise<Survey | undefined> {
@@ -556,8 +601,23 @@ export class DatabaseStorage implements IStorage {
     return survey[0] || undefined;
   }
 
-  async getAllSurveysV2(): Promise<SurveyV2[]> {
-    return await db.select().from(surveysV2).orderBy(desc(surveysV2.date));
+  async getAllSurveysV2(page: number = 1, limit: number = 50): Promise<{ data: SurveyV2[], total: number, page: number, totalPages: number }> {
+    const offset = (page - 1) * limit;
+    
+    // Get total count
+    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(surveysV2);
+    const total = count || 0;
+    const totalPages = Math.ceil(total / limit);
+    
+    // Get paginated data
+    const data = await db
+      .select()
+      .from(surveysV2)
+      .orderBy(desc(surveysV2.date))
+      .limit(limit)
+      .offset(offset);
+    
+    return { data, total, page, totalPages };
   }
 
   async getSurveysV2ByProject(projectId: string): Promise<SurveyV2[]> {

@@ -328,7 +328,7 @@ export const surveysV2 = pgTable("surveys_v2", {
   dateIdx: index("surveys_v2_date_idx").on(table.date),
 }));
 
-export const surveysV2Relations = relations(surveysV2, ({ one }) => ({
+export const surveysV2Relations = relations(surveysV2, ({ one, many }) => ({
   client: one(clients, {
     fields: [surveysV2.clientId],
     references: [clients.id],
@@ -341,6 +341,7 @@ export const surveysV2Relations = relations(surveysV2, ({ one }) => ({
     fields: [surveysV2.reportTypeId],
     references: [reportTypes.id],
   }),
+  reportItems: many(reportItems),
 }));
 
 // Survey Responses table
@@ -695,6 +696,52 @@ export const reportTypesRelations = relations(reportTypes, ({ many }) => ({
   reportTemplates: many(reportTemplates),
 }));
 
+// Report Items table (groupings of photos with metadata for domain-specific reports)
+export const reportItems = pgTable("report_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  surveyV2Id: varchar("survey_v2_id").references(() => surveysV2.id, { onDelete: "cascade" }).notNull(),
+  title: text("title").notNull(), // e.g., "Asbest Type A - Gang"
+  type: text("type"), // Domain-specific: asbestos type, equipment type, etc.
+  riskScore: text("risk_score"), // Domain-specific: High/Medium/Low, or numeric score
+  location: text("location"), // Specific location description
+  aiFindings: jsonb("ai_findings"), // AI-detected findings for this item
+  metadata: jsonb("metadata"), // Flexible field for domain-specific data
+  order: integer("order").notNull().default(0), // Display order
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  surveyV2IdIdx: index("report_items_survey_v2_id_idx").on(table.surveyV2Id),
+  orderIdx: index("report_items_order_idx").on(table.order),
+}));
+
+export const reportItemsRelations = relations(reportItems, ({ one, many }) => ({
+  survey: one(surveysV2, {
+    fields: [reportItems.surveyV2Id],
+    references: [surveysV2.id],
+  }),
+  photos: many(reportPhotos),
+}));
+
+// Report Photos table (individual photos within report items)
+export const reportPhotos = pgTable("report_photos", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reportItemId: varchar("report_item_id").references(() => reportItems.id, { onDelete: "cascade" }).notNull(),
+  url: text("url").notNull(), // Photo URL/path
+  aiAnalysis: jsonb("ai_analysis"), // AI analysis results for this specific photo
+  caption: text("caption"), // User-editable caption
+  order: integer("order").notNull().default(0), // Display order within the item
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  reportItemIdIdx: index("report_photos_report_item_id_idx").on(table.reportItemId),
+  orderIdx: index("report_photos_order_idx").on(table.order),
+}));
+
+export const reportPhotosRelations = relations(reportPhotos, ({ one }) => ({
+  item: one(reportItems, {
+    fields: [reportPhotos.reportItemId],
+    references: [reportItems.id],
+  }),
+}));
+
 // Scoring Configuration Zod Schemas (defined before insert schemas to avoid circular dependency)
 export const scoringSubjectSchema = z.object({
   id: z.string().min(1),
@@ -752,6 +799,8 @@ export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: 
 export const insertAiTrainingSchema = createInsertSchema(aiTraining).omit({ id: true, createdAt: true });
 export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
 export const insertReportTypeSchema = createInsertSchema(reportTypes).omit({ id: true, createdAt: true });
+export const insertReportItemSchema = createInsertSchema(reportItems).omit({ id: true, createdAt: true });
+export const insertReportPhotoSchema = createInsertSchema(reportPhotos).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -804,3 +853,7 @@ export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
 export type ReportType = typeof reportTypes.$inferSelect;
 export type InsertReportType = z.infer<typeof insertReportTypeSchema>;
+export type ReportItem = typeof reportItems.$inferSelect;
+export type InsertReportItem = z.infer<typeof insertReportItemSchema>;
+export type ReportPhoto = typeof reportPhotos.$inferSelect;
+export type InsertReportPhoto = z.infer<typeof insertReportPhotoSchema>;

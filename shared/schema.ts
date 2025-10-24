@@ -437,6 +437,7 @@ export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
 // AI Training table (manually added examples to teach the AI)
 export const aiTraining = pgTable("ai_training", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "cascade" }).notNull(), // Link to specific report type
   photoUrl: text("photo_url").notNull(),
   title: text("title").notNull(), // Short title like "Proper PPE Usage" or "Missing Safety Railings"
   description: text("description").notNull(), // Detailed description of what's good or bad
@@ -449,12 +450,17 @@ export const aiTraining = pgTable("ai_training", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   createdByIdx: index("ai_training_created_by_idx").on(table.createdBy),
+  reportTypeIdIdx: index("ai_training_report_type_id_idx").on(table.reportTypeId),
 }));
 
 export const aiTrainingRelations = relations(aiTraining, ({ one }) => ({
   creator: one(users, {
     fields: [aiTraining.createdBy],
     references: [users.id],
+  }),
+  reportType: one(reportTypes, {
+    fields: [aiTraining.reportTypeId],
+    references: [reportTypes.id],
   }),
 }));
 

@@ -99,8 +99,8 @@ export class ReportTypeRegistry {
   /**
    * Get workflow type for mobile app based on report type
    */
-  static getWorkflowType(reportType: ReportType): 'safety-survey' | 'photo-report' | 'site-description' {
-    return reportType.slug as 'safety-survey' | 'photo-report' | 'site-description';
+  static getWorkflowType(reportType: ReportType): 'safety-survey' | 'photo-report' | 'site-description' | 'asbestos-inventory' {
+    return reportType.slug as 'safety-survey' | 'photo-report' | 'site-description' | 'asbestos-inventory';
   }
 
   /**
@@ -136,6 +136,7 @@ export const REPORT_TYPE_SLUGS = {
   SAFETY_SURVEY: 'safety-survey',
   PHOTO_REPORT: 'photo-report',
   SITE_DESCRIPTION: 'site-description',
+  ASBESTOS_INVENTORY: 'asbestos-inventory',
 } as const;
 
 export type ReportTypeSlug = typeof REPORT_TYPE_SLUGS[keyof typeof REPORT_TYPE_SLUGS];

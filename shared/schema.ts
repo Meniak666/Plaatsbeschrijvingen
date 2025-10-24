@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, numeric, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, numeric, jsonb, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -46,7 +46,10 @@ export const contacts = pgTable("contacts", {
   phone: text("phone"),
   role: text("role"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  clientIdIdx: index("contacts_client_id_idx").on(table.clientId),
+  projectIdIdx: index("contacts_project_id_idx").on(table.projectId),
+}));
 
 export const contactsRelations = relations(contacts, ({ one, many }) => ({
   client: one(clients, {
@@ -78,7 +81,11 @@ export const projects = pgTable("projects", {
   vgpEnabled: boolean("vgp_enabled").default(false),
   vgpDate: timestamp("vgp_date"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  clientIdIdx: index("projects_client_id_idx").on(table.clientId),
+  startDateIdx: index("projects_start_date_idx").on(table.startDate),
+  endDateIdx: index("projects_end_date_idx").on(table.endDate),
+}));
 
 export const projectsRelations = relations(projects, ({ one, many }) => ({
   client: one(clients, {
@@ -114,7 +121,9 @@ export const templateChecks = pgTable("template_checks", {
   question: text("question").notNull(),
   weight: numeric("weight").default("1").notNull(),
   order: integer("order").notNull(),
-});
+}, (table) => ({
+  templateIdIdx: index("template_checks_template_id_idx").on(table.templateId),
+}));
 
 export const templateChecksRelations = relations(templateChecks, ({ one, many }) => ({
   template: one(surveyTemplates, {
@@ -131,7 +140,9 @@ export const templateSubjects = pgTable("template_subjects", {
   name: text("name").notNull(),
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  templateIdIdx: index("template_subjects_template_id_idx").on(table.templateId),
+}));
 
 export const templateSubjectsRelations = relations(templateSubjects, ({ one, many }) => ({
   template: one(surveyTemplates, {
@@ -151,7 +162,9 @@ export const templateSubsections = pgTable("template_subsections", {
   weightPercentage: integer("weight_percentage").default(0).notNull(),
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  subjectIdIdx: index("template_subsections_subject_id_idx").on(table.subjectId),
+}));
 
 export const templateSubsectionsRelations = relations(templateSubsections, ({ one, many }) => ({
   subject: one(templateSubjects, {
@@ -170,7 +183,9 @@ export const templateTexts = pgTable("template_texts", {
   weight: numeric("weight").default("1").notNull(),
   order: integer("order").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  subsectionIdIdx: index("template_texts_subsection_id_idx").on(table.subsectionId),
+}));
 
 export const templateTextsRelations = relations(templateTexts, ({ one }) => ({
   subsection: one(templateSubsections, {
@@ -192,7 +207,10 @@ export const surveySubsectionResponses = pgTable("survey_subsection_responses", 
   aiSuggestions: jsonb("ai_suggestions"), // Array of {text: string, selected: boolean} - AI-generated violation text
   customViolations: text("custom_violations").array(), // User-added custom violation text
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  surveyIdIdx: index("survey_subsection_responses_survey_id_idx").on(table.surveyId),
+  subsectionIdIdx: index("survey_subsection_responses_subsection_id_idx").on(table.subsectionId),
+}));
 
 export const surveySubsectionResponsesRelations = relations(surveySubsectionResponses, ({ one }) => ({
   survey: one(surveys, {
@@ -222,7 +240,13 @@ export const surveys = pgTable("surveys", {
   notes: text("notes"),
   aiLanguage: text("ai_language").default("nl").notNull(), // 'nl' (Dutch) or 'fr' (French) for AI suggestions
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  clientIdIdx: index("surveys_client_id_idx").on(table.clientId),
+  projectIdIdx: index("surveys_project_id_idx").on(table.projectId),
+  templateIdIdx: index("surveys_template_id_idx").on(table.templateId),
+  dateIdx: index("surveys_date_idx").on(table.date),
+  statusIdx: index("surveys_status_idx").on(table.status),
+}));
 
 export const surveysRelations = relations(surveys, ({ one, many }) => ({
   template: one(surveyTemplates, {
@@ -270,7 +294,11 @@ export const surveysV2 = pgTable("surveys_v2", {
   notes: text("notes"),
   status: text("status").default("completed").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  projectIdIdx: index("surveys_v2_project_id_idx").on(table.projectId),
+  clientIdIdx: index("surveys_v2_client_id_idx").on(table.clientId),
+  dateIdx: index("surveys_v2_date_idx").on(table.date),
+}));
 
 export const surveysV2Relations = relations(surveysV2, ({ one }) => ({
   client: one(clients, {
@@ -293,7 +321,10 @@ export const surveyResponses = pgTable("survey_responses", {
   photoUrls: text("photo_urls").array(),
   assignedContactId: varchar("assigned_contact_id").references(() => contacts.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  surveyIdIdx: index("survey_responses_survey_id_idx").on(table.surveyId),
+  checkIdIdx: index("survey_responses_check_id_idx").on(table.checkId),
+}));
 
 export const surveyResponsesRelations = relations(surveyResponses, ({ one }) => ({
   survey: one(surveys, {
@@ -316,7 +347,10 @@ export const surveyParties = pgTable("survey_parties", {
   surveyId: varchar("survey_id").references(() => surveys.id, { onDelete: "cascade" }).notNull(),
   contactId: varchar("contact_id").references(() => contacts.id, { onDelete: "cascade" }).notNull(),
   wasPresent: boolean("was_present").default(false).notNull(),
-});
+}, (table) => ({
+  surveyIdIdx: index("survey_parties_survey_id_idx").on(table.surveyId),
+  contactIdIdx: index("survey_parties_contact_id_idx").on(table.contactId),
+}));
 
 export const surveyPartiesRelations = relations(surveyParties, ({ one }) => ({
   survey: one(surveys, {
@@ -342,7 +376,12 @@ export const aiFeedback = pgTable("ai_feedback", {
   userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
   notes: text("notes"), // Optional notes about why the correction was made
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  surveyIdIdx: index("ai_feedback_survey_id_idx").on(table.surveyId),
+  subsectionIdIdx: index("ai_feedback_subsection_id_idx").on(table.subsectionId),
+  templateIdIdx: index("ai_feedback_template_id_idx").on(table.templateId),
+  userIdIdx: index("ai_feedback_user_id_idx").on(table.userId),
+}));
 
 export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
   survey: one(surveys, {
@@ -376,7 +415,9 @@ export const aiTraining = pgTable("ai_training", {
   language: text("language").default("nl").notNull(), // nl or fr
   createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  createdByIdx: index("ai_training_created_by_idx").on(table.createdBy),
+}));
 
 export const aiTrainingRelations = relations(aiTraining, ({ one }) => ({
   creator: one(users, {
@@ -407,7 +448,10 @@ export const documents = pgTable("documents", {
   url: text("url").notNull(),
   status: text("status").default("received").notNull(), // received, ok, nok
   uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  clientIdIdx: index("documents_client_id_idx").on(table.clientId),
+  projectIdIdx: index("documents_project_id_idx").on(table.projectId),
+}));
 
 export const documentsRelations = relations(documents, ({ one }) => ({
   client: one(clients, {
@@ -427,7 +471,10 @@ export const uploadLinks = pgTable("upload_links", {
   token: varchar("token").notNull().unique(),
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  clientIdIdx: index("upload_links_client_id_idx").on(table.clientId),
+  expiresAtIdx: index("upload_links_expires_at_idx").on(table.expiresAt),
+}));
 
 export const uploadLinksRelations = relations(uploadLinks, ({ one }) => ({
   client: one(clients, {
@@ -450,7 +497,14 @@ export const scheduledSurveys = pgTable("scheduled_surveys", {
   completedBy: text("completed_by"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  clientIdIdx: index("scheduled_surveys_client_id_idx").on(table.clientId),
+  projectIdIdx: index("scheduled_surveys_project_id_idx").on(table.projectId),
+  templateIdIdx: index("scheduled_surveys_template_id_idx").on(table.templateId),
+  scheduledDateIdx: index("scheduled_surveys_scheduled_date_idx").on(table.scheduledDate),
+  assignedUserIdIdx: index("scheduled_surveys_assigned_user_id_idx").on(table.assignedUserId),
+  statusIdx: index("scheduled_surveys_status_idx").on(table.status),
+}));
 
 export const scheduledSurveysRelations = relations(scheduledSurveys, ({ one }) => ({
   template: one(surveyTemplates, {
@@ -515,7 +569,9 @@ export const reportTemplateZones = pgTable("report_template_zones", {
   zoneKey: text("zone_key").notNull(), // Unique key for this template (e.g., "header", "executiveSummary")
   orderIndex: integer("order_index").notNull(), // Display order
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  templateIdIdx: index("report_template_zones_template_id_idx").on(table.templateId),
+}));
 
 export const reportTemplateZonesRelations = relations(reportTemplateZones, ({ one, many }) => ({
   template: one(reportTemplates, {
@@ -537,7 +593,9 @@ export const reportTemplateBlocks = pgTable("report_template_blocks", {
   content: jsonb("content"), // Block content (text, variable bindings, etc.)
   isLocked: boolean("is_locked").default(false).notNull(), // Prevent deletion/reordering
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  templateIdIdx: index("report_template_blocks_template_id_idx").on(table.templateId),
+}));
 
 export const reportTemplateBlocksRelations = relations(reportTemplateBlocks, ({ one }) => ({
   template: one(reportTemplates, {
@@ -559,7 +617,9 @@ export const reportAssets = pgTable("report_assets", {
   filename: text("filename").notNull(),
   metadata: jsonb("metadata"), // Width, height, file size, etc.
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  templateIdIdx: index("report_assets_template_id_idx").on(table.templateId),
+}));
 
 export const reportAssetsRelations = relations(reportAssets, ({ one }) => ({
   template: one(reportTemplates, {

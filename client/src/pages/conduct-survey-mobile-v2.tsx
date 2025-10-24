@@ -222,9 +222,11 @@ export default function ConductSurveyMobileV2() {
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { data: projects } = useQuery<Project[]>({
+  const { data: projectsResponse } = useQuery<{ data: Project[], total: number, page: number, limit: number, totalPages: number }>({
     queryKey: ["/api/projects"],
   });
+
+  const projects = projectsResponse?.data;
 
   const { data: contacts = [] } = useQuery<Contact[]>({
     queryKey: ["/api/projects", selectedProject, "contacts"],

@@ -413,6 +413,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Report Types
+  app.get("/api/report-types", requireAuth, async (_req, res) => {
+    try {
+      const reportTypes = await storage.getReportTypes();
+      res.json(reportTypes);
+    } catch (error) {
+      console.error("Failed to fetch report types:", error);
+      res.status(500).json({ error: "Failed to fetch report types" });
+    }
+  });
+
+  app.get("/api/report-types/:id", requireAuth, async (req, res) => {
+    try {
+      const reportType = await storage.getReportType(req.params.id);
+      if (!reportType) {
+        return res.status(404).json({ error: "Report type not found" });
+      }
+      res.json(reportType);
+    } catch (error) {
+      console.error("Failed to fetch report type:", error);
+      res.status(500).json({ error: "Failed to fetch report type" });
+    }
+  });
+
+  app.get("/api/report-types/slug/:slug", requireAuth, async (req, res) => {
+    try {
+      const reportType = await storage.getReportTypeBySlug(req.params.slug);
+      if (!reportType) {
+        return res.status(404).json({ error: "Report type not found" });
+      }
+      res.json(reportType);
+    } catch (error) {
+      console.error("Failed to fetch report type by slug:", error);
+      res.status(500).json({ error: "Failed to fetch report type" });
+    }
+  });
+
   // Clients
   app.get("/api/clients", async (_req, res) => {
     try {

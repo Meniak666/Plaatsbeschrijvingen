@@ -33,25 +33,34 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
-import type { ReportTemplate } from "@shared/schema";
+import type { ReportTemplate, ReportType } from "@shared/schema";
 import type { LucideIcon } from "lucide-react";
 import { BlockEditorWrapper } from "@/components/block-editors";
 import { BlockPreview } from "@/components/report-preview-blocks";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-// Block type icons and metadata
+// Block type icons and metadata with report type capabilities
 const BLOCK_TYPES: Array<{
   id: string;
   label: string;
   icon: LucideIcon;
   description: string;
+  requiresCapability?: string; // Report type capability required
 }> = [
   { id: "logo", label: "Logo", icon: Image, description: "Company or site logo" },
   { id: "companyInfo", label: "Company Info", icon: Building2, description: "Company details and contact" },
   { id: "reportHeader", label: "Report Header", icon: FileText, description: "Report title and metadata" },
   { id: "siteImage", label: "Site Image", icon: MapPin, description: "Project site photographs" },
-  { id: "contacts", label: "Contact List", icon: Users, description: "Project contact information" },
+  { id: "contacts", label: "Contact List", icon: Users, description: "Project contact information", requiresCapability: "requiresContacts" },
   { id: "text", label: "Text Block", icon: Type, description: "Custom text content" },
-  { id: "reportData", label: "Report Data", icon: BarChart3, description: "Survey results and scores" },
+  { id: "reportData", label: "Report Data", icon: BarChart3, description: "Survey results and scores", requiresCapability: "usesScoring" },
+  { id: "photoGallery", label: "Photo Gallery", icon: Image, description: "Grid of site photos with captions", requiresCapability: "hasPhotoGallery" },
 ];
 
 const ZONES = [
@@ -93,6 +102,27 @@ export default function ReportTemplateBuilder() {
     enabled: !!id,
   });
 
+  // Fetch report types
+  const { data: reportTypes = [] } = useQuery<ReportType[]>({
+    queryKey: ["/api/report-types"],
+  });
+
+  // Get the report type for this template
+  const templateReportType = reportTypes.find(rt => rt.id === template?.reportTypeId);
+
+  // Filter available blocks based on report type capabilities
+  const availableBlocks = useMemo(() => {
+    if (!templateReportType) return BLOCK_TYPES; // Show all if no report type selected
+    
+    return BLOCK_TYPES.filter(blockType => {
+      if (!blockType.requiresCapability) return true; // Block available for all types
+      
+      // Check if the report type has the required capability
+      const capability = blockType.requiresCapability as keyof ReportType;
+      return templateReportType[capability] === true;
+    });
+  }, [templateReportType]);
+
   // Fetch sample data for live preview
   const { data: sampleData } = useQuery({
     queryKey: ["/api/report-templates/sample-data"],
@@ -102,13 +132,6 @@ export default function ReportTemplateBuilder() {
         throw new Error("Failed to load sample data");
       }
       return response.json();
-    },
-    onError: () => {
-      toast({
-        title: "Preview Error",
-        description: "Failed to load sample data for preview",
-        variant: "destructive",
-      });
     },
   });
 
@@ -184,6 +207,30 @@ export default function ReportTemplateBuilder() {
         description: "Block has been removed from the template",
       });
       setSelectedBlock(null);
+    },
+  });
+
+  // Update template report type mutation
+  const updateReportTypeMutation = useMutation({
+    mutationFn: async (reportTypeId: string) => {
+      const response = await apiRequest("PATCH", `/api/report-templates/${id}`, {
+        reportTypeId,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates", id] });
+      toast({
+        title: "Report Type Updated",
+        description: "Template report type has been changed. Block palette updated accordingly.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update Failed",
+        description: "Failed to update report type",
+        variant: "destructive",
+      });
     },
   });
 
@@ -285,6 +332,45 @@ export default function ReportTemplateBuilder() {
             {template.description && (
               <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
             )}
+            
+            {/* Report Type Selector */}
+            <div className="mt-3">
+              <label className="text-xs text-muted-foreground mb-2 block">Report Type</label>
+              <Select
+                value={template.reportTypeId || ""}
+                onValueChange={(value) => updateReportTypeMutation.mutate(value)}
+                disabled={updateReportTypeMutation.isPending}
+              >
+                <SelectTrigger className="w-full" data-testid="select-report-type">
+                  <SelectValue placeholder="Select report type..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {reportTypes.map((type) => (
+                    <SelectItem key={type.id} value={type.id} data-testid={`report-type-option-${type.slug}`}>
+                      <div className="flex flex-col">
+                        <span className="font-medium">{type.displayName}</span>
+                        {type.description && (
+                          <span className="text-xs text-muted-foreground">{type.description}</span>
+                        )}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {!template.reportTypeId && (
+                <p className="text-xs text-amber-600 dark:text-amber-500 mt-1">
+                  ⚠️ No report type selected. Please select one to filter available blocks.
+                </p>
+              )}
+              {templateReportType && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {templateReportType.usesScoring && <Badge variant="outline" className="text-xs">Scoring</Badge>}
+                  {templateReportType.requiresContacts && <Badge variant="outline" className="text-xs">Contacts</Badge>}
+                  {templateReportType.hasPhotoGallery && <Badge variant="outline" className="text-xs">Photos</Badge>}
+                  {templateReportType.requiresAIAnalysis && <Badge variant="outline" className="text-xs">AI</Badge>}
+                </div>
+              )}
+            </div>
           </div>
 
           <Separator />
@@ -293,10 +379,13 @@ export default function ReportTemplateBuilder() {
           <div>
             <h3 className="text-sm font-semibold mb-4">{t("reportTemplates.builder.blockPalette")}</h3>
             <p className="text-xs text-muted-foreground mb-3">
-              Click a block to add it to a zone
+              {availableBlocks.length < BLOCK_TYPES.length 
+                ? `${availableBlocks.length} blocks available for ${templateReportType?.displayName || 'this report type'}`
+                : 'Click a block to add it to a zone'
+              }
             </p>
             <div className="space-y-2">
-              {BLOCK_TYPES.map((blockType) => {
+              {availableBlocks.map((blockType) => {
                 const Icon = blockType.icon;
                 return (
                   <Card 
@@ -373,7 +462,7 @@ export default function ReportTemplateBuilder() {
                       </CardDescription>
                     </div>
                     <div className="flex gap-2">
-                      {BLOCK_TYPES.map((blockType) => {
+                      {availableBlocks.map((blockType) => {
                         const Icon = blockType.icon;
                         return (
                           <Button

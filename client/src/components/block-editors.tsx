@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -1237,6 +1238,140 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
   );
 }
 
+// Photo Gallery Block Editor
+const photoGallerySettingsSchema = z.object({
+  title: z.string().optional(),
+  columns: z.number().min(1).max(4).default(3),
+  showCaptions: z.boolean().default(true),
+  showSubsections: z.boolean().default(true),
+});
+
+export function PhotoGalleryBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(photoGallerySettingsSchema),
+    defaultValues: {
+      title: block.settings?.title || "Photo Gallery",
+      columns: block.settings?.columns || 3,
+      showCaptions: block.settings?.showCaptions !== false,
+      showSubsections: block.settings?.showSubsections !== false,
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof photoGallerySettingsSchema>) => {
+    onUpdate(block.id, data, {});
+  };
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          Configure how the photo gallery appears in the report. Photos are automatically pulled from survey data.
+        </p>
+
+        <FormField
+          control={form.control}
+          name="title"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Gallery Title</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="Photo Gallery" data-testid="input-gallery-title" />
+              </FormControl>
+              <FormDescription>
+                Leave empty to hide the title
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="columns"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Number of Columns</FormLabel>
+              <Select onValueChange={(value) => field.onChange(parseInt(value))} defaultValue={field.value?.toString()}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-gallery-columns">
+                    <SelectValue placeholder="Select columns" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="1">1 Column</SelectItem>
+                  <SelectItem value="2">2 Columns</SelectItem>
+                  <SelectItem value="3">3 Columns</SelectItem>
+                  <SelectItem value="4">4 Columns</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                How many photos to display per row
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="showCaptions"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+              <div className="space-y-0.5">
+                <FormLabel>Show Photo Captions</FormLabel>
+                <FormDescription>
+                  Display caption text below each photo
+                </FormDescription>
+              </div>
+              <FormControl>
+                <Switch
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="switch-show-captions"
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="showSubsections"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+              <div className="space-y-0.5">
+                <FormLabel>Show Subsection Names</FormLabel>
+                <FormDescription>
+                  Display the subsection/category for each photo
+                </FormDescription>
+              </div>
+              <FormControl>
+                <Switch
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="switch-show-subsections"
+                />
+              </FormControl>
+            </FormItem>
+          )}
+        />
+
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
+
+        <Button 
+          type="submit" 
+          disabled={isPending} 
+          data-testid="button-save-photo-gallery"
+        >
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
 // Main Block Editor Component
 interface BlockEditorWrapperProps {
   block: Block | null;
@@ -1274,6 +1409,8 @@ export function BlockEditorWrapper({ block, onUpdate, isPending, allowedVariable
       return <SiteImageBlockEditor {...editorProps} />;
     case "contacts":
       return <ContactsBlockEditor {...editorProps} />;
+    case "photoGallery":
+      return <PhotoGalleryBlockEditor {...editorProps} />;
     case "reportData":
       return <ReportDataBlockEditor {...editorProps} />;
     default:

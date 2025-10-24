@@ -1,4 +1,4 @@
-import { Building2, Mail, Phone, Globe, MapPin } from 'lucide-react';
+import { Building2, Mail, Phone, Globe, MapPin, Image } from 'lucide-react';
 import { substituteVariables } from '@shared/variable-substitution';
 import { ReportDataContext } from '@shared/report-variables';
 
@@ -580,6 +580,65 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
   );
 }
 
+export function PhotoGalleryBlockPreview({ block, reportData }: BlockPreviewProps) {
+  const settings = block.settings || {};
+  const photos = reportData?.photos || [];
+  
+  if (photos.length === 0) {
+    return (
+      <div className="flex items-center justify-center bg-muted/30 rounded-md h-48">
+        <div className="text-center">
+          <Image className="w-16 h-16 text-muted-foreground mx-auto mb-2" />
+          <p className="text-sm text-muted-foreground">No photos available</p>
+        </div>
+      </div>
+    );
+  }
+  
+  const columns = settings.columns || 3;
+  const showCaptions = settings.showCaptions !== false;
+  const showSubsections = settings.showSubsections !== false;
+  const title = settings.title || 'Photo Gallery';
+  
+  const getGridCols = () => {
+    switch (columns) {
+      case 1: return 'grid-cols-1';
+      case 2: return 'grid-cols-2';
+      case 3: return 'grid-cols-3';
+      case 4: return 'grid-cols-4';
+      default: return 'grid-cols-3';
+    }
+  };
+  
+  return (
+    <div className="space-y-3">
+      {title && <h3 className="font-bold text-lg">{title}</h3>}
+      <div className={`grid ${getGridCols()} gap-4`}>
+        {photos.map((photo: any, idx: number) => (
+          <div key={idx} className="space-y-2">
+            <img 
+              src={photo.url} 
+              alt={photo.caption || 'Site photo'}
+              className="w-full h-auto rounded-md object-cover"
+              style={{ aspectRatio: '4/3' }}
+            />
+            {showCaptions && photo.caption && (
+              <p className="text-xs text-muted-foreground text-center">
+                {photo.caption}
+              </p>
+            )}
+            {showSubsections && photo.subsectionName && (
+              <p className="text-xs text-muted-foreground/70 text-center italic">
+                {photo.subsectionName}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function BlockPreview({ block, reportData }: BlockPreviewProps) {
   switch (block.type) {
     case 'logo':
@@ -594,6 +653,8 @@ export function BlockPreview({ block, reportData }: BlockPreviewProps) {
       return <SiteImageBlockPreview block={block} reportData={reportData} />;
     case 'contacts':
       return <ContactsBlockPreview block={block} reportData={reportData} />;
+    case 'photoGallery':
+      return <PhotoGalleryBlockPreview block={block} reportData={reportData} />;
     case 'reportData':
       return <ReportDataBlockPreview block={block} reportData={reportData} />;
     default:

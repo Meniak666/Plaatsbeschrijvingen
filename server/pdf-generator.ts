@@ -356,6 +356,34 @@ function generateReportHTML(report: GeneratedReport): string {
           <p style="font-size: 12px;">Survey responses and analysis would appear here</p>
         </div>`;
       
+      case 'photoGallery':
+        if (!Array.isArray(report.data.photos) || report.data.photos.length === 0) {
+          return '<div class="block-photo-gallery"><p style="font-size: 12px; color: #666;">No photos available</p></div>';
+        }
+        
+        const columns = settings.columns || 3;
+        const showCaptions = settings.showCaptions !== false;
+        const showSubsections = settings.showSubsections !== false;
+        const galleryTitle = settings.title || (surveyLanguage === 'nl' ? 'Foto Gallerij' : surveyLanguage === 'fr' ? 'Galerie de photos' : 'Photo Gallery');
+        
+        const photosHTML = report.data.photos.map((photo: any) => {
+          const absolutePhotoUrl = makeAbsoluteUrl(photo.url);
+          return `
+            <div style="break-inside: avoid; margin-bottom: 1rem;">
+              <img src="${absolutePhotoUrl}" alt="${photo.caption || 'Site photo'}" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
+              ${showCaptions && photo.caption ? `<p style="margin-top: 0.5rem; font-size: 11px; color: #666; text-align: center;">${photo.caption}</p>` : ''}
+              ${showSubsections && photo.subsectionName ? `<p style="margin-top: 0.25rem; font-size: 10px; color: #999; text-align: center; font-style: italic;">${photo.subsectionName}</p>` : ''}
+            </div>
+          `;
+        }).join('');
+        
+        return `<div class="block-photo-gallery">
+          ${galleryTitle ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${galleryTitle}</h3>` : ''}
+          <div style="display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 1rem;">
+            ${photosHTML}
+          </div>
+        </div>`;
+      
       default:
         return `<div class="block-unknown">Unknown block type: ${block.type}</div>`;
     }

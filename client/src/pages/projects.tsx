@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar, Users, CalendarClock, FolderOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -38,7 +38,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate } from "@shared/schema";
+import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate, type ReportType } from "@shared/schema";
+import { Badge } from "@/components/ui/badge";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,6 +65,7 @@ type Project = {
   startDate: Date | null;
   endDate: Date | null;
   clientId: string;
+  reportTypeId: string | null;
   scheduleType: string | null;
   scheduleCount: number | null;
   vgpEnabled: boolean | null;
@@ -94,6 +96,10 @@ export default function Projects() {
     queryKey: ["/api/clients"],
   });
 
+  const { data: reportTypes } = useQuery<ReportType[]>({
+    queryKey: ["/api/report-types"],
+  });
+
   const form = useForm<InsertProject>({
     resolver: zodResolver(insertProjectSchema),
     defaultValues: {
@@ -104,6 +110,7 @@ export default function Projects() {
       startDate: undefined,
       endDate: undefined,
       clientId: "",
+      reportTypeId: undefined,
       scheduleType: "none",
       scheduleCount: undefined,
       vgpEnabled: false,
@@ -113,6 +120,28 @@ export default function Projects() {
 
   const scheduleType = form.watch("scheduleType");
   const vgpEnabled = form.watch("vgpEnabled");
+  const selectedClientId = form.watch("clientId");
+
+  // Auto-fill reportTypeId from client's default when creating new project
+  useEffect(() => {
+    // Only auto-fill when creating a new project (not editing)
+    if (!editingProject && selectedClientId && clients && reportTypes) {
+      const selectedClient = clients.find(c => c.id === selectedClientId);
+      
+      // Check if user has manually changed the reportTypeId field
+      const isReportTypeFieldDirty = form.formState.dirtyFields.reportTypeId;
+      
+      // Only auto-fill if:
+      // 1. Client has a default reportTypeId
+      // 2. User hasn't manually changed the reportTypeId field
+      if (selectedClient?.reportTypeId && !isReportTypeFieldDirty) {
+        form.setValue("reportTypeId", selectedClient.reportTypeId);
+      } else if (!selectedClient?.reportTypeId && !isReportTypeFieldDirty) {
+        // Clear reportTypeId if client doesn't have a default and user hasn't manually set it
+        form.setValue("reportTypeId", undefined);
+      }
+    }
+  }, [selectedClientId, clients, reportTypes, editingProject, form]);
 
   const createMutation = useMutation({
     mutationFn: (data: InsertProject) => apiRequest("POST", "/api/projects", data),
@@ -235,6 +264,7 @@ export default function Projects() {
       startDate: project.startDate ? new Date(project.startDate) : undefined,
       endDate: project.endDate ? new Date(project.endDate) : undefined,
       clientId: project.clientId,
+      reportTypeId: project.reportTypeId || undefined,
       scheduleType: project.scheduleType || "none",
       scheduleCount: project.scheduleCount || undefined,
       vgpEnabled: project.vgpEnabled || false,
@@ -340,6 +370,59 @@ export default function Projects() {
                         <FormMessage />
                       </FormItem>
                     )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="reportTypeId"
+                    render={({ field }) => {
+                      const selectedType = reportTypes?.find(rt => rt.id === field.value);
+                      const selectedClient = clients?.find(c => c.id === selectedClientId);
+                      const clientDefaultType = reportTypes?.find(rt => rt.id === selectedClient?.reportTypeId);
+                      
+                      return (
+                        <FormItem>
+                          <FormLabel>Report Type</FormLabel>
+                          <Select
+                            onValueChange={(value) => field.onChange(value || undefined)}
+                            value={field.value || undefined}
+                          >
+                            <FormControl>
+                              <SelectTrigger data-testid="select-project-report-type">
+                                <SelectValue placeholder={
+                                  clientDefaultType 
+                                    ? `Inherits from client: ${clientDefaultType.displayName}` 
+                                    : "Select report type (optional)"
+                                } />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {reportTypes?.map((type) => (
+                                <SelectItem key={type.id} value={type.id} data-testid={`project-report-type-${type.slug}`}>
+                                  <div className="flex flex-col">
+                                    <span className="font-medium">{type.displayName}</span>
+                                    {type.description && (
+                                      <span className="text-xs text-muted-foreground">{type.description}</span>
+                                    )}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {selectedType && (
+                            <div className="flex flex-wrap gap-1 mt-2">
+                              {selectedType.usesScoring && <Badge variant="outline" className="text-xs" data-testid="badge-scoring">Scoring</Badge>}
+                              {selectedType.requiresContacts && <Badge variant="outline" className="text-xs" data-testid="badge-contacts">Contacts</Badge>}
+                              {selectedType.hasPhotoGallery && <Badge variant="outline" className="text-xs" data-testid="badge-photos">Photos</Badge>}
+                              {selectedType.requiresAIAnalysis && <Badge variant="outline" className="text-xs" data-testid="badge-ai">AI</Badge>}
+                              {selectedType.allowsScheduling && <Badge variant="outline" className="text-xs" data-testid="badge-scheduling">Scheduling</Badge>}
+                              {selectedType.requiresProject && <Badge variant="outline" className="text-xs" data-testid="badge-project">Requires Project</Badge>}
+                            </div>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
                   />
 
                   <FormField
@@ -725,6 +808,25 @@ export default function Projects() {
                       </p>
                     )}
                   </div>
+                  
+                  {/* Report Type Indicator */}
+                  {project.reportTypeId && (() => {
+                    const projectReportType = reportTypes?.find(rt => rt.id === project.reportTypeId);
+                    return projectReportType && (
+                      <div className="pt-2 border-t">
+                        <div className="text-xs text-muted-foreground mb-1">Report Type:</div>
+                        <div className="font-medium text-xs mb-1">{projectReportType.displayName}</div>
+                        <div className="flex flex-wrap gap-1">
+                          {projectReportType.usesScoring && <Badge variant="outline" className="text-xs" data-testid={`badge-scoring-${project.id}`}>Scoring</Badge>}
+                          {projectReportType.requiresContacts && <Badge variant="outline" className="text-xs" data-testid={`badge-contacts-${project.id}`}>Contacts</Badge>}
+                          {projectReportType.hasPhotoGallery && <Badge variant="outline" className="text-xs" data-testid={`badge-photos-${project.id}`}>Photos</Badge>}
+                          {projectReportType.requiresAIAnalysis && <Badge variant="outline" className="text-xs" data-testid={`badge-ai-${project.id}`}>AI</Badge>}
+                          {projectReportType.allowsScheduling && <Badge variant="outline" className="text-xs" data-testid={`badge-scheduling-${project.id}`}>Scheduling</Badge>}
+                          {projectReportType.requiresProject && <Badge variant="outline" className="text-xs" data-testid={`badge-project-${project.id}`}>Requires Project</Badge>}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   
                   {/* Project Action Buttons */}
                   <div className="grid grid-cols-2 gap-2 mt-4 pt-4 border-t">

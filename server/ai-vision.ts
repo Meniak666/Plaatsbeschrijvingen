@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { storage } from "./storage";
+import { REPORT_TYPE_SLUGS } from "./report-type-registry";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY!,
@@ -12,8 +13,8 @@ export interface SafetyViolation {
   severity: "low" | "medium" | "high" | "critical";
   confidence: number;
   suggestedText?: string;
-  solution?: string; // Solution for violations, explanation for good practices
-  isPositive?: boolean; // True for good practices, false/undefined for violations
+  solution?: string;
+  isPositive?: boolean;
 }
 
 export interface ViolationAnalysisResult {
@@ -22,23 +23,49 @@ export interface ViolationAnalysisResult {
   hasViolations: boolean;
 }
 
-export async function analyzeSafetyPhoto(
-  imageBase64: string,
-  subsectionName?: string,
-  language: 'nl' | 'fr' = 'nl'
-): Promise<ViolationAnalysisResult> {
-  try {
-    // Fetch AI training examples to teach the AI
-    const trainingExamples = await storage.getAiTraining({ 
-      language, 
-      limit: 20 // Get up to 20 most recent examples
-    });
-
-    const languageInstructions = language === 'nl' 
-      ? 'Provide all text in Dutch (Nederlands). Use clear, professional safety terminology.'
-      : 'Provide all text in French (Français). Use clear, professional safety terminology.';
-
-    const categoryTranslations = language === 'nl' ? {
+/**
+ * Get categories for a specific report type in the requested language
+ */
+function getCategoriesForReportType(reportTypeSlug: string, language: 'nl' | 'fr'): Record<string, string> {
+  if (reportTypeSlug === REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY) {
+    return language === 'nl' ? {
+      'Roofing': 'Dakbedekking',
+      'Insulation': 'Isolatie',
+      'Floor Materials': 'Vloermaterialen',
+      'Ceiling': 'Plafond',
+      'Cement Products': 'Cementproducten',
+      'Pipes': 'Leidingen',
+      'Other': 'Overige'
+    } : {
+      'Roofing': 'Couverture',
+      'Insulation': 'Isolation',
+      'Floor Materials': 'Matériaux de Sol',
+      'Ceiling': 'Plafond',
+      'Cement Products': 'Produits en Ciment',
+      'Pipes': 'Tuyaux',
+      'Other': 'Autre'
+    };
+  } else if (reportTypeSlug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION) {
+    return language === 'nl' ? {
+      'Building Materials': 'Bouwmaterialen',
+      'Construction Phase': 'Bouwfase',
+      'Site Conditions': 'Terreincondities',
+      'Structural Elements': 'Structurele Elementen',
+      'Architectural Features': 'Architectonische Kenmerken',
+      'Equipment': 'Gereedschap',
+      'Other': 'Overige'
+    } : {
+      'Building Materials': 'Matériaux de Construction',
+      'Construction Phase': 'Phase de Construction',
+      'Site Conditions': 'Conditions du Site',
+      'Structural Elements': 'Éléments Structurels',
+      'Architectural Features': 'Caractéristiques Architecturales',
+      'Equipment': 'Équipement',
+      'Other': 'Autre'
+    };
+  } else {
+    // Safety Survey (default)
+    return language === 'nl' ? {
       'PPE': 'Persoonlijke Beschermingsmiddelen',
       'Fall Hazard': 'Valgevaar',
       'Trench Safety': 'Sleufveiligheid',
@@ -57,30 +84,160 @@ export async function analyzeSafetyPhoto(
       'Fire Safety': 'Sécurité Incendie',
       'Other': 'Autre'
     };
-    
-    const translatedCategories = Object.values(categoryTranslations).join('" | "');
+  }
+}
 
-    // Build learned examples section
-    let learnedExamplesSection = '';
-    if (trainingExamples.length > 0) {
-      const violations = trainingExamples.filter(ex => !ex.isGoodPractice);
-      const goodPractices = trainingExamples.filter(ex => ex.isGoodPractice);
-      
-      learnedExamplesSection = `
-LEARNED EXAMPLES (Reference these when analyzing):
-${violations.length > 0 ? `
-Common VIOLATIONS we've identified in the past:
-${violations.map(ex => `- [${ex.category}] ${ex.description}${ex.severity ? ` (Severity: ${ex.severity})` : ''}`).join('\n')}
-` : ''}
-${goodPractices.length > 0 ? `
-Common GOOD PRACTICES we've identified in the past:
-${goodPractices.map(ex => `- [${ex.category}] ${ex.description}`).join('\n')}
-` : ''}
-Use these learned examples as reference points when analyzing the current photo. If you see similar situations, describe them using similar language and categorization. The learned examples help you understand what we consider important to flag.
-`;
+/**
+ * Build the AI prompt based on report type
+ */
+function buildPromptForReportType(
+  reportTypeSlug: string,
+  language: 'nl' | 'fr',
+  subsectionName: string | undefined,
+  learnedExamplesSection: string,
+  translatedCategories: string
+): string {
+  const languageInstructions = language === 'nl' 
+    ? 'Provide all text in Dutch (Nederlands). Use clear, professional terminology.'
+    : 'Provide all text in French (Français). Use clear, professional terminology.';
+
+  if (reportTypeSlug === REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY) {
+    return `You are an asbestos detection AI specialized in identifying potentially asbestos-containing materials (ACMs).
+
+${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
+${learnedExamplesSection}
+
+ASBESTOS DETECTION FOCUS:
+Analyze the photo for materials that may contain asbestos. Look for:
+
+ROOFING MATERIALS:
+- Corrugated cement sheets (golfplaten/eterniet)
+- Flat cement roof panels
+- Ridge tiles and flashing
+- Shingles manufactured before 2000
+
+INSULATION:
+- Pipe wrap and lagging
+- Boiler insulation
+- Spray-on insulation
+- Loose-fill insulation
+
+FLOOR MATERIALS:
+- Vinyl floor tiles (especially 9x9 inch or 12x12 inch)
+- Sheet vinyl flooring
+- Adhesives and mastics
+- Backing materials
+
+CEILING & WALLS:
+- Ceiling tiles and panels
+- Textured coatings ("popcorn" ceilings)
+- Wall panels and boards
+
+CEMENT PRODUCTS:
+- Cement boards and sheets
+- Cement pipes and conduits
+- Cement cladding
+
+Compare observed materials with learned examples from past laboratory-confirmed asbestos findings. If materials resemble previously confirmed ACMs, mention this in your analysis.
+
+IMPORTANT: ${languageInstructions}
+
+Return your analysis as a JSON object with this structure:
+{
+  "violations": [
+    {
+      "category": "${translatedCategories}",
+      "description": "Detailed description (2-4 sentences) in ${language === 'nl' ? 'Dutch' : 'French'} of the observed material, its characteristics (color, texture, age indicators), and why it may contain asbestos. Reference similar materials from learned examples if applicable.",
+      "severity": "low" | "medium" | "high" | "critical",
+      "confidence": 0.0-1.0,
+      "suggestedText": "Brief report text in ${language === 'nl' ? 'Dutch' : 'French'}",
+      "solution": "Recommended action: laboratory testing, safe handling procedures, or removal guidelines (1-2 sentences) in ${language === 'nl' ? 'Dutch' : 'French'}",
+      "isPositive": false
     }
+  ],
+  "summary": "Overall summary of potential asbestos findings in ${language === 'nl' ? 'Dutch' : 'French'}",
+  "hasViolations": true/false
+}
 
-    const prompt = `You are a construction safety inspector AI. Analyze this photo for BOTH safety violations AND good safety practices.
+CONFIDENCE LEVELS:
+- 0.9-1.0: Material closely matches known ACM characteristics and learned examples
+- 0.7-0.9: Material has typical ACM indicators (age, appearance, type)
+- 0.5-0.7: Material is suspicious but requires expert assessment
+- <0.5: Low suspicion, mention only if other factors suggest ACM presence
+
+Be specific about material characteristics. Only flag materials with clear indicators of potential asbestos content.`;
+
+  } else if (reportTypeSlug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION) {
+    return `You are a construction site documentation AI. Provide objective, factual descriptions of what you observe.
+
+${subsectionName ? `Context: This photo is for the "${subsectionName}" documentation section.` : ""}
+${learnedExamplesSection}
+
+SITE DOCUMENTATION FOCUS:
+Analyze the photo objectively and document:
+
+BUILDING MATERIALS:
+- Primary materials used (brick, concrete, wood, steel, glass)
+- Material condition and quality
+- Notable material combinations
+
+CONSTRUCTION PHASE:
+- Current stage (foundation, framing, finishing, completed)
+- Work in progress
+- Installation methods visible
+
+SITE CONDITIONS:
+- Weather impact (wet, dry, seasonal factors)
+- Soil type and ground conditions
+- Access routes and site layout
+- Surrounding environment
+
+STRUCTURAL ELEMENTS:
+- Framing systems
+- Support structures
+- Foundations and footings
+- Load-bearing elements
+
+ARCHITECTURAL FEATURES:
+- Design elements
+- Building systems (HVAC, electrical, plumbing)
+- Finishing details
+- Unique characteristics
+
+IMPORTANT: ${languageInstructions}
+Be purely descriptive - no safety judgments, no violations. Document what you observe objectively.
+
+Return your analysis as a JSON object with this structure:
+{
+  "violations": [
+    {
+      "category": "${translatedCategories}",
+      "description": "Objective description (2-4 sentences) in ${language === 'nl' ? 'Dutch' : 'French'} of what is observed in the photo - materials, phase, conditions, or features",
+      "severity": "low",
+      "confidence": 0.0-1.0,
+      "suggestedText": "Brief documentation text in ${language === 'nl' ? 'Dutch' : 'French'}",
+      "solution": "Context or additional notes about this observation (1-2 sentences) in ${language === 'nl' ? 'Dutch' : 'French'}",
+      "isPositive": true
+    }
+  ],
+  "summary": "Overall site description summary in ${language === 'nl' ? 'Dutch' : 'French'}",
+  "hasViolations": false
+}
+
+All findings should have isPositive: true (these are observations, not violations). Use severity: "low" for all findings.
+
+DESCRIPTION GUIDELINES:
+- Be factual and precise
+- Include measurements or quantities when visible
+- Note material conditions
+- Describe installation methods
+- Reference learned examples for consistency
+
+Provide comprehensive documentation. All findings are positive observations.`;
+
+  } else {
+    // Safety Survey (default)
+    return `You are a construction safety inspector AI. Analyze this photo for BOTH safety violations AND good safety practices.
 
 ${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
 ${learnedExamplesSection}
@@ -138,6 +295,59 @@ IMPORTANT - TEXT VARIATION: Vary your wording each time while keeping the same p
 - Mix description styles: direct observations, contextual descriptions, detailed explanations
 
 Be specific and detailed. Only flag clear findings with high confidence.`;
+  }
+}
+
+export async function analyzeSafetyPhoto(
+  imageBase64: string,
+  reportTypeId: string,
+  subsectionName?: string,
+  language: 'nl' | 'fr' = 'nl'
+): Promise<ViolationAnalysisResult> {
+  try {
+    // Fetch the report type to get its slug
+    const reportType = await storage.getReportType(reportTypeId);
+    if (!reportType) {
+      throw new Error(`Report type not found: ${reportTypeId}`);
+    }
+
+    // Fetch AI training examples filtered by report type and language
+    const trainingExamples = await storage.getAiTraining({ 
+      reportTypeId,
+      language, 
+      limit: 20
+    });
+
+    const categoryTranslations = getCategoriesForReportType(reportType.slug, language);
+    const translatedCategories = Object.values(categoryTranslations).join('" | "');
+
+    // Build learned examples section
+    let learnedExamplesSection = '';
+    if (trainingExamples.length > 0) {
+      const violations = trainingExamples.filter(ex => !ex.isGoodPractice);
+      const goodPractices = trainingExamples.filter(ex => ex.isGoodPractice);
+      
+      learnedExamplesSection = `
+LEARNED EXAMPLES (Reference these when analyzing):
+${violations.length > 0 ? `
+Common ${reportType.slug === REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY ? 'CONFIRMED ASBESTOS MATERIALS' : reportType.slug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION ? 'OBSERVATIONS' : 'VIOLATIONS'} we've identified in the past:
+${violations.map(ex => `- [${ex.category}] ${ex.description}${ex.severity ? ` (Severity: ${ex.severity})` : ''}`).join('\n')}
+` : ''}
+${goodPractices.length > 0 ? `
+Common ${reportType.slug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION ? 'DOCUMENTED FEATURES' : 'GOOD PRACTICES'} we've identified in the past:
+${goodPractices.map(ex => `- [${ex.category}] ${ex.description}`).join('\n')}
+` : ''}
+Use these learned examples as reference points when analyzing the current photo. If you see similar situations, describe them using similar language and categorization. The learned examples help you understand what we consider important to flag.
+`;
+    }
+
+    const prompt = buildPromptForReportType(
+      reportType.slug,
+      language,
+      subsectionName,
+      learnedExamplesSection,
+      translatedCategories
+    );
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o",

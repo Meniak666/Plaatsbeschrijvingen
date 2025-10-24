@@ -1062,9 +1062,17 @@ export default function ConductSurveyMobileV2() {
         }
       }
       
+      // Get report type ID from project
+      const selectedProjectData = projects?.find(p => p.id === selectedProject);
+      const projectReportTypeId = (selectedProjectData as any)?.reportTypeId;
+      if (!projectReportTypeId) {
+        throw new Error("Project must have a report type assigned");
+      }
+
       // Analyze with AI
       const response = await apiRequest("POST", "/api/ai/analyze-photo", {
         imageBase64: base64,
+        reportTypeId: projectReportTypeId,
         subsectionName: `Site Photo ${photoIndex + 1}`,
         language: lang,
       });

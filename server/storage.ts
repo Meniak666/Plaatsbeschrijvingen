@@ -235,7 +235,7 @@ export interface IStorage {
   
   // AI Training - Manually added examples to teach the AI
   createAiTraining(training: InsertAiTraining): Promise<AiTraining>;
-  getAiTraining(filters?: { category?: string; isGoodPractice?: boolean; language?: string; limit?: number }): Promise<AiTraining[]>;
+  getAiTraining(filters?: { reportTypeId?: string; category?: string; isGoodPractice?: boolean; language?: string; limit?: number }): Promise<AiTraining[]>;
   deleteAiTraining(id: string): Promise<void>;
   
   // Report Types
@@ -1196,6 +1196,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAiTraining(filters?: { 
+    reportTypeId?: string;
     category?: string; 
     isGoodPractice?: boolean; 
     language?: string; 
@@ -1210,6 +1211,9 @@ export class DatabaseStorage implements IStorage {
     }
     
     const conditions = [];
+    if (filters.reportTypeId) {
+      conditions.push(eq(aiTraining.reportTypeId, filters.reportTypeId));
+    }
     if (filters.category) {
       conditions.push(eq(aiTraining.category, filters.category));
     }

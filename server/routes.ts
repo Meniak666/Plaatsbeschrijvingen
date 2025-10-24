@@ -1651,17 +1651,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Vision Analysis for Safety Photos
   app.post("/api/ai/analyze-photo", async (req, res) => {
     try {
-      const { imageBase64, subsectionName, language } = req.body;
+      const { imageBase64, reportTypeId, subsectionName, language } = req.body;
       
       if (!imageBase64) {
         return res.status(400).json({ error: "Image data is required" });
       }
+
+      if (!reportTypeId) {
+        return res.status(400).json({ error: "Report type ID is required" });
+      }
       
       const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
       
-      console.log("[AI VISION] Analyzing photo", subsectionName ? `for ${subsectionName}` : "", `(language: ${aiLanguage})`);
+      console.log("[AI VISION] Analyzing photo", subsectionName ? `for ${subsectionName}` : "", `(reportType: ${reportTypeId}, language: ${aiLanguage})`);
       
-      const result = await analyzeSafetyPhoto(imageBase64, subsectionName, aiLanguage);
+      const result = await analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage);
       
       console.log("[AI VISION] Analysis complete:", {
         hasViolations: result.hasViolations,

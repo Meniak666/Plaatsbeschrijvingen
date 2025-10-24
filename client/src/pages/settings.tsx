@@ -446,15 +446,16 @@ export default function Settings() {
           </CardContent>
         </Card>
 
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>{editingUser ? t('settings.users.editUser') : t('settings.users.addNewUser')}</DialogTitle>
             <DialogDescription>
               {editingUser ? t('settings.users.editUserDescription') : t('settings.users.addUserDescription')}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col overflow-hidden flex-1">
+            <div className="overflow-y-auto flex-1 space-y-6 pr-2 -mr-2">
+              <div className="space-y-4">
               <div>
                 <Label htmlFor="email">{t('common.email')}</Label>
                 <Input
@@ -517,10 +518,11 @@ export default function Settings() {
                     />
                   </div>
                 ))}
+                </div>
               </div>
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="mt-4 flex-shrink-0">
               <Button type="button" variant="outline" onClick={handleCloseDialog} data-testid="button-cancel">
                 {t('common.cancel')}
               </Button>

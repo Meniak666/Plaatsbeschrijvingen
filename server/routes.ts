@@ -1950,6 +1950,298 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==================== Report Items Endpoints ====================
+  
+  // Get all report items for a survey
+  app.get("/api/surveys-v2/:surveyId/items", async (req, res) => {
+    try {
+      const items = await storage.getReportItems(req.params.surveyId);
+      res.json(items);
+    } catch (error) {
+      console.error("[REPORT ITEMS] Failed to get items:", error);
+      res.status(500).json({ error: "Failed to get report items" });
+    }
+  });
+
+  // Create a new report item
+  const createReportItemSchema = z.object({
+    surveyV2Id: z.string(),
+    title: z.string().min(1, "Title is required"),
+    type: z.string().optional().nullable(),
+    riskScore: z.string().optional().nullable(),
+    location: z.string().optional().nullable(),
+    aiFindings: z.any().optional().nullable(),
+    metadata: z.any().optional().nullable(),
+    order: z.number().int().default(0),
+  });
+
+  app.post("/api/surveys-v2/:surveyId/items", async (req, res) => {
+    try {
+      const itemData = createReportItemSchema.parse({
+        ...req.body,
+        surveyV2Id: req.params.surveyId,
+      });
+      
+      const item = await storage.createReportItem(itemData);
+      res.status(201).json(item);
+    } catch (error) {
+      console.error("[REPORT ITEMS] Failed to create item:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create report item" });
+    }
+  });
+
+  // Update a report item
+  const updateReportItemSchema = z.object({
+    title: z.string().min(1).optional(),
+    type: z.string().optional().nullable(),
+    riskScore: z.string().optional().nullable(),
+    location: z.string().optional().nullable(),
+    aiFindings: z.any().optional().nullable(),
+    metadata: z.any().optional().nullable(),
+    order: z.number().int().optional(),
+  });
+
+  app.patch("/api/report-items/:id", async (req, res) => {
+    try {
+      const itemData = updateReportItemSchema.parse(req.body);
+      const item = await storage.updateReportItem(req.params.id, itemData);
+      
+      if (!item) {
+        return res.status(404).json({ error: "Report item not found" });
+      }
+      
+      res.json(item);
+    } catch (error) {
+      console.error("[REPORT ITEMS] Failed to update item:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update report item" });
+    }
+  });
+
+  // Delete a report item
+  app.delete("/api/report-items/:id", async (req, res) => {
+    try {
+      await storage.deleteReportItem(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[REPORT ITEMS] Failed to delete item:", error);
+      res.status(500).json({ error: "Failed to delete report item" });
+    }
+  });
+
+  // Reorder report items
+  app.post("/api/report-items/reorder", async (req, res) => {
+    try {
+      const reorderSchema = z.object({
+        items: z.array(z.object({
+          id: z.string(),
+          order: z.number().int(),
+        })),
+      });
+      
+      const { items } = reorderSchema.parse(req.body);
+      await storage.reorderReportItems(items);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[REPORT ITEMS] Failed to reorder items:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to reorder report items" });
+    }
+  });
+
+  // ==================== Report Photos Endpoints ====================
+  
+  // Upload and create a new report photo (combines upload + create in one endpoint)
+  app.post("/api/report-items/:itemId/photos/upload", upload.single("photo"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No photo uploaded" });
+      }
+      
+      const fileUrl = `/uploads/${req.file.filename}`;
+      
+      // Create the report photo record
+      const photoData = {
+        reportItemId: req.params.itemId,
+        url: fileUrl,
+        caption: req.body.caption || null,
+        order: parseInt(req.body.order || "0", 10),
+        aiAnalysis: req.body.aiAnalysis ? JSON.parse(req.body.aiAnalysis) : null,
+      };
+      
+      const photo = await storage.createReportPhoto(photoData);
+      res.status(201).json(photo);
+    } catch (error) {
+      console.error("[REPORT PHOTOS] Failed to upload photo:", error);
+      res.status(500).json({ error: "Failed to upload photo" });
+    }
+  });
+  
+  // Get all photos for a report item
+  app.get("/api/report-items/:itemId/photos", async (req, res) => {
+    try {
+      const photos = await storage.getReportPhotos(req.params.itemId);
+      res.json(photos);
+    } catch (error) {
+      console.error("[REPORT PHOTOS] Failed to get photos:", error);
+      res.status(500).json({ error: "Failed to get report photos" });
+    }
+  });
+
+  // Create a new report photo
+  const createReportPhotoSchema = z.object({
+    reportItemId: z.string(),
+    url: z.string().min(1, "URL is required"),
+    aiAnalysis: z.any().optional().nullable(),
+    caption: z.string().optional().nullable(),
+    order: z.number().int().default(0),
+  });
+
+  app.post("/api/report-items/:itemId/photos", async (req, res) => {
+    try {
+      const photoData = createReportPhotoSchema.parse({
+        ...req.body,
+        reportItemId: req.params.itemId,
+      });
+      
+      const photo = await storage.createReportPhoto(photoData);
+      res.status(201).json(photo);
+    } catch (error) {
+      console.error("[REPORT PHOTOS] Failed to create photo:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create report photo" });
+    }
+  });
+
+  // Update a report photo
+  const updateReportPhotoSchema = z.object({
+    url: z.string().min(1).optional(),
+    aiAnalysis: z.any().optional().nullable(),
+    caption: z.string().optional().nullable(),
+    order: z.number().int().optional(),
+  });
+
+  app.patch("/api/report-photos/:id", async (req, res) => {
+    try {
+      const photoData = updateReportPhotoSchema.parse(req.body);
+      const photo = await storage.updateReportPhoto(req.params.id, photoData);
+      
+      if (!photo) {
+        return res.status(404).json({ error: "Report photo not found" });
+      }
+      
+      res.json(photo);
+    } catch (error) {
+      console.error("[REPORT PHOTOS] Failed to update photo:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update report photo" });
+    }
+  });
+
+  // Delete a report photo
+  app.delete("/api/report-photos/:id", async (req, res) => {
+    try {
+      await storage.deleteReportPhoto(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[REPORT PHOTOS] Failed to delete photo:", error);
+      res.status(500).json({ error: "Failed to delete report photo" });
+    }
+  });
+
+  // Reorder report photos
+  app.post("/api/report-photos/reorder", async (req, res) => {
+    try {
+      const reorderSchema = z.object({
+        photos: z.array(z.object({
+          id: z.string(),
+          order: z.number().int(),
+        })),
+      });
+      
+      const { photos } = reorderSchema.parse(req.body);
+      await storage.reorderReportPhotos(photos);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[REPORT PHOTOS] Failed to reorder photos:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to reorder report photos" });
+    }
+  });
+
+  // Analyze a report photo with AI Vision
+  app.post("/api/report-photos/:id/analyze", async (req, res) => {
+    try {
+      const photoId = req.params.id;
+      const { reportTypeId, language, subsectionName } = req.body;
+      
+      if (!reportTypeId) {
+        return res.status(400).json({ error: "Report type ID is required" });
+      }
+      
+      // Get the photo from database
+      const photo = await storage.getReportPhoto(photoId);
+      if (!photo) {
+        return res.status(404).json({ error: "Photo not found" });
+      }
+      
+      // Read the image file and convert to base64
+      // photo.url is typically "/uploads/filename.jpg", normalize to filesystem path
+      const normalizedPath = photo.url.startsWith('/') ? photo.url.slice(1) : photo.url;
+      const imagePath = path.join(process.cwd(), normalizedPath);
+      
+      console.log("[REPORT PHOTOS] Reading photo from:", imagePath);
+      
+      const imageBuffer = fs.readFileSync(imagePath);
+      const imageBase64 = imageBuffer.toString('base64');
+      
+      const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
+      
+      console.log("[REPORT PHOTOS] Analyzing photo:", photoId, "(reportType:", reportTypeId, ", language:", aiLanguage, ")");
+      
+      // Analyze the photo with OpenAI Vision
+      const result = await analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage);
+      
+      // Update the photo with AI analysis results
+      const updatedPhoto = await storage.updateReportPhoto(photoId, {
+        aiAnalysis: result as any,
+      });
+      
+      console.log("[REPORT PHOTOS] Analysis complete:", {
+        photoId,
+        hasViolations: result.hasViolations,
+        violationCount: result.violations.length,
+      });
+      
+      res.json({
+        photo: updatedPhoto,
+        analysis: result,
+      });
+    } catch (error) {
+      console.error("[REPORT PHOTOS] Failed to analyze photo:", error);
+      if (error instanceof Error && error.message.includes('ENOENT')) {
+        return res.status(404).json({ error: "Photo file not found on disk" });
+      }
+      res.status(500).json({ 
+        error: "Failed to analyze photo",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Get AI training accuracy by category and sentiment
   app.get("/api/ai/training-accuracy", async (req, res) => {
     try {

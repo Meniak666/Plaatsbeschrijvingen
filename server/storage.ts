@@ -26,6 +26,8 @@ import {
   reportTemplateBlocks,
   reportAssets,
   reportTypes,
+  reportItems,
+  reportPhotos,
   type Client,
   type InsertClient,
   type Contact,
@@ -72,6 +74,10 @@ import {
   type InsertReportAsset,
   type ReportType,
   type InsertReportType,
+  type ReportItem,
+  type InsertReportItem,
+  type ReportPhoto,
+  type InsertReportPhoto,
   aiFeedback,
   type AiFeedback,
   type InsertAiFeedback,
@@ -242,6 +248,30 @@ export interface IStorage {
   getReportTypes(): Promise<ReportType[]>;
   getReportType(id: string): Promise<ReportType | undefined>;
   getReportTypeBySlug(slug: string): Promise<ReportType | undefined>;
+  
+  // Surveys V2 (Mobile Simplified Surveys)
+  createSurveyV2(survey: InsertSurveyV2): Promise<SurveyV2>;
+  getSurveyV2(id: string): Promise<SurveyV2 | undefined>;
+  getAllSurveysV2(page?: number, limit?: number): Promise<{ data: SurveyV2[], total: number, page: number, totalPages: number }>;
+  getSurveysV2ByProject(projectId: string): Promise<SurveyV2[]>;
+  updateSurveyV2(id: string, survey: Partial<SurveyV2>): Promise<SurveyV2 | undefined>;
+  deleteSurveyV2(id: string): Promise<void>;
+  
+  // Report Items (groupings of photos with metadata for domain-specific reports)
+  getReportItems(surveyV2Id: string): Promise<ReportItem[]>;
+  getReportItem(id: string): Promise<ReportItem | undefined>;
+  createReportItem(item: InsertReportItem): Promise<ReportItem>;
+  updateReportItem(id: string, item: Partial<InsertReportItem>): Promise<ReportItem | undefined>;
+  deleteReportItem(id: string): Promise<void>;
+  reorderReportItems(items: { id: string; order: number }[]): Promise<void>;
+  
+  // Report Photos (individual photos within report items)
+  getReportPhotos(reportItemId: string): Promise<ReportPhoto[]>;
+  getReportPhoto(id: string): Promise<ReportPhoto | undefined>;
+  createReportPhoto(photo: InsertReportPhoto): Promise<ReportPhoto>;
+  updateReportPhoto(id: string, photo: Partial<InsertReportPhoto>): Promise<ReportPhoto | undefined>;
+  deleteReportPhoto(id: string): Promise<void>;
+  reorderReportPhotos(photos: { id: string; order: number }[]): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -696,6 +726,74 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSurveyV2(id: string): Promise<void> {
     await db.delete(surveysV2).where(eq(surveysV2.id, id));
+  }
+
+  // Report Items
+  async getReportItems(surveyV2Id: string): Promise<ReportItem[]> {
+    return await db
+      .select()
+      .from(reportItems)
+      .where(eq(reportItems.surveyV2Id, surveyV2Id))
+      .orderBy(reportItems.order);
+  }
+
+  async getReportItem(id: string): Promise<ReportItem | undefined> {
+    const [item] = await db.select().from(reportItems).where(eq(reportItems.id, id));
+    return item || undefined;
+  }
+
+  async createReportItem(insertItem: InsertReportItem): Promise<ReportItem> {
+    const [item] = await db.insert(reportItems).values(insertItem).returning();
+    return item;
+  }
+
+  async updateReportItem(id: string, updateData: Partial<InsertReportItem>): Promise<ReportItem | undefined> {
+    const [item] = await db.update(reportItems).set(updateData).where(eq(reportItems.id, id)).returning();
+    return item || undefined;
+  }
+
+  async deleteReportItem(id: string): Promise<void> {
+    await db.delete(reportItems).where(eq(reportItems.id, id));
+  }
+
+  async reorderReportItems(items: { id: string; order: number }[]): Promise<void> {
+    for (const item of items) {
+      await db.update(reportItems).set({ order: item.order }).where(eq(reportItems.id, item.id));
+    }
+  }
+
+  // Report Photos
+  async getReportPhotos(reportItemId: string): Promise<ReportPhoto[]> {
+    return await db
+      .select()
+      .from(reportPhotos)
+      .where(eq(reportPhotos.reportItemId, reportItemId))
+      .orderBy(reportPhotos.order);
+  }
+
+  async getReportPhoto(id: string): Promise<ReportPhoto | undefined> {
+    const [photo] = await db.select().from(reportPhotos).where(eq(reportPhotos.id, id));
+    return photo || undefined;
+  }
+
+  async createReportPhoto(insertPhoto: InsertReportPhoto): Promise<ReportPhoto> {
+    const [photo] = await db.insert(reportPhotos).values(insertPhoto).returning();
+    return photo;
+  }
+
+  async updateReportPhoto(id: string, updateData: Partial<InsertReportPhoto>): Promise<ReportPhoto | undefined> {
+    const [photo] = await db.update(reportPhotos).set(updateData).where(eq(reportPhotos.id, id)).returning();
+    return photo || undefined;
+  }
+
+  async deleteReportPhoto(id: string): Promise<void> {
+    await db.delete(reportPhotos).where(eq(reportPhotos.id, id));
+  }
+
+  async reorderReportPhotos(photos: { id: string; order: number }[]): Promise<void> {
+    for (const photo of photos) {
+      await db.update(reportPhotos).set({ order: photo.order }).where(eq(reportPhotos.id, photo.id));
+    }
   }
 
   // Survey Responses

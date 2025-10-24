@@ -1732,6 +1732,14 @@ export default function ConductSurveyMobileV2() {
                 )}
               </div>
 
+              {/* AI Analyzing Indicator */}
+              {overview.analyzing && (
+                <div className="flex items-center justify-center gap-3 p-4 border rounded-lg bg-primary/10 border-primary/20">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                  <span className="text-sm font-medium text-primary">AI analyzing photos...</span>
+                </div>
+              )}
+
               {/* No Activity Toggle */}
               <div className="flex items-center space-x-3 p-3 border rounded-lg bg-muted/20">
                 <Checkbox

@@ -53,9 +53,11 @@ export default function Reports() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [surveyToDelete, setSurveyToDelete] = useState<Survey | null>(null);
 
-  const { data: surveys, isLoading } = useQuery<SurveyWithRelations[]>({
+  const { data: surveysResponse, isLoading } = useQuery<{ data: SurveyWithRelations[], total: number, page: number, limit: number, totalPages: number }>({
     queryKey: ["/api/surveys-v2/all"],
   });
+
+  const surveys = surveysResponse?.data;
 
   const { data: clients } = useQuery<Client[]>({
     queryKey: ["/api/clients"],

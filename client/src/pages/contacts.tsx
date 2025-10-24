@@ -81,9 +81,11 @@ export default function Contacts() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const { data: contacts, isLoading } = useQuery<ContactWithClient[]>({
+  const { data: contactsResponse, isLoading } = useQuery<{ data: ContactWithClient[], total: number, page: number, limit: number, totalPages: number }>({
     queryKey: ["/api/contacts"],
   });
+
+  const contacts = contactsResponse?.data;
 
   const { data: clients } = useQuery<Client[]>({
     queryKey: ["/api/clients"],

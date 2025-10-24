@@ -982,7 +982,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Bulk geocode all projects with addresses but missing coordinates
   app.post("/api/projects/geocode-all", async (req, res) => {
     try {
-      const projects = await storage.getProjects();
+      const { data: projects } = await storage.getProjects(1, 10000); // Get all projects
       const projectsToGeocode = projects.filter(
         p => p.address && (!p.latitude || !p.longitude)
       );
@@ -1018,7 +1018,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Project-specific routes
   app.get("/api/projects/:id/contacts", async (req, res) => {
     try {
-      const contacts = await storage.getContacts();
+      const { data: contacts } = await storage.getContacts(1, 10000); // Get all contacts for filtering
       const projectContacts = contacts.filter(c => c.projectId === req.params.id);
       res.json(projectContacts);
     } catch (error) {
@@ -1402,7 +1402,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { data: surveys, total, totalPages } = await storage.getSurveys(page, limit);
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
-      const projects = await storage.getProjects();
+      const { data: projects } = await storage.getProjects(1, 10000); // Get all projects for mapping
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const templateMap = new Map(templates.map(t => [t.id, t]));
       const projectMap = new Map(projects.map(p => [p.id, p]));
@@ -1848,7 +1848,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { data: surveys, total, totalPages } = await storage.getAllSurveysV2(page, limit);
       const clients = await storage.getClients();
-      const projects = await storage.getProjects();
+      const { data: projects } = await storage.getProjects(1, 10000); // Get all projects for mapping
       
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const projectMap = new Map(projects.map(p => [p.id, p]));
@@ -2502,7 +2502,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let surveys = await storage.getScheduledSurveys();
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
-      const projects = await storage.getProjects();
+      const { data: projects } = await storage.getProjects(1, 10000); // Get all projects for mapping
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const templateMap = new Map(templates.map(t => [t.id, t]));
       const projectMap = new Map(projects.map(p => [p.id, p]));

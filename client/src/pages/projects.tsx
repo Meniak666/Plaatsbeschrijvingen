@@ -84,9 +84,11 @@ export default function Projects() {
   }>({ type: null, projectId: null });
   const { toast } = useToast();
 
-  const { data: projects, isLoading } = useQuery<Project[]>({
+  const { data: projectsResponse, isLoading } = useQuery<{ data: Project[], total: number, page: number, limit: number, totalPages: number }>({
     queryKey: ["/api/projects"],
   });
+
+  const projects = projectsResponse?.data;
 
   const { data: clients } = useQuery<Client[]>({
     queryKey: ["/api/clients"],

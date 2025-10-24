@@ -218,7 +218,7 @@ export interface IStorage {
   deleteReportAsset(id: string): Promise<void>;
 
   // Statistics
-  getStats(): Promise<{
+  getStats(reportTypeId?: string): Promise<{
     totalClients: number;
     totalTemplates: number;
     totalSurveys: number;
@@ -1003,17 +1003,56 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Statistics
-  async getStats(): Promise<{
+  async getStats(reportTypeId?: string): Promise<{
     totalClients: number;
     totalTemplates: number;
     totalSurveys: number;
     scheduledSurveys: number;
     averageScore: number;
   }> {
-    const [clientCount] = await db.select().from(clients);
-    const [templateCount] = await db.select().from(surveyTemplates);
-    const allSurveys = await db.select().from(surveys);
-    const scheduled = await db.select().from(scheduledSurveys).where(eq(scheduledSurveys.status, "pending"));
+    // If reportTypeId is provided, filter stats by report type
+    if (reportTypeId) {
+      // Use SQL queries with joins for efficient filtering
+      const [clientsResult, templatesResult, allSurveys] = await Promise.all([
+        db.select().from(clients).where(eq(clients.reportTypeId, reportTypeId)),
+        db.select().from(surveyTemplates).where(eq(surveyTemplates.reportTypeId, reportTypeId)),
+        db.select().from(surveys).where(eq(surveys.reportTypeId, reportTypeId))
+      ]);
+      
+      // Filter scheduled surveys via join with projects
+      // Use leftJoin to handle edge cases where project might be NULL
+      const scheduledResult = await db
+        .select({ id: scheduledSurveys.id })
+        .from(scheduledSurveys)
+        .leftJoin(projects, eq(scheduledSurveys.projectId, projects.id))
+        .where(
+          and(
+            eq(scheduledSurveys.status, "pending"),
+            eq(projects.reportTypeId, reportTypeId)
+          )
+        );
+      
+      const completedSurveys = allSurveys.filter(s => s.status === "completed" && s.score !== null);
+      const avgScore = completedSurveys.length > 0
+        ? completedSurveys.reduce((sum, s) => sum + Number(s.score), 0) / completedSurveys.length
+        : 0;
+
+      return {
+        totalClients: clientsResult.length,
+        totalTemplates: templatesResult.length,
+        totalSurveys: allSurveys.filter(s => s.status === "completed").length,
+        scheduledSurveys: scheduledResult.length,
+        averageScore: avgScore,
+      };
+    }
+    
+    // No filter - return all stats (existing logic)
+    const [allClients, allTemplates, allSurveys, scheduled] = await Promise.all([
+      db.select().from(clients),
+      db.select().from(surveyTemplates),
+      db.select().from(surveys),
+      db.select().from(scheduledSurveys).where(eq(scheduledSurveys.status, "pending"))
+    ]);
 
     const completedSurveys = allSurveys.filter(s => s.status === "completed" && s.score !== null);
     const avgScore = completedSurveys.length > 0
@@ -1021,8 +1060,8 @@ export class DatabaseStorage implements IStorage {
       : 0;
 
     return {
-      totalClients: await db.select().from(clients).then(r => r.length),
-      totalTemplates: await db.select().from(surveyTemplates).then(r => r.length),
+      totalClients: allClients.length,
+      totalTemplates: allTemplates.length,
       totalSurveys: allSurveys.filter(s => s.status === "completed").length,
       scheduledSurveys: scheduled.length,
       averageScore: avgScore,

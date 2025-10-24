@@ -404,9 +404,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // =====================
   
   // Statistics
-  app.get("/api/stats", requireAuth, async (_req, res) => {
+  app.get("/api/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getStats();
+      const reportTypeId = req.query.reportTypeId as string | undefined;
+      const stats = await storage.getStats(reportTypeId);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch statistics" });

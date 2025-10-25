@@ -21,7 +21,7 @@ interface MakeReportDialogProps {
 type Step = "project" | "upload" | "analysis" | "grouping" | "contacts" | "generate";
 
 const STEPS: { id: Step; label: string; description: string }[] = [
-  { id: "project", label: "Select Project", description: "Choose the project and report type" },
+  { id: "project", label: "Select Project", description: "Choose the project for this report" },
   { id: "upload", label: "Upload Photos", description: "Drag and drop photos to upload" },
   { id: "analysis", label: "AI Analysis", description: "Review AI-detected findings" },
   { id: "grouping", label: "Group Items", description: "Organize photos into report items" },
@@ -58,7 +58,6 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState<Step>("project");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
-  const [selectedReportTypeId, setSelectedReportTypeId] = useState<string>("");
   const [createdSurveyId, setCreatedSurveyId] = useState<string | null>(null);
   const [uncategorizedItemId, setUncategorizedItemId] = useState<string | null>(null);
   const [uploadedPhotos, setUploadedPhotos] = useState<UploadedPhoto[]>([]);
@@ -72,10 +71,17 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     enabled: open,
   });
 
-  const { data: reportTypes, isLoading: reportTypesLoading } = useQuery<ReportType[]>({
+  const { data: reportTypes } = useQuery<ReportType[]>({
     queryKey: ["/api/report-types"],
     enabled: open,
   });
+
+  // Get selected project details
+  const selectedProject = projects?.find((p) => p.id === selectedProjectId);
+  
+  // Auto-populate report type from selected project
+  const selectedReportTypeId = selectedProject?.reportTypeId || "";
+  const selectedReportType = reportTypes?.find((rt) => rt.id === selectedReportTypeId);
 
   // Fetch uploaded photos for analysis step
   const { data: fetchedPhotos, refetch: refetchPhotos } = useQuery<ReportPhoto[]>({
@@ -440,6 +446,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   function isStepComplete(step: Step): boolean {
     switch (step) {
       case "project":
+        // Only need project selected - report type comes from project
         return selectedProjectId !== "" && selectedReportTypeId !== "";
       case "upload":
         // At least one photo must be uploaded successfully
@@ -487,10 +494,11 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     
     setCurrentStep("project");
     setSelectedProjectId("");
-    setSelectedReportTypeId("");
     setCreatedSurveyId(null);
     setUncategorizedItemId(null);
     setUploadedPhotos([]);
+    setAnalyzedPhotos([]);
+    setEditingFindings(new Map());
     onOpenChange(false);
   }
 
@@ -569,41 +577,25 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                     )}
                   </SelectContent>
                 </Select>
-                {selectedProjectId && projects && (
-                  <p className="text-sm text-muted-foreground">
-                    Selected: {projects.find((p) => p.id === selectedProjectId)?.name}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="report-type-select">Select Report Type</Label>
-                <Select value={selectedReportTypeId} onValueChange={setSelectedReportTypeId}>
-                  <SelectTrigger id="report-type-select" data-testid="select-report-type">
-                    <SelectValue placeholder="Choose a report type..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {reportTypesLoading ? (
-                      <SelectItem value="loading" disabled>
-                        Loading report types...
-                      </SelectItem>
-                    ) : reportTypes && reportTypes.length > 0 ? (
-                      reportTypes.map((type) => (
-                        <SelectItem key={type.id} value={type.id}>
-                          {type.displayName}
-                        </SelectItem>
-                      ))
+                {selectedProject && (
+                  <div className="space-y-1 mt-3 p-3 bg-muted rounded-md">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">Selected Project:</span>
+                      <span className="text-sm">{selectedProject.name}</span>
+                    </div>
+                    {selectedProject.reportTypeId ? (
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">Report Type:</span>
+                        <Badge variant="secondary">
+                          {selectedReportType?.displayName || "Unknown"}
+                        </Badge>
+                      </div>
                     ) : (
-                      <SelectItem value="none" disabled>
-                        No report types available
-                      </SelectItem>
+                      <div className="text-sm text-destructive mt-2">
+                        ⚠️ This project has no report type assigned. Please update the project settings first.
+                      </div>
                     )}
-                  </SelectContent>
-                </Select>
-                {selectedReportTypeId && reportTypes && (
-                  <p className="text-sm text-muted-foreground">
-                    Selected: {reportTypes.find((rt) => rt.id === selectedReportTypeId)?.displayName}
-                  </p>
+                  </div>
                 )}
               </div>
             </div>

@@ -119,20 +119,34 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const contacts = contactsResponse?.data || [];
 
   // Fetch client to get default report template
-  const { data: client } = useQuery<Client>({
+  const { data: client, isLoading: isLoadingClient } = useQuery<Client>({
     queryKey: [`/api/clients/${selectedProject?.clientId}`],
     enabled: !!selectedProject?.clientId && currentStep === "preview",
   });
 
   // Fetch report templates for fallback
-  const { data: reportTemplates } = useQuery<ReportTemplate[]>({
+  const { data: reportTemplates, isLoading: isLoadingTemplates } = useQuery<ReportTemplate[]>({
     queryKey: ["/api/report-templates"],
     enabled: currentStep === "preview",
   });
 
   // Get the template ID to use for preview (client default or first matching report type)
   const previewTemplateId = client?.defaultReportTemplateId || 
-    reportTemplates?.find((t: any) => t.reportTypeId === selectedReportTypeId)?.id;
+    reportTemplates?.find((t) => t.reportTypeId === selectedReportTypeId)?.id;
+
+  // Debug logging
+  useEffect(() => {
+    if (currentStep === "preview") {
+      console.log("[PDF Preview Debug]", {
+        client,
+        reportTemplates,
+        selectedReportTypeId,
+        previewTemplateId,
+        isLoadingClient,
+        isLoadingTemplates,
+      });
+    }
+  }, [currentStep, client, reportTemplates, selectedReportTypeId, previewTemplateId, isLoadingClient, isLoadingTemplates]);
 
   // Update report items when fetched
   useEffect(() => {
@@ -1778,16 +1792,28 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
               </div>
 
               {/* PDF Preview */}
-              {previewTemplateId && createdSurveyId ? (
-                <div className="border rounded-lg overflow-hidden bg-muted/30">
-                  <div className="bg-muted px-4 py-2 border-b">
-                    <h4 className="font-medium text-sm">PDF Voorbeeld</h4>
+              {isLoadingClient || isLoadingTemplates ? (
+                <div className="border rounded-lg p-8 text-center bg-muted/30">
+                  <div className="animate-spin h-12 w-12 mx-auto mb-4 border-4 border-primary border-t-transparent rounded-full" />
+                  <p className="text-sm text-muted-foreground">
+                    PDF Preview laden...
+                  </p>
+                </div>
+              ) : previewTemplateId && createdSurveyId ? (
+                <div className="border-2 border-primary rounded-lg overflow-hidden bg-card">
+                  <div className="bg-primary text-primary-foreground px-4 py-3 border-b flex items-center justify-between">
+                    <h4 className="font-medium">PDF Voorbeeld</h4>
+                    <Badge variant="secondary" className="bg-primary-foreground/20 text-primary-foreground">
+                      Template: {reportTemplates?.find(t => t.id === previewTemplateId)?.name || 'Standaard'}
+                    </Badge>
                   </div>
-                  <div className="relative w-full" style={{ height: "500px" }}>
+                  <div className="relative w-full bg-white dark:bg-zinc-900" style={{ height: "600px" }}>
                     <iframe
                       src={`/api/surveys-v2/${createdSurveyId}/preview-pdf?templateId=${previewTemplateId}`}
                       className="w-full h-full border-0"
                       title="PDF Preview"
+                      onLoad={() => console.log("[PDF Preview] Iframe loaded successfully")}
+                      onError={() => console.error("[PDF Preview] Iframe failed to load")}
                     />
                   </div>
                 </div>

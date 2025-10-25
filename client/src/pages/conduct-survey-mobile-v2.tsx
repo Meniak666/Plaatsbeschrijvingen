@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
@@ -534,6 +536,13 @@ export default function ConductSurveyMobileV2() {
       const globalFormData = new FormData();
       globalFormData.append('file', globalBlob, `global-${Date.now()}.jpg`);
       const globalResponse = await apiRequest('POST', '/api/upload', globalFormData);
+      
+      if (!globalResponse.ok) {
+        const errorText = await globalResponse.text();
+        console.error('[SYNC] Global photo upload failed:', errorText);
+        throw new Error(`Failed to upload global photo: ${globalResponse.status} - ${errorText}`);
+      }
+      
       const globalResult = await globalResponse.json();
       const globalPhotoUrl = globalResult.url;
       
@@ -542,6 +551,13 @@ export default function ConductSurveyMobileV2() {
       const contractorFormData = new FormData();
       contractorFormData.append('file', contractorBlob, `contractor-${Date.now()}.jpg`);
       const contractorResponse = await apiRequest('POST', '/api/upload', contractorFormData);
+      
+      if (!contractorResponse.ok) {
+        const errorText = await contractorResponse.text();
+        console.error('[SYNC] Contractor photo upload failed:', errorText);
+        throw new Error(`Failed to upload contractor photo: ${contractorResponse.status} - ${errorText}`);
+      }
+      
       const contractorResult = await contractorResponse.json();
       const contractorPhotoUrl = contractorResult.url;
       
@@ -553,6 +569,13 @@ export default function ConductSurveyMobileV2() {
         const formData = new FormData();
         formData.append('file', blob, `site-${i + 1}-${Date.now()}.jpg`);
         const response = await apiRequest('POST', '/api/upload', formData);
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error(`[SYNC] Site photo ${i + 1} upload failed:`, errorText);
+          throw new Error(`Failed to upload site photo ${i + 1}: ${response.status} - ${errorText}`);
+        }
+        
         const result = await response.json();
         sitePhotoUrls.push(result.url);
       }
@@ -658,6 +681,12 @@ export default function ConductSurveyMobileV2() {
       
     } catch (error: any) {
       console.error('[SYNC] Failed to sync survey:', surveyId, error);
+      console.error('[SYNC] Error details:', {
+        message: error?.message,
+        stack: error?.stack,
+        status: error?.status,
+        isValidation: error?.isValidation,
+      });
       return { success: false, error: error.message };
     }
   }
@@ -814,6 +843,12 @@ export default function ConductSurveyMobileV2() {
         console.log('[UPLOAD] Uploading global photo, blob size:', blob.size, 'filename:', filename);
         const response = await apiRequest('POST', '/api/upload', formData);
         console.log('[UPLOAD] Global photo response status:', response.status);
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Failed to upload global photo: ${response.status} - ${errorText}`);
+        }
+        
         const result = await response.json();
         globalPhotoUrl = result.url;
         console.log('[UPLOAD] Global photo URL:', globalPhotoUrl);
@@ -827,6 +862,12 @@ export default function ConductSurveyMobileV2() {
         console.log('[UPLOAD] Uploading contractor photo, blob size:', blob.size, 'filename:', filename);
         const response = await apiRequest('POST', '/api/upload', formData);
         console.log('[UPLOAD] Contractor photo response status:', response.status);
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Failed to upload contractor photo: ${response.status} - ${errorText}`);
+        }
+        
         const result = await response.json();
         contractorPhotoUrl = result.url;
         console.log('[UPLOAD] Contractor photo URL:', contractorPhotoUrl);
@@ -844,6 +885,12 @@ export default function ConductSurveyMobileV2() {
         const formData = new FormData();
         formData.append('file', blob, `site-${i + 1}-${Date.now()}.jpg`);
         const response = await apiRequest('POST', '/api/upload', formData);
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Failed to upload site photo ${i + 1}: ${response.status} - ${errorText}`);
+        }
+        
         const result = await response.json();
         sitePhotoUrls.push(result.url);
       }
@@ -960,6 +1007,12 @@ export default function ConductSurveyMobileV2() {
       }, 1500);
     } catch (error: any) {
       console.error("Survey submission error:", error);
+      console.error("Error details:", {
+        message: error?.message,
+        stack: error?.stack,
+        status: error?.status,
+        isValidation: error?.isValidation,
+      });
       
       // Save offline for later sync
       const currentDraft = await getSurveyDraftV2(surveyId);
@@ -1934,10 +1987,14 @@ export default function ConductSurveyMobileV2() {
                                     <Button
                                       size="icon"
                                       variant="ghost"
-                                      className="h-8 w-8"
+                                      className={`h-8 w-8 border-2 ${
+                                        isPositive 
+                                          ? 'border-green-500 hover:border-green-600' 
+                                          : 'border-red-500 hover:border-red-600'
+                                      }`}
                                       onClick={() => toggleFindingType(photoIndex, violationIndex)}
                                       data-testid={`button-flip-${photoIndex}-${violationIndex}`}
-                                      title="I'm not OK with this"
+                                      title={isPositive ? "Omzetten naar schending" : "Omzetten naar goede praktijk"}
                                     >
                                       <RefreshCw className={`h-4 w-4 ${isPositive ? 'text-green-600' : 'text-red-600'}`} />
                                     </Button>
@@ -2027,79 +2084,94 @@ export default function ConductSurveyMobileV2() {
               <CardTitle>Add Contacts to Report</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Search Bar */}
-              <div>
-                <Input
-                  placeholder="Search contacts by name, role, or email..."
-                  value={contactSearchQuery}
-                  onChange={(e) => setContactSearchQuery(e.target.value)}
-                  data-testid="input-contact-search"
-                />
-              </div>
-
-              {/* Contacts List */}
+              {/* Contact Autocomplete */}
               {contacts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <p>No contacts available for this project.</p>
                   <p className="text-sm mt-2">Contacts can be added from the desktop version.</p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[500px] overflow-y-auto">
-                  {contacts
-                    .filter(contact => {
-                      if (!contactSearchQuery) return true;
-                      const query = contactSearchQuery.toLowerCase();
-                      return (
-                        contact.name.toLowerCase().includes(query) ||
-                        contact.role.toLowerCase().includes(query) ||
-                        contact.email?.toLowerCase().includes(query) ||
-                        contact.phone?.toLowerCase().includes(query)
-                      );
-                    })
-                    .map((contact) => {
-                      const isSelected = selectedContactIds.includes(contact.id);
-                      return (
-                        <div
-                          key={contact.id}
-                          onClick={() => {
-                            setSelectedContactIds(prev =>
-                              isSelected
-                                ? prev.filter(id => id !== contact.id)
-                                : [...prev, contact.id]
-                            );
-                          }}
-                          className="p-3 border rounded-lg cursor-pointer hover-elevate active-elevate-2"
-                          data-testid={`contact-${contact.id}`}
-                        >
-                          <div className="flex items-start gap-3">
-                            <Checkbox
-                              checked={isSelected}
-                              className="mt-1"
-                              data-testid={`checkbox-contact-${contact.id}`}
-                            />
-                            <div className="flex-1">
-                              <p className="font-medium">{contact.name}</p>
-                              <p className="text-sm text-muted-foreground">{contact.role}</p>
-                              {contact.email && (
-                                <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
-                              )}
-                              {contact.phone && (
-                                <p className="text-xs text-muted-foreground">{contact.phone}</p>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      className="w-full justify-between"
+                      data-testid="button-add-contact"
+                    >
+                      <span className="text-muted-foreground">Typ om een contact toe te voegen...</span>
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[calc(100vw-2rem)] p-0" align="start">
+                    <Command>
+                      <CommandInput placeholder="Zoek op naam, functie of email..." />
+                      <CommandList>
+                        <CommandEmpty>Geen contacten gevonden.</CommandEmpty>
+                        <CommandGroup>
+                          {contacts
+                            .filter(contact => !selectedContactIds.includes(contact.id))
+                            .map((contact) => (
+                              <CommandItem
+                                key={contact.id}
+                                value={`${contact.name} ${contact.role} ${contact.email || ''} ${contact.phone || ''}`}
+                                onSelect={() => {
+                                  setSelectedContactIds(prev => [...prev, contact.id]);
+                                }}
+                                data-testid={`contact-item-${contact.id}`}
+                              >
+                                <div className="flex-1">
+                                  <p className="font-medium">{contact.name}</p>
+                                  <p className="text-sm text-muted-foreground">{contact.role}</p>
+                                  {contact.email && (
+                                    <p className="text-xs text-muted-foreground">{contact.email}</p>
+                                  )}
+                                </div>
+                              </CommandItem>
+                            ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
               )}
 
-              {/* Selected Count */}
+              {/* Selected Contacts */}
               {selectedContactIds.length > 0 && (
-                <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
-                  <p className="text-sm font-medium">
-                    {selectedContactIds.length} contact{selectedContactIds.length !== 1 ? 's' : ''} selected
-                  </p>
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">Geselecteerde contacten ({selectedContactIds.length})</p>
+                  {selectedContactIds.map(contactId => {
+                    const contact = contacts.find(c => c.id === contactId);
+                    if (!contact) return null;
+                    return (
+                      <div
+                        key={contact.id}
+                        className="p-3 border rounded-lg bg-muted/50"
+                        data-testid={`selected-contact-${contact.id}`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="flex-1">
+                            <p className="font-medium">{contact.name}</p>
+                            <p className="text-sm text-muted-foreground">{contact.role}</p>
+                            {contact.email && (
+                              <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
+                            )}
+                          </div>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8"
+                            onClick={() => {
+                              setSelectedContactIds(prev => prev.filter(id => id !== contact.id));
+                            }}
+                            data-testid={`button-remove-contact-${contact.id}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </CardContent>

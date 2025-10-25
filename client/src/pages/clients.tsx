@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertClientSchema, type Client, type InsertClient, type SurveyTemplate, type ScoringConfig, type ReportType } from "@shared/schema";
+import { insertClientSchema, type Client, type InsertClient, type SurveyTemplate, type ScoringConfig, type ReportType, type ReportTemplate, type DocumentTemplate } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,6 +67,17 @@ export default function Clients() {
     queryKey: ["/api/templates"],
   });
 
+  const { data: reportTemplates } = useQuery<ReportTemplate[]>({
+    queryKey: ["/api/report-templates"],
+  });
+
+  const { data: allDocumentTemplates } = useQuery<DocumentTemplate[]>({
+    queryKey: ["/api/document-templates"],
+  });
+
+  // Filter email templates
+  const emailTemplates = allDocumentTemplates?.filter(t => t.type === "email");
+
   const { data: reportTypes } = useQuery<ReportType[]>({
     queryKey: ["/api/report-types"],
   });
@@ -81,6 +92,8 @@ export default function Clients() {
       phone: "",
       notes: "",
       templateId: undefined,
+      defaultReportTemplateId: undefined,
+      defaultEmailTemplateId: undefined,
       reportTypeId: undefined,
     },
   });
@@ -142,6 +155,8 @@ export default function Clients() {
       phone: client.phone || "",
       notes: client.notes || "",
       templateId: client.templateId || undefined,
+      defaultReportTemplateId: client.defaultReportTemplateId || undefined,
+      defaultEmailTemplateId: client.defaultEmailTemplateId || undefined,
       reportTypeId: client.reportTypeId || undefined,
     });
     setOpen(true);
@@ -222,21 +237,48 @@ export default function Clients() {
                   />
                   <FormField
                     control={form.control}
-                    name="templateId"
+                    name="defaultReportTemplateId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Survey Template (Optional)</FormLabel>
+                        <FormLabel>PDF Report Template (Optional)</FormLabel>
                         <Select
                           onValueChange={(value) => field.onChange(value || undefined)}
                           value={field.value || undefined}
                         >
                           <FormControl>
-                            <SelectTrigger data-testid="select-client-template">
-                              <SelectValue placeholder="Select a template (optional)" />
+                            <SelectTrigger data-testid="select-client-report-template">
+                              <SelectValue placeholder="Select a PDF template (optional)" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {templates?.map((template) => (
+                            {reportTemplates?.map((template) => (
+                              <SelectItem key={template.id} value={template.id}>
+                                {template.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="defaultEmailTemplateId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email Template (Optional)</FormLabel>
+                        <Select
+                          onValueChange={(value) => field.onChange(value || undefined)}
+                          value={field.value || undefined}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-client-email-template">
+                              <SelectValue placeholder="Select an email template (optional)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {emailTemplates?.map((template) => (
                               <SelectItem key={template.id} value={template.id}>
                                 {template.name}
                               </SelectItem>

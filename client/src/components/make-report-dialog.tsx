@@ -18,7 +18,7 @@ interface MakeReportDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-type Step = "project" | "upload" | "analysis" | "grouping" | "contacts" | "generate";
+type Step = "project" | "upload" | "analysis" | "grouping" | "contacts" | "preview" | "generate";
 
 const STEPS: { id: Step; label: string; description: string }[] = [
   { id: "project", label: "Select Project", description: "Choose the project for this report" },
@@ -26,6 +26,7 @@ const STEPS: { id: Step; label: string; description: string }[] = [
   { id: "analysis", label: "AI Analysis", description: "Review AI-detected findings" },
   { id: "grouping", label: "Group Items", description: "Organize photos into report items" },
   { id: "contacts", label: "Select Recipients", description: "Choose who receives the report" },
+  { id: "preview", label: "Preview PDF", description: "Review the generated PDF report" },
   { id: "generate", label: "Generate Report", description: "Create and send the PDF report" },
 ];
 
@@ -100,7 +101,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   // Fetch all report items for grouping step
   const { data: fetchedItems, refetch: refetchItems } = useQuery<ReportItem[]>({
     queryKey: [`/api/surveys-v2/${createdSurveyId}/items`],
-    enabled: (currentStep === "grouping" || currentStep === "contacts" || currentStep === "generate") && !!createdSurveyId,
+    enabled: (currentStep === "grouping" || currentStep === "contacts" || currentStep === "preview" || currentStep === "generate") && !!createdSurveyId,
   });
 
   // Fetch contacts for contact selection step
@@ -1026,7 +1027,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                                               ) : (
                                                 <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
                                                   <AlertTriangle className="h-3 w-3 mr-1" />
-                                                  Violation
+                                                  Schending
                                                 </Badge>
                                               )}
                                               <Badge 
@@ -1045,7 +1046,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                                           {/* Editable Type/Category */}
                                           <div className="space-y-1">
                                             <Label htmlFor={`type-${photo.id}-${findingIndex}`} className="text-xs">
-                                              Type / Category
+                                              Type / Categorie
                                             </Label>
                                             <Input
                                               id={`type-${photo.id}-${findingIndex}`}
@@ -1072,7 +1073,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                                           {/* Editable Severity/Risk */}
                                           <div className="space-y-1">
                                             <Label htmlFor={`severity-${photo.id}-${findingIndex}`} className="text-xs">
-                                              Risk Level
+                                              Risiconiveau
                                             </Label>
                                             <Select
                                               value={editedFinding.severity}
@@ -1096,10 +1097,10 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                                                 <SelectValue />
                                               </SelectTrigger>
                                               <SelectContent>
-                                                <SelectItem value="low">Low</SelectItem>
-                                                <SelectItem value="medium">Medium</SelectItem>
-                                                <SelectItem value="high">High</SelectItem>
-                                                <SelectItem value="critical">Critical</SelectItem>
+                                                <SelectItem value="low">Laag</SelectItem>
+                                                <SelectItem value="medium">Gemiddeld</SelectItem>
+                                                <SelectItem value="high">Hoog</SelectItem>
+                                                <SelectItem value="critical">Kritiek</SelectItem>
                                               </SelectContent>
                                             </Select>
                                           </div>
@@ -1107,7 +1108,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                                           {/* Editable Description/Location */}
                                           <div className="space-y-1">
                                             <Label htmlFor={`desc-${photo.id}-${findingIndex}`} className="text-xs">
-                                              Description / Location
+                                              Beschrijving / Locatie
                                             </Label>
                                             <Textarea
                                               id={`desc-${photo.id}-${findingIndex}`}
@@ -1136,7 +1137,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                                           {editedFinding.solution && (
                                             <div className="space-y-1">
                                               <Label className="text-xs text-muted-foreground">
-                                                Suggested Solution
+                                                Voorgestelde Oplossing
                                               </Label>
                                               <p className="text-xs text-muted-foreground bg-muted/50 rounded p-2">
                                                 {editedFinding.solution}
@@ -1489,6 +1490,60 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                   ✓ {selectedContacts.length} recipient(s) selected
                 </div>
               )}
+            </div>
+          )}
+
+          {currentStep === "preview" && (
+            <div className="space-y-6">
+              <div className="text-center py-4">
+                <h3 className="text-lg font-medium mb-2">PDF Voorbeeld</h3>
+                <p className="text-sm text-muted-foreground">
+                  Controleer het rapport voordat je het verstuurt
+                </p>
+              </div>
+              
+              {/* PDF Preview Placeholder */}
+              <div className="border-2 border-dashed rounded-lg p-8 bg-muted/30 min-h-[400px] flex items-center justify-center">
+                <div className="text-center space-y-4">
+                  <div className="w-16 h-16 mx-auto bg-primary/10 rounded-full flex items-center justify-center">
+                    <ImageIcon className="h-8 w-8 text-primary" />
+                  </div>
+                  <div>
+                    <h4 className="font-medium mb-1">PDF Voorbeeld komt hier</h4>
+                    <p className="text-sm text-muted-foreground max-w-md">
+                      In de volgende versie wordt hier een live preview getoond van het gegenereerde PDF rapport op basis van het geselecteerde template.
+                    </p>
+                  </div>
+                  <div className="pt-2">
+                    <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                      Binnenkort beschikbaar
+                    </Badge>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Report Summary */}
+              <div className="border rounded-lg p-4 space-y-3 bg-card">
+                <h4 className="font-medium text-sm">Rapport Samenvatting</h4>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <span className="text-muted-foreground">Project:</span>
+                    <div className="font-medium">{selectedProject?.name}</div>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Type:</span>
+                    <div className="font-medium">{selectedReportType?.displayName}</div>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Foto's:</span>
+                    <div className="font-medium">{analyzedPhotos.length}</div>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Ontvangers:</span>
+                    <div className="font-medium">{selectedContacts.length} contact(en)</div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

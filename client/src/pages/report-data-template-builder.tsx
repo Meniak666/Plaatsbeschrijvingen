@@ -172,8 +172,12 @@ export default function ReportDataTemplateBuilder() {
       });
       return response.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+    onSuccess: async () => {
+      // Force refetch instead of just invalidating
+      await queryClient.refetchQueries({ 
+        queryKey: ["/api/report-data-templates", id, "blocks"],
+        exact: true 
+      });
       toast({
         title: "Block Updated",
         description: "Block settings have been saved",
@@ -302,8 +306,11 @@ export default function ReportDataTemplateBuilder() {
         }),
       ]);
       
-      // Refresh blocks
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+      // Force refetch to update UI
+      await queryClient.refetchQueries({ 
+        queryKey: ["/api/report-data-templates", id, "blocks"],
+        exact: true 
+      });
     } catch (error) {
       console.error("Error moving block up:", error);
       toast({
@@ -334,8 +341,11 @@ export default function ReportDataTemplateBuilder() {
         }),
       ]);
       
-      // Refresh blocks
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+      // Force refetch to update UI
+      await queryClient.refetchQueries({ 
+        queryKey: ["/api/report-data-templates", id, "blocks"],
+        exact: true 
+      });
     } catch (error) {
       console.error("Error moving block down:", error);
       toast({

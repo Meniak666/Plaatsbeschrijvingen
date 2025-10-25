@@ -4227,6 +4227,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/report-data-templates/:id/blocks", requireAuth, async (req, res) => {
     try {
       const blocks = await storage.getReportDataTemplateBlocks(req.params.id);
+      // Disable HTTP caching to ensure live preview updates immediately
+      res.set('Cache-Control', 'no-store, max-age=0');
+      res.removeHeader('ETag');
       res.json(blocks);
     } catch (error) {
       console.error("Error fetching report data template blocks:", error);

@@ -525,10 +525,36 @@ export default function ConductSurveyMobileV2() {
     }
     
     try {
-      // Convert data URLs to blobs
+      // Convert data URLs to blobs - robust version that handles both data URLs and blob URLs
       const dataURLToBlob = async (dataUrl: string): Promise<Blob> => {
-        const response = await fetch(dataUrl);
-        return await response.blob();
+        // If it's already a blob URL, fetch it directly
+        if (dataUrl.startsWith('blob:')) {
+          const response = await fetch(dataUrl);
+          return await response.blob();
+        }
+        
+        // For data URLs, parse directly without fetch (more reliable)
+        if (dataUrl.startsWith('data:')) {
+          const parts = dataUrl.split(',');
+          if (parts.length !== 2) {
+            throw new Error('Invalid data URL format');
+          }
+          
+          const [header, base64Data] = parts;
+          const mimeMatch = header.match(/:(.*?);/);
+          const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+          
+          // Decode base64 to binary
+          const binaryString = atob(base64Data);
+          const bytes = new Uint8Array(binaryString.length);
+          for (let i = 0; i < binaryString.length; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+          }
+          
+          return new Blob([bytes], { type: mime });
+        }
+        
+        throw new Error(`Unsupported URL format: ${dataUrl.substring(0, 20)}...`);
       };
       
       // Upload global photo

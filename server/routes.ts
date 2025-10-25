@@ -2549,6 +2549,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', 'inline');
       res.setHeader('Content-Length', pdfBuffer.length);
+      // Allow embedding in same-origin iframes (fixes Chromium blocking)
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      // Modern CSP header to allow iframe embedding
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
       
       res.send(pdfBuffer);
     } catch (error) {

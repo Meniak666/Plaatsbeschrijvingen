@@ -33,32 +33,29 @@ function generateReportHTML(report: GeneratedReport): string {
   // Extract survey language for translations (default to 'nl')
   const surveyLanguage = report.data.aiLanguage || 'nl';
   
-  // Group blocks by zone using new zone keys
-  const blocksByZone: Record<string, any[]> = {
-    header: [],
-    body: [],
-    footer: [],
-  };
+  // Group blocks by zone - support ALL zones, not just header/body/footer
+  const blocksByZone: Record<string, any[]> = {};
   
   blocks.forEach(block => {
-    if (blocksByZone[block.layoutZone]) {
-      blocksByZone[block.layoutZone].push(block);
+    const zone = block.layoutZone || 'body'; // Default to body if no zone specified
+    if (!blocksByZone[zone]) {
+      blocksByZone[zone] = [];
     }
+    blocksByZone[zone].push(block);
   });
   
   // Group blocks by alignment within each zone
   // Check both block.alignment and block.settings.alignment
   const groupByAlignment = (zoneBlocks: any[]) => {
+    if (!zoneBlocks || zoneBlocks.length === 0) {
+      return { left: [], center: [], right: [] };
+    }
     const getAlignment = (b: any) => b.alignment || b.settings?.alignment || "left";
     const left = zoneBlocks.filter(b => getAlignment(b) === "left");
     const center = zoneBlocks.filter(b => getAlignment(b) === "center");
     const right = zoneBlocks.filter(b => getAlignment(b) === "right");
     return { left, center, right };
   };
-  
-  const headerAligned = groupByAlignment(blocksByZone.header);
-  const bodyAligned = groupByAlignment(blocksByZone.body);
-  const footerAligned = groupByAlignment(blocksByZone.footer);
   
   // Generate HTML for each block
   const renderBlock = (block: any): string => {
@@ -71,8 +68,10 @@ function generateReportHTML(report: GeneratedReport): string {
         const logoUrl = settings.logoUrl || content.logoUrl;
         if (logoUrl) {
           const absoluteLogoUrl = makeAbsoluteUrl(logoUrl);
+          // Use settings.maxWidth if specified, otherwise default to 300px (larger than before)
+          const maxWidth = settings.maxWidth || 300;
           return `<div class="block-logo" style="text-align: ${settings.alignment || 'left'};">
-            <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
+            <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${maxWidth}px; height: auto;" />
           </div>`;
         }
         return `<div class="block-logo placeholder">Logo</div>`;
@@ -129,7 +128,8 @@ function generateReportHTML(report: GeneratedReport): string {
           }
           
           return `<div class="block-site-image" style="text-align: center; margin: 1rem 0;">
-            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; width: 100%; height: auto;" />
+            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; width: 100%; height: auto; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);" />
+            ${showCaption ? `<div style="width: 100%; height: 2px; background: linear-gradient(to right, transparent, #cbd5e1, transparent); margin-top: 0.75rem;"></div>` : ''}
             ${showCaption && caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${caption}</p>` : ''}
           </div>`;
         }
@@ -429,10 +429,41 @@ function generateReportHTML(report: GeneratedReport): string {
     `;
   };
   
-  // Generate zone HTML with horizontal alignment
-  const headerHTML = renderZone(headerAligned);
-  const bodyHTML = renderZone(bodyAligned);
-  const footerHTML = renderZone(footerAligned);
+  // Render ALL zones in order - not just header/body/footer
+  // Define zone order with special styling for known zones
+  const knownZones = ['header', 'body', 'body-main', 'content', 'footer'];
+  const allZoneNames = Array.from(new Set([...knownZones, ...Object.keys(blocksByZone)]));
+  
+  // Generate HTML for each zone
+  const zonesHTML = allZoneNames
+    .filter(zoneName => blocksByZone[zoneName] && blocksByZone[zoneName].length > 0)
+    .map(zoneName => {
+      const aligned = groupByAlignment(blocksByZone[zoneName]);
+      const zoneContent = renderZone(aligned);
+      
+      if (!zoneContent) return '';
+      
+      // Apply special styling for known zones
+      let zoneClass = 'zone';
+      let zoneStyle = 'margin-bottom: 1rem;';
+      
+      if (zoneName === 'header') {
+        zoneClass = 'header';
+        zoneStyle = 'margin-bottom: 2rem;';
+      } else if (zoneName === 'footer') {
+        zoneClass = 'footer';
+        zoneStyle = 'margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #e0e0e0;';
+      } else if (zoneName === 'body' || zoneName === 'body-main' || zoneName === 'content') {
+        zoneClass = 'body';
+        zoneStyle = 'margin-bottom: 1.5rem;';
+      }
+      
+      return `
+    <div class="${zoneClass}" style="${zoneStyle}">
+      ${zoneContent}
+    </div>`;
+    })
+    .join('\n');
   
   // Complete HTML document
   return `
@@ -470,7 +501,11 @@ function generateReportHTML(report: GeneratedReport): string {
     }
     
     .body {
-      margin-bottom: 2rem;
+      margin-bottom: 1.5rem;
+    }
+    
+    .zone {
+      margin-bottom: 1rem;
     }
     
     .footer {
@@ -533,21 +568,7 @@ function generateReportHTML(report: GeneratedReport): string {
 </head>
 <body>
   <div class="page">
-    ${headerHTML ? `
-    <div class="header">
-      ${headerHTML}
-    </div>
-    ` : ''}
-    
-    <div class="body">
-      ${bodyHTML}
-    </div>
-    
-    ${footerHTML ? `
-    <div class="footer">
-      ${footerHTML}
-    </div>
-    ` : ''}
+${zonesHTML}
   </div>
 </body>
 </html>

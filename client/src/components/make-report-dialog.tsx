@@ -8,7 +8,8 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2, Plus, Trash2, GripVertical, Camera, Search, UserPlus } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2, Plus, Trash2, GripVertical, Camera, Search, UserPlus, ThumbsUp, ThumbsDown, RefreshCw } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto, Contact, Client, ReportTemplate } from "@shared/schema";
@@ -1310,6 +1311,10 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                           {/* Finding Header */}
                                           <div className="flex items-start justify-between gap-2">
                                             <div className="flex items-center gap-2 flex-wrap">
+                                              <Checkbox
+                                                id={`finding-checkbox-${photo.id}-${findingIndex}`}
+                                                data-testid={`checkbox-finding-${index}-${findingIndex}`}
+                                              />
                                               {editedFinding.isPositive ? (
                                                 <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
                                                   <CheckCircle2 className="h-3 w-3 mr-1" />
@@ -1331,6 +1336,87 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                               >
                                                 {editedFinding.severity}
                                               </Badge>
+                                            </div>
+                                            <div className="flex gap-1">
+                                              <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                className={`h-8 w-8 border-2 ${
+                                                  editedFinding.isPositive 
+                                                    ? 'border-green-500 hover:border-green-600' 
+                                                    : 'border-red-500 hover:border-red-600'
+                                                }`}
+                                                onClick={async () => {
+                                                  // Call transform-finding API
+                                                  try {
+                                                    const response = await apiRequest("POST", "/api/ai/transform-finding", {
+                                                      category: editedFinding.category,
+                                                      description: editedFinding.description,
+                                                      currentIsPositive: editedFinding.isPositive,
+                                                      language: 'nl',
+                                                    });
+                                                    
+                                                    const transformed = await response.json();
+                                                    
+                                                    // Update finding with transformed data
+                                                    updateFindingMutation.mutate({
+                                                      photoId: photo.id,
+                                                      findingIndex,
+                                                      updatedFinding: {
+                                                        category: transformed.category,
+                                                        description: transformed.description,
+                                                        isPositive: transformed.isPositive,
+                                                      },
+                                                    });
+                                                    
+                                                    toast({
+                                                      title: "Finding Transformed",
+                                                      description: transformed.isPositive 
+                                                        ? "Converted to good practice" 
+                                                        : "Converted to violation",
+                                                    });
+                                                  } catch (error) {
+                                                    console.error("Transform finding error:", error);
+                                                    toast({
+                                                      title: "Transform Failed",
+                                                      description: "Could not transform finding. Please try again.",
+                                                      variant: "destructive",
+                                                    });
+                                                  }
+                                                }}
+                                                data-testid={`button-flip-${index}-${findingIndex}`}
+                                                title={editedFinding.isPositive ? "Omzetten naar schending" : "Omzetten naar goede praktijk"}
+                                              >
+                                                <RefreshCw className={`h-4 w-4 ${editedFinding.isPositive ? 'text-green-600' : 'text-red-600'}`} />
+                                              </Button>
+                                              <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                className="h-8 w-8"
+                                                onClick={() => {
+                                                  toast({
+                                                    title: "Thumbs Up",
+                                                    description: "Positive feedback recorded",
+                                                  });
+                                                }}
+                                                data-testid={`button-thumbsup-${index}-${findingIndex}`}
+                                              >
+                                                <ThumbsUp className="h-4 w-4 text-green-600" />
+                                              </Button>
+                                              <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                className="h-8 w-8"
+                                                onClick={() => {
+                                                  toast({
+                                                    title: "Thumbs Down",
+                                                    description: "Negative feedback recorded",
+                                                  });
+                                                }}
+                                                data-testid={`button-thumbsdown-${index}-${findingIndex}`}
+                                              >
+                                                <ThumbsDown className="h-4 w-4 text-red-600" />
+                                              </Button>
                                             </div>
                                           </div>
 
@@ -1424,17 +1510,34 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                             />
                                           </div>
 
-                                          {/* Solution (if available) */}
-                                          {editedFinding.solution && (
-                                            <div className="space-y-1">
-                                              <Label className="text-xs text-muted-foreground">
-                                                Voorgestelde Oplossing
-                                              </Label>
-                                              <p className="text-xs text-muted-foreground bg-muted/50 rounded p-2">
-                                                {editedFinding.solution}
-                                              </p>
-                                            </div>
-                                          )}
+                                          {/* Editable Solution */}
+                                          <div className="space-y-1">
+                                            <Label htmlFor={`solution-${photo.id}-${findingIndex}`} className="text-xs">
+                                              Voorgestelde Oplossing
+                                            </Label>
+                                            <Textarea
+                                              id={`solution-${photo.id}-${findingIndex}`}
+                                              value={editedFinding.solution || ""}
+                                              onChange={(e) => {
+                                                // Update local editing state immediately
+                                                updateEditingState(photo.id, findingIndex, { solution: e.target.value });
+                                              }}
+                                              onBlur={() => {
+                                                // Save to backend on blur if changed from original
+                                                if (editedFinding.solution !== finding.solution) {
+                                                  updateFindingMutation.mutate({
+                                                    photoId: photo.id,
+                                                    findingIndex,
+                                                    updatedFinding: { solution: editedFinding.solution },
+                                                  });
+                                                }
+                                              }}
+                                              rows={2}
+                                              className="text-sm resize-none"
+                                              placeholder="Voeg een oplossing toe..."
+                                              data-testid={`textarea-solution-${index}-${findingIndex}`}
+                                            />
+                                          </div>
                                         </div>
                                       );
                                       })}
@@ -1537,10 +1640,37 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                 </div>
                 {/* Create New Section Form - Compact */}
                 <div className="flex gap-2">
+                  <Select
+                    onValueChange={(value) => {
+                      setNewItemTitle(value);
+                    }}
+                  >
+                    <SelectTrigger className="w-48" data-testid="select-predefined-room">
+                      <SelectValue placeholder="Quick add room..." />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      <SelectItem value="Badkamer">Badkamer</SelectItem>
+                      <SelectItem value="Keuken">Keuken</SelectItem>
+                      <SelectItem value="Living">Living</SelectItem>
+                      <SelectItem value="Slaapkamer">Slaapkamer</SelectItem>
+                      <SelectItem value="Gang">Gang</SelectItem>
+                      <SelectItem value="Garage">Garage</SelectItem>
+                      <SelectItem value="Tuin">Tuin</SelectItem>
+                      <SelectItem value="Toilet">Toilet</SelectItem>
+                      <SelectItem value="Bureau">Bureau</SelectItem>
+                      <SelectItem value="Berging">Berging</SelectItem>
+                      <SelectItem value="Kelder">Kelder</SelectItem>
+                      <SelectItem value="Zolder">Zolder</SelectItem>
+                      <SelectItem value="Terras">Terras</SelectItem>
+                      <SelectItem value="Balkon">Balkon</SelectItem>
+                      <SelectItem value="Trap">Trap</SelectItem>
+                      <SelectItem value="Inkom">Inkom</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <Input
                     value={newItemTitle}
                     onChange={(e) => setNewItemTitle(e.target.value)}
-                    placeholder="New section name..."
+                    placeholder="Or type custom name..."
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && newItemTitle.trim()) {
                         e.preventDefault();

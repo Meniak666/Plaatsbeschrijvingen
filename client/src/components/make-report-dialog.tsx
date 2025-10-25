@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Project, ReportType, Survey, ReportItem, ReportPhoto } from "@shared/schema";
+import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto } from "@shared/schema";
 
 interface MakeReportDialogProps {
   open: boolean;
@@ -304,9 +304,27 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       };
 
       const response = await apiRequest("POST", "/api/surveys-v2", surveyData);
-      return response as any as Survey;
+      
+      // Validate response has required fields
+      if (!response || typeof response !== 'object' || !('id' in response)) {
+        throw new Error("Invalid survey response from server");
+      }
+      
+      return response as SurveyV2;
     },
-    onSuccess: async (survey: Survey) => {
+    onSuccess: async (survey: SurveyV2) => {
+      // Defensive check
+      if (!survey?.id) {
+        console.error("Survey created but missing ID:", survey);
+        toast({
+          title: "Error",
+          description: "Survey created but server response was invalid. Please refresh the page.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+
       setCreatedSurveyId(survey.id);
       
       // Create uncategorized item for photo uploads

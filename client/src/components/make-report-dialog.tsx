@@ -620,8 +620,8 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
         // At least one photo must be uploaded successfully
         return uploadedPhotos.length > 0 && uploadedPhotos.some((p) => p.uploaded);
       case "analysis":
-        // All photos must have AI analysis
-        return analyzedPhotos.length > 0 && analyzedPhotos.every((p) => p.aiAnalysis);
+        // At least photos exist - AI analysis is optional, manual caption/notes are enough
+        return analyzedPhotos.length > 0;
       case "grouping":
         // Photos are organized in items - allow progression
         return reportItems.length > 0;
@@ -882,17 +882,18 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
               {/* Analyze All Button */}
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-lg font-medium">AI Analysis Review</h3>
+                  <h3 className="text-lg font-medium">Review & Annotate Photos</h3>
                   <p className="text-sm text-muted-foreground">
-                    {analyzedPhotos.length} photo(s) uploaded. Review AI-detected findings.
+                    {analyzedPhotos.length} photo(s) uploaded. Add captions/notes or use AI analysis (optional).
                   </p>
                 </div>
                 <Button
                   onClick={analyzeAllPhotos}
                   disabled={analyzingPhotoId !== null}
+                  variant="outline"
                   data-testid="button-analyze-all"
                 >
-                  {analyzingPhotoId ? "Analyzing..." : "Analyze All"}
+                  {analyzingPhotoId ? "Analyzing..." : "AI Analyze All (Optional)"}
                 </Button>
               </div>
 

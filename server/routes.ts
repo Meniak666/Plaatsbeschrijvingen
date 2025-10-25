@@ -1854,24 +1854,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get current user or default
       const conductedBy = surveyData.conductedBy || (req as any).user?.username || "Field Worker";
       
-      // Create the survey record
-      const survey = await storage.createSurveyV2({
-        projectId: surveyData.projectId,
-        clientId,
-        reportTypeId: surveyData.reportTypeId || null, // From Make Report wizard or project
-        conductedBy,
-        date: new Date(),
-        aiLanguage: surveyData.aiLanguage,
-        globalPhotoUrl: surveyData.globalPhotoUrl || null,
-        contractorPhotoUrl: surveyData.contractorPhotoUrl || null,
-        aiIntroText: surveyData.aiIntroText || null,
-        noActivity: surveyData.noActivity || false,
-        sitePhotoUrls: surveyData.sitePhotoUrls,
-        findings: surveyData.findings,
-        selectedContactIds: surveyData.selectedContactIds || null,
-        notes: surveyData.notes || null,
-        status: surveyData.status || 'completed',
-      });
+      // Generate sequential report number for this project with retry logic to handle concurrent creation
+      let survey;
+      let retries = 0;
+      const maxRetries = 3;
+      
+      while (retries < maxRetries) {
+        try {
+          // Fetch max report number for this project
+          const existingSurveys = await storage.getSurveysV2ByProject(surveyData.projectId);
+          const maxReportNumber = existingSurveys.reduce((max, s) => {
+            return s.reportNumber ? Math.max(max, s.reportNumber) : max;
+          }, 0);
+          const reportNumber = maxReportNumber + 1;
+          
+          // Try to create the survey record with the new report number
+          survey = await storage.createSurveyV2({
+            projectId: surveyData.projectId,
+            clientId,
+            reportTypeId: surveyData.reportTypeId || null, // From Make Report wizard or project
+            reportNumber,
+            conductedBy,
+            date: new Date(),
+            aiLanguage: surveyData.aiLanguage,
+            globalPhotoUrl: surveyData.globalPhotoUrl || null,
+            contractorPhotoUrl: surveyData.contractorPhotoUrl || null,
+            aiIntroText: surveyData.aiIntroText || null,
+            noActivity: surveyData.noActivity || false,
+            sitePhotoUrls: surveyData.sitePhotoUrls,
+            findings: surveyData.findings,
+            selectedContactIds: surveyData.selectedContactIds || null,
+            notes: surveyData.notes || null,
+            status: surveyData.status || 'completed',
+          });
+          
+          break; // Success - exit retry loop
+        } catch (error: any) {
+          // Check if it's a unique constraint violation
+          if (error.code === '23505' && error.constraint === 'surveys_v2_project_report_number_unique') {
+            retries++;
+            if (retries >= maxRetries) {
+              throw new Error("Failed to generate unique report number after multiple retries");
+            }
+            // Wait a bit before retrying to reduce collision probability
+            await new Promise(resolve => setTimeout(resolve, 50 * retries));
+          } else {
+            throw error; // Re-throw non-constraint errors
+          }
+        }
+      }
+      
+      if (!survey) {
+        throw new Error("Failed to create survey");
+      }
       
       console.log("[SURVEYS V2] Created survey:", survey.id);
       
@@ -2479,8 +2514,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const pdfBuffer = await generatePDF(generatedReport);
       
       // Set headers for PDF download
-      const projectName = project?.name || 'Report';
-      const fileName = `${reportTemplate.name}_${projectName}_${new Date().toISOString().split('T')[0]}.pdf`.replace(/[^a-z0-9_.-]/gi, '_');
+      // Format: clientNumber_projectNumber_reportNumber_clientName (e.g., "3170_11_2356_3 Cabine Kempen")
+      const clientNumber = client?.number || '';
+      const projectNumber = project?.number || '';
+      const reportNumberStr = survey.reportNumber || '';
+      const clientName = client?.name || 'Report';
+      
+      const fileName = clientNumber && projectNumber && reportNumberStr
+        ? `${clientNumber}_${projectNumber}_${reportNumberStr}_${clientName}.pdf`.replace(/[^a-z0-9_.-\s]/gi, '_')
+        : `${reportTemplate.name}_${project?.name || 'Report'}_${new Date().toISOString().split('T')[0]}.pdf`.replace(/[^a-z0-9_.-]/gi, '_');
+      
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       res.setHeader('Content-Length', pdfBuffer.length);

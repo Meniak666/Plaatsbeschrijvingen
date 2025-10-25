@@ -41,6 +41,7 @@ type SurveyWithRelations = Survey & {
   client?: Client;
   template?: SurveyTemplate;
   project?: Project;
+  reportNumber?: number;
 };
 
 export default function Reports() {
@@ -229,7 +230,18 @@ export default function Reports() {
                     <div className="flex-1 min-w-0 space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         <CardTitle className="text-xl">
-                          {survey.template?.name || "Mobile Survey Report"}
+                          {(() => {
+                            // Format: clientNumber_projectNumber_reportNumber clientName (e.g., "3170_11_2356_3 Cabine Kempen")
+                            const clientNumber = survey.client?.number;
+                            const projectNumber = survey.project?.number;
+                            const reportNumber = survey.reportNumber;
+                            const clientName = survey.client?.name;
+                            
+                            if (clientNumber && projectNumber && reportNumber && clientName) {
+                              return `${clientNumber}_${projectNumber}_${reportNumber} ${clientName}`;
+                            }
+                            return survey.template?.name || "Mobile Survey Report";
+                          })()}
                         </CardTitle>
                         <Badge className={getStatusColor(survey.status)}>
                           {survey.status}

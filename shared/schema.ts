@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, numeric, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, numeric, jsonb, index, unique } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -303,6 +303,7 @@ export const surveysV2 = pgTable("surveys_v2", {
   projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
   reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
+  reportNumber: integer("report_number"), // Sequential report number per project for naming: clientNumber_projectNumber_reportNumber_clientName
   conductedBy: text("conducted_by").notNull(),
   date: timestamp("date").defaultNow().notNull(),
   aiLanguage: text("ai_language").default("nl").notNull(), // 'nl', 'fr', or 'both'
@@ -331,6 +332,8 @@ export const surveysV2 = pgTable("surveys_v2", {
   clientIdIdx: index("surveys_v2_client_id_idx").on(table.clientId),
   reportTypeIdIdx: index("surveys_v2_report_type_id_idx").on(table.reportTypeId),
   dateIdx: index("surveys_v2_date_idx").on(table.date),
+  reportNumberIdx: index("surveys_v2_report_number_idx").on(table.projectId, table.reportNumber),
+  uniqueProjectReportNumber: unique("surveys_v2_project_report_number_unique").on(table.projectId, table.reportNumber),
 }));
 
 export const surveysV2Relations = relations(surveysV2, ({ one, many }) => ({

@@ -282,41 +282,76 @@ export default function ReportDataTemplateBuilder() {
     });
   };
 
-  // Handle move block up
-  const handleMoveBlockUp = (blockId: string) => {
+  // Handle move block up - direct update to avoid API issues
+  const handleMoveBlockUp = async (blockId: string) => {
     const blockIndex = blocks.findIndex(b => b.id === blockId);
     if (blockIndex <= 0) return;
     
-    const newBlocks = [...blocks];
-    [newBlocks[blockIndex - 1], newBlocks[blockIndex]] = [newBlocks[blockIndex], newBlocks[blockIndex - 1]];
+    // Update orderIndex of the two blocks
+    const blockToMoveUp = blocks[blockIndex];
+    const blockAbove = blocks[blockIndex - 1];
     
-    // Map to format backend expects: { id, orderIndex }
-    const reorderedBlocks = newBlocks.map((block, index) => ({
-      id: block.id,
-      orderIndex: index,
-    }));
-    
-    reorderBlocksMutation.mutate(reorderedBlocks);
+    // Swap order indices
+    try {
+      await Promise.all([
+        apiRequest("PATCH", `/api/report-data-template-blocks/${blockToMoveUp.id}`, {
+          orderIndex: blockAbove.orderIndex,
+        }),
+        apiRequest("PATCH", `/api/report-data-template-blocks/${blockAbove.id}`, {
+          orderIndex: blockToMoveUp.orderIndex,
+        }),
+      ]);
+      
+      // Refresh blocks
+      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+    } catch (error) {
+      console.error("Error moving block up:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move block",
+        variant: "destructive",
+      });
+    }
   };
 
-  // Handle move block down
-  const handleMoveBlockDown = (blockId: string) => {
+  // Handle move block down - direct update to avoid API issues
+  const handleMoveBlockDown = async (blockId: string) => {
     const blockIndex = blocks.findIndex(b => b.id === blockId);
     if (blockIndex >= blocks.length - 1) return;
     
-    const newBlocks = [...blocks];
-    [newBlocks[blockIndex], newBlocks[blockIndex + 1]] = [newBlocks[blockIndex + 1], newBlocks[blockIndex]];
+    // Update orderIndex of the two blocks
+    const blockToMoveDown = blocks[blockIndex];
+    const blockBelow = blocks[blockIndex + 1];
     
-    // Map to format backend expects: { id, orderIndex }
-    const reorderedBlocks = newBlocks.map((block, index) => ({
-      id: block.id,
-      orderIndex: index,
-    }));
-    
-    reorderBlocksMutation.mutate(reorderedBlocks);
+    // Swap order indices
+    try {
+      await Promise.all([
+        apiRequest("PATCH", `/api/report-data-template-blocks/${blockToMoveDown.id}`, {
+          orderIndex: blockBelow.orderIndex,
+        }),
+        apiRequest("PATCH", `/api/report-data-template-blocks/${blockBelow.id}`, {
+          orderIndex: blockToMoveDown.orderIndex,
+        }),
+      ]);
+      
+      // Refresh blocks
+      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+    } catch (error) {
+      console.error("Error moving block down:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move block",
+        variant: "destructive",
+      });
+    }
   };
 
   const selectedBlockData = selectedBlock !== null ? blocks.find(b => b.id === selectedBlock) : null;
+
+  // Generate live preview data whenever blocks change (like PDF Report Template Builder)
+  const previewBlocks = useMemo(() => {
+    return [...blocks].sort((a, b) => a.orderIndex - b.orderIndex);
+  }, [blocks]);
 
   if (templateLoading || blocksLoading) {
     return (
@@ -495,7 +530,7 @@ export default function ReportDataTemplateBuilder() {
             </div>
             <ScrollArea className="flex-1">
               <div className="p-4">
-                <PreviewPanel key={JSON.stringify(blocks.map(b => ({ id: b.id, settings: b.settings })))} blocks={blocks} />
+                <PreviewPanel blocks={previewBlocks} />
               </div>
             </ScrollArea>
           </div>

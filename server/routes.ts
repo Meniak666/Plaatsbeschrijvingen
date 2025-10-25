@@ -1958,7 +1958,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update a V2 Survey (PATCH /api/surveys-v2/:id)
-  app.patch("/api/surveys-v2/:id", async (req, res) => {
+  app.patch("/api/surveys-v2/:id", requireAuth, async (req, res) => {
     try {
       const surveyId = req.params.id;
       

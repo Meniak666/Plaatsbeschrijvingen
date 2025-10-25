@@ -1803,18 +1803,47 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                 <div className="border-2 border-primary rounded-lg overflow-hidden bg-card">
                   <div className="bg-primary text-primary-foreground px-4 py-3 border-b flex items-center justify-between">
                     <h4 className="font-medium">PDF Voorbeeld</h4>
-                    <Badge variant="secondary" className="bg-primary-foreground/20 text-primary-foreground">
-                      Template: {reportTemplates?.find(t => t.id === previewTemplateId)?.name || 'Standaard'}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="bg-primary-foreground/20 text-primary-foreground">
+                        Template: {reportTemplates?.find(t => t.id === previewTemplateId)?.name || 'Standaard'}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="bg-primary-foreground/20 text-primary-foreground hover:bg-primary-foreground/30"
+                        onClick={() => window.open(`/api/surveys-v2/${createdSurveyId}/preview-pdf?templateId=${previewTemplateId}`, '_blank')}
+                        data-testid="button-open-pdf"
+                      >
+                        <svg className="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                        Open in nieuw tabblad
+                      </Button>
+                    </div>
                   </div>
                   <div className="relative w-full bg-white dark:bg-zinc-900" style={{ height: "600px" }}>
-                    <iframe
-                      src={`/api/surveys-v2/${createdSurveyId}/preview-pdf?templateId=${previewTemplateId}`}
-                      className="w-full h-full border-0"
-                      title="PDF Preview"
-                      onLoad={() => console.log("[PDF Preview] Iframe loaded successfully")}
-                      onError={() => console.error("[PDF Preview] Iframe failed to load")}
-                    />
+                    <object
+                      data={`/api/surveys-v2/${createdSurveyId}/preview-pdf?templateId=${previewTemplateId}#view=FitH`}
+                      type="application/pdf"
+                      className="w-full h-full"
+                    >
+                      <div className="flex flex-col items-center justify-center h-full p-8 text-center">
+                        <AlertTriangle className="h-16 w-16 mb-4 text-muted-foreground" />
+                        <p className="text-lg font-medium mb-2">PDF Preview niet beschikbaar in browser</p>
+                        <p className="text-sm text-muted-foreground mb-6">
+                          Je browser ondersteunt geen inline PDF weergave. Klik op de knop hierboven om het PDF rapport in een nieuw tabblad te openen.
+                        </p>
+                        <Button
+                          onClick={() => window.open(`/api/surveys-v2/${createdSurveyId}/preview-pdf?templateId=${previewTemplateId}`, '_blank')}
+                          data-testid="button-open-pdf-fallback"
+                        >
+                          <svg className="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                          </svg>
+                          Open PDF in nieuw tabblad
+                        </Button>
+                      </div>
+                    </object>
                   </div>
                 </div>
               ) : (

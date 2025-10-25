@@ -64,6 +64,9 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [analyzedPhotos, setAnalyzedPhotos] = useState<ReportPhoto[]>([]);
   const [analyzingPhotoId, setAnalyzingPhotoId] = useState<string | null>(null);
   const [editingFindings, setEditingFindings] = useState<Map<string, Map<number, Partial<SafetyFinding>>>>(new Map());
+  const [reportItems, setReportItems] = useState<ReportItem[]>([]);
+  const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
+  const [newItemTitle, setNewItemTitle] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: projectsResponse, isLoading: projectsLoading } = useQuery<{ data: Project[], total: number }>({
@@ -90,6 +93,25 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     queryKey: [`/api/report-items/${uncategorizedItemId}/photos`],
     enabled: currentStep === "analysis" && !!uncategorizedItemId,
   });
+
+  // Fetch all report items for grouping step
+  const { data: fetchedItems, refetch: refetchItems } = useQuery<ReportItem[]>({
+    queryKey: [`/api/surveys-v2/${createdSurveyId}/items`],
+    enabled: (currentStep === "grouping" || currentStep === "contacts" || currentStep === "generate") && !!createdSurveyId,
+  });
+
+  // Fetch contacts for contact selection step
+  const { data: contacts } = useQuery({
+    queryKey: ["/api/contacts"],
+    enabled: currentStep === "contacts" && !!selectedProject?.clientId,
+  });
+
+  // Update report items when fetched
+  useEffect(() => {
+    if (fetchedItems) {
+      setReportItems(fetchedItems);
+    }
+  }, [fetchedItems]);
 
   // Helper function to parse aiAnalysis JSON with defensive guards
   const parseAiAnalysis = (aiAnalysis: unknown): AnalysisResult | null => {
@@ -514,10 +536,10 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
         // All photos must have AI analysis
         return analyzedPhotos.length > 0 && analyzedPhotos.every((p) => p.aiAnalysis);
       case "grouping":
-        // Temporarily allow progression - actual validation will be added in task 9
-        return true;
+        // Photos are organized in items - allow progression
+        return reportItems.length > 0;
       case "contacts":
-        // Temporarily allow progression - actual validation will be added in task 14
+        // Optional - can proceed even without selecting contacts
         return true;
       case "generate":
         // Final step, no next button
@@ -558,6 +580,9 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     setUploadedPhotos([]);
     setAnalyzedPhotos([]);
     setEditingFindings(new Map());
+    setReportItems([]);
+    setSelectedContacts([]);
+    setNewItemTitle("");
     onOpenChange(false);
   }
 
@@ -1057,25 +1082,125 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
 
           {currentStep === "grouping" && (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Photo grouping functionality will be implemented here
+              <p className="text-sm text-muted-foreground mb-4">
+                Organize your photos into groups. You can keep all photos in "Uncategorized" or create custom sections.
               </p>
+              
+              <div className="space-y-2">
+                <Label>Report Sections</Label>
+                {reportItems.map((item) => (
+                  <div key={item.id} className="border rounded-lg p-3">
+                    <h4 className="font-medium">{item.title}</h4>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Photos will be grouped under this section
+                    </p>
+                  </div>
+                ))}
+              </div>
+              
+              <div className="pt-2 text-sm text-muted-foreground">
+                ✓ {analyzedPhotos.length} photos ready for report
+              </div>
             </div>
           )}
 
           {currentStep === "contacts" && (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Contact selection will be implemented here
-              </p>
+              <div>
+                <Label className="text-base">Select Recipients</Label>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Choose which contacts should receive the report via email
+                </p>
+              </div>
+              
+              {contacts && Array.isArray(contacts) && contacts.length > 0 ? (
+                <div className="space-y-2 border rounded-lg p-4 max-h-96 overflow-y-auto">
+                  {contacts.map((contact: any) => (
+                    <label
+                      key={contact.id}
+                      className="flex items-center gap-3 p-2 hover:bg-muted rounded-md cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedContacts.includes(contact.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedContacts((prev) => [...prev, contact.id]);
+                          } else {
+                            setSelectedContacts((prev) => prev.filter((id) => id !== contact.id));
+                          }
+                        }}
+                        className="h-4 w-4"
+                      />
+                      <div className="flex-1">
+                        <div className="font-medium">{contact.name}</div>
+                        <div className="text-sm text-muted-foreground">{contact.email}</div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 border rounded-lg">
+                  <p className="text-sm text-muted-foreground">
+                    No contacts found for this project. Add contacts first to send reports.
+                  </p>
+                </div>
+              )}
+              
+              {selectedContacts.length > 0 && (
+                <div className="text-sm text-muted-foreground">
+                  ✓ {selectedContacts.length} recipient(s) selected
+                </div>
+              )}
             </div>
           )}
 
           {currentStep === "generate" && (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Report generation will be implemented here
-              </p>
+            <div className="space-y-6">
+              <div className="text-center py-6">
+                <h3 className="text-lg font-medium mb-2">Report Ready!</h3>
+                <p className="text-sm text-muted-foreground">
+                  Your report with {analyzedPhotos.length} analyzed photos is ready to generate.
+                </p>
+              </div>
+              
+              <div className="border rounded-lg p-4 space-y-3 bg-muted/30">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Project:</span>
+                  <span className="font-medium">{selectedProject?.name}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Report Type:</span>
+                  <span className="font-medium">{selectedReportType?.displayName}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Photos:</span>
+                  <span className="font-medium">{analyzedPhotos.length}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Recipients:</span>
+                  <span className="font-medium">{selectedContacts.length} contacts</span>
+                </div>
+              </div>
+              
+              <div className="flex flex-col gap-2">
+                <Button 
+                  size="lg" 
+                  className="w-full"
+                  onClick={() => {
+                    toast({
+                      title: "PDF Generation",
+                      description: "PDF generation and email delivery will be implemented in the next step.",
+                    });
+                  }}
+                  data-testid="button-generate-pdf"
+                >
+                  Generate PDF & Send Report
+                </Button>
+                <p className="text-xs text-center text-muted-foreground">
+                  The PDF will be generated and sent to all selected contacts
+                </p>
+              </div>
             </div>
           )}
         </div>

@@ -8,10 +8,10 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2, Plus, Trash2, GripVertical } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2, Plus, Trash2, GripVertical, Camera, Search, UserPlus } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto } from "@shared/schema";
+import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto, Contact } from "@shared/schema";
 
 interface MakeReportDialogProps {
   open: boolean;
@@ -71,7 +71,11 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [dragOverSection, setDragOverSection] = useState<string | null>(null);
   const [draggingPhoto, setDraggingPhoto] = useState<string | null>(null);
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(new Set());
+  const [contactSearchQuery, setContactSearchQuery] = useState<string>("");
+  const [extractingContact, setExtractingContact] = useState<boolean>(false);
+  const [contactPhotoPreview, setContactPhotoPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const contactPhotoInputRef = useRef<HTMLInputElement>(null);
 
   const { data: projectsResponse, isLoading: projectsLoading } = useQuery<{ data: Project[], total: number }>({
     queryKey: ["/api/projects"],
@@ -105,10 +109,12 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   });
 
   // Fetch contacts for contact selection step
-  const { data: contacts } = useQuery({
+  const { data: contactsResponse } = useQuery<{ data: Contact[], total: number }>({
     queryKey: ["/api/contacts"],
     enabled: currentStep === "contacts" && !!selectedProject?.clientId,
   });
+  
+  const contacts = contactsResponse?.data || [];
 
   // Update report items when fetched
   useEffect(() => {
@@ -116,6 +122,27 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       setReportItems(fetchedItems);
     }
   }, [fetchedItems]);
+
+  // Helper function to render violation count badge
+  const renderViolationBadge = (aiAnalysis: unknown): React.ReactNode => {
+    const analysis = parseAiAnalysis(aiAnalysis);
+    if (!analysis) return null;
+    
+    const hasViolations = analysis.hasViolations || false;
+    const violationCount = analysis.violations?.length || 0;
+    if (violationCount === 0) return null;
+    
+    return (
+      <div className="absolute top-1 right-1">
+        <Badge 
+          variant={hasViolations ? "destructive" : "secondary"}
+          className="text-xs px-1 py-0"
+        >
+          {violationCount}
+        </Badge>
+      </div>
+    );
+  };
 
   // Helper function to parse aiAnalysis JSON with defensive guards
   const parseAiAnalysis = (aiAnalysis: unknown): AnalysisResult | null => {
@@ -446,6 +473,51 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     },
   });
 
+  // Mutation to extract contact info from photo (business card, vehicle)
+  const extractContactMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append("photo", file);
+      formData.append("clientId", selectedProject?.clientId || "");
+      
+      const res = await fetch("/api/contacts/extract-from-photo", {
+        method: "POST",
+        body: formData,
+      });
+      
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.message || "Failed to extract contact");
+      }
+      
+      return await res.json();
+    },
+    onSuccess: async (extractedContact) => {
+      setContactPhotoPreview(null);
+      setExtractingContact(false);
+      await queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
+      
+      // Auto-select the newly added contact
+      if (extractedContact.id) {
+        setSelectedContacts((prev) => [...prev, extractedContact.id]);
+      }
+      
+      toast({
+        title: "Contact Toegevoegd",
+        description: `${extractedContact.name} is toegevoegd aan je contactenlijst.`,
+      });
+    },
+    onError: (error) => {
+      setExtractingContact(false);
+      console.error("Failed to extract contact:", error);
+      toast({
+        title: "Fout",
+        description: error instanceof Error ? error.message : "Kon contact niet extraheren. Probeer opnieuw.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const createSurveyMutation = useMutation({
     mutationFn: async () => {
       const selectedProject = projects?.find((p) => p.id === selectedProjectId);
@@ -620,6 +692,30 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       e.target.value = "";
     },
     [handleFilesSelected]
+  );
+
+  const handleContactPhotoUpload = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = e.target.files;
+      if (!files || files.length === 0) return;
+      
+      const file = files[0];
+      
+      // Create preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setContactPhotoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+      
+      // Start extraction
+      setExtractingContact(true);
+      extractContactMutation.mutate(file);
+      
+      // Reset input
+      e.target.value = "";
+    },
+    [extractContactMutation]
   );
 
   const handleRemovePhoto = useCallback(async (index: number) => {
@@ -1445,105 +1541,290 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
           {currentStep === "contacts" && (
             <div className="space-y-4">
               <div>
-                <Label className="text-base">Select Recipients</Label>
+                <Label className="text-base">Selecteer Ontvangers</Label>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Choose which contacts should receive the report via email
+                  Kies welke contacten het rapport via email ontvangen
                 </p>
               </div>
-              
-              {contacts && Array.isArray(contacts) && contacts.length > 0 ? (
-                <div className="space-y-2 border rounded-lg p-4 max-h-96 overflow-y-auto">
-                  {contacts.map((contact: any) => (
-                    <label
-                      key={contact.id}
-                      className="flex items-center gap-3 p-2 hover:bg-muted rounded-md cursor-pointer"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedContacts.includes(contact.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedContacts((prev) => [...prev, contact.id]);
-                          } else {
-                            setSelectedContacts((prev) => prev.filter((id) => id !== contact.id));
-                          }
-                        }}
-                        className="h-4 w-4"
-                      />
-                      <div className="flex-1">
-                        <div className="font-medium">{contact.name}</div>
-                        <div className="text-sm text-muted-foreground">{contact.email}</div>
-                      </div>
-                    </label>
-                  ))}
+
+              {/* Quick Add from Photo */}
+              <div className="border-2 border-dashed rounded-lg p-4 bg-muted/30">
+                <div className="flex items-center gap-3">
+                  <div className="flex-shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                      <Camera className="h-5 w-5 text-primary" />
+                    </div>
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-medium text-sm">Snel Contact Toevoegen</div>
+                    <p className="text-xs text-muted-foreground">
+                      Upload foto van visitekaartje of bedrijfswagen
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => contactPhotoInputRef.current?.click()}
+                    disabled={extractingContact}
+                    data-testid="button-upload-contact-photo"
+                  >
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    {extractingContact ? "Verwerken..." : "Upload Foto"}
+                  </Button>
+                  <input
+                    ref={contactPhotoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleContactPhotoUpload}
+                    className="hidden"
+                  />
                 </div>
+                
+                {/* Photo Preview during extraction */}
+                {contactPhotoPreview && extractingContact && (
+                  <div className="mt-3 flex items-center gap-3 p-2 bg-background rounded border">
+                    <img
+                      src={contactPhotoPreview}
+                      alt="Contact photo"
+                      className="h-16 w-16 object-cover rounded"
+                    />
+                    <div className="flex-1">
+                      <div className="text-sm font-medium">AI analyseert foto...</div>
+                      <div className="text-xs text-muted-foreground">
+                        Extracting naam, email, telefoon & bedrijf
+                      </div>
+                    </div>
+                    <div className="animate-spin h-5 w-5 border-2 border-primary border-t-transparent rounded-full" />
+                  </div>
+                )}
+              </div>
+
+              {/* Search Input */}
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Zoek contacten op naam of email..."
+                  value={contactSearchQuery}
+                  onChange={(e) => setContactSearchQuery(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-contact-search"
+                />
+              </div>
+              
+              {/* Contact List */}
+              {contacts && Array.isArray(contacts) && contacts.length > 0 ? (
+                (() => {
+                  const filteredContacts = contacts.filter((contact: any) => {
+                    if (!contactSearchQuery) return true;
+                    const query = contactSearchQuery.toLowerCase();
+                    return (
+                      contact.name?.toLowerCase().includes(query) ||
+                      contact.email?.toLowerCase().includes(query) ||
+                      contact.company?.toLowerCase().includes(query)
+                    );
+                  });
+                  
+                  return filteredContacts.length > 0 ? (
+                    <>
+                      <div className="space-y-2 border rounded-lg p-4 max-h-96 overflow-y-auto">
+                        {filteredContacts.map((contact: any) => (
+                          <label
+                            key={contact.id}
+                            className="flex items-center gap-3 p-3 hover-elevate rounded-md cursor-pointer transition-all border border-transparent hover:border-border"
+                            data-testid={`contact-item-${contact.id}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedContacts.includes(contact.id)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedContacts((prev) => [...prev, contact.id]);
+                                } else {
+                                  setSelectedContacts((prev) => prev.filter((id) => id !== contact.id));
+                                }
+                              }}
+                              className="h-4 w-4"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium truncate">{contact.name}</div>
+                              <div className="text-sm text-muted-foreground truncate">{contact.email}</div>
+                              {contact.company && (
+                                <div className="text-xs text-muted-foreground truncate mt-0.5">
+                                  {contact.company}
+                                </div>
+                              )}
+                            </div>
+                            {contact.phone && (
+                              <div className="text-xs text-muted-foreground hidden md:block">
+                                {contact.phone}
+                              </div>
+                            )}
+                          </label>
+                        ))}
+                      </div>
+                      {contactSearchQuery && (
+                        <div className="text-xs text-muted-foreground">
+                          {filteredContacts.length} van {contacts.length} contacten
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-center py-8 border rounded-lg">
+                      <p className="text-sm text-muted-foreground">
+                        Geen contacten gevonden voor "{contactSearchQuery}"
+                      </p>
+                    </div>
+                  );
+                })()
               ) : (
                 <div className="text-center py-8 border rounded-lg">
                   <p className="text-sm text-muted-foreground">
-                    No contacts found for this project. Add contacts first to send reports.
+                    Geen contacten gevonden. Voeg eerst contacten toe.
                   </p>
                 </div>
               )}
               
               {selectedContacts.length > 0 && (
-                <div className="text-sm text-muted-foreground">
-                  ✓ {selectedContacts.length} recipient(s) selected
+                <div className="flex items-center gap-2 text-sm bg-primary/10 text-primary px-3 py-2 rounded-md">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span className="font-medium">{selectedContacts.length} ontvanger(s) geselecteerd</span>
                 </div>
               )}
             </div>
           )}
 
           {currentStep === "preview" && (
-            <div className="space-y-6">
-              <div className="text-center py-4">
-                <h3 className="text-lg font-medium mb-2">PDF Voorbeeld</h3>
+            <div className="space-y-4">
+              <div className="text-center py-3">
+                <h3 className="text-lg font-medium mb-1">Rapport Voorbeeld</h3>
                 <p className="text-sm text-muted-foreground">
-                  Controleer het rapport voordat je het verstuurt
+                  Controleer de inhoud voordat je het rapport verstuurt
                 </p>
               </div>
               
-              {/* PDF Preview Placeholder */}
-              <div className="border-2 border-dashed rounded-lg p-8 bg-muted/30 min-h-[400px] flex items-center justify-center">
-                <div className="text-center space-y-4">
-                  <div className="w-16 h-16 mx-auto bg-primary/10 rounded-full flex items-center justify-center">
-                    <ImageIcon className="h-8 w-8 text-primary" />
-                  </div>
-                  <div>
-                    <h4 className="font-medium mb-1">PDF Voorbeeld komt hier</h4>
-                    <p className="text-sm text-muted-foreground max-w-md">
-                      In de volgende versie wordt hier een live preview getoond van het gegenereerde PDF rapport op basis van het geselecteerde template.
-                    </p>
-                  </div>
-                  <div className="pt-2">
-                    <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-                      Binnenkort beschikbaar
-                    </Badge>
-                  </div>
-                </div>
-              </div>
-              
-              {/* Report Summary */}
+              {/* Report Header Summary */}
               <div className="border rounded-lg p-4 space-y-3 bg-card">
-                <h4 className="font-medium text-sm">Rapport Samenvatting</h4>
+                <div className="flex items-center justify-between">
+                  <h4 className="font-medium">Rapport Informatie</h4>
+                  <Badge variant="secondary">{selectedReportType?.displayName}</Badge>
+                </div>
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <span className="text-muted-foreground">Project:</span>
+                    <span className="text-muted-foreground text-xs">Project</span>
                     <div className="font-medium">{selectedProject?.name}</div>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Type:</span>
-                    <div className="font-medium">{selectedReportType?.displayName}</div>
+                    <span className="text-muted-foreground text-xs">Datum</span>
+                    <div className="font-medium">{new Date().toLocaleDateString('nl-NL')}</div>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Foto's:</span>
+                    <span className="text-muted-foreground text-xs">Totaal Foto's</span>
                     <div className="font-medium">{analyzedPhotos.length}</div>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Ontvangers:</span>
+                    <span className="text-muted-foreground text-xs">Ontvangers</span>
                     <div className="font-medium">{selectedContacts.length} contact(en)</div>
                   </div>
                 </div>
               </div>
+
+              {/* Report Items Preview */}
+              <div className="border rounded-lg overflow-hidden">
+                <div className="bg-muted px-4 py-2 border-b">
+                  <h4 className="font-medium text-sm">Rapport Inhoud</h4>
+                </div>
+                <div className="max-h-[400px] overflow-y-auto">
+                  {reportItems.map((item, index) => {
+                    const itemPhotos = analyzedPhotos.filter(p => p.reportItemId === item.id);
+                    if (itemPhotos.length === 0) return null;
+                    
+                    return (
+                      <div key={item.id} className="p-4 border-b last:border-b-0">
+                        <div className="flex items-center gap-2 mb-3">
+                          <Badge variant="outline" className="text-xs">Sectie {index + 1}</Badge>
+                          <h5 className="font-medium text-sm">{item.title}</h5>
+                          <span className="text-xs text-muted-foreground ml-auto">
+                            {itemPhotos.length} foto{itemPhotos.length !== 1 ? "'s" : ""}
+                          </span>
+                        </div>
+                        
+                        <div className="grid grid-cols-4 gap-2">
+                          {itemPhotos.slice(0, 8).map((photo) => (
+                            <div key={photo.id} className="relative aspect-square rounded overflow-hidden border group">
+                              <img
+                                src={photo.url}
+                                alt={photo.caption || ""}
+                                className="w-full h-full object-cover"
+                              />
+                              {renderViolationBadge(photo.aiAnalysis)}
+                            </div>
+                          ))}
+                          {itemPhotos.length > 8 && (
+                            <div className="aspect-square rounded border flex items-center justify-center bg-muted text-xs text-muted-foreground">
+                              +{itemPhotos.length - 8} meer
+                            </div>
+                          )}
+                        </div>
+                        
+                        {/* Show first AI finding as example */}
+                        {itemPhotos.length > 0 && (() => {
+                          const firstPhoto = itemPhotos[0];
+                          const analysis = parseAiAnalysis(firstPhoto.aiAnalysis);
+                          const firstFinding = analysis?.violations?.[0];
+                          
+                          return firstFinding && (
+                            <div className="mt-3 p-2 bg-muted/50 rounded text-xs">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Badge variant="outline" className="text-xs">
+                                  {firstFinding.category}
+                                </Badge>
+                                <span className="text-muted-foreground">
+                                  {firstFinding.isPositive ? "✓ Goede praktijk" : "⚠ Bevinding"}
+                                </span>
+                              </div>
+                              <p className="text-muted-foreground line-clamp-2">
+                                {firstFinding.description}
+                              </p>
+                              {analysis.violations.length > 1 && (
+                                <p className="text-muted-foreground mt-1">
+                                  + {analysis.violations.length - 1} meer bevinding(en)
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Recipients Summary */}
+              {selectedContacts.length > 0 && contacts && (
+                <div className="border rounded-lg p-4 bg-card">
+                  <h4 className="font-medium text-sm mb-3">Ontvangers</h4>
+                  <div className="space-y-2">
+                    {contacts
+                      .filter((c: any) => selectedContacts.includes(c.id))
+                      .slice(0, 3)
+                      .map((contact: any) => (
+                        <div key={contact.id} className="flex items-center gap-2 text-sm">
+                          <CheckCircle2 className="h-4 w-4 text-primary" />
+                          <div className="flex-1">
+                            <span className="font-medium">{contact.name}</span>
+                            <span className="text-muted-foreground ml-2">({contact.email})</span>
+                          </div>
+                        </div>
+                      ))}
+                    {selectedContacts.length > 3 && (
+                      <div className="text-xs text-muted-foreground">
+                        + {selectedContacts.length - 3} meer ontvanger(s)
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

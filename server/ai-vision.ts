@@ -458,6 +458,104 @@ Return your transformed finding as a JSON object:
   }
 }
 
+export interface ExtractedContact {
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  company: string | null;
+  role: string | null;
+}
+
+/**
+ * Extract contact information from business card or vehicle photo
+ */
+export async function extractContactFromPhoto(
+  imageBase64: string
+): Promise<ExtractedContact> {
+  try {
+    const prompt = `You are a contact information extraction AI. Analyze this photo which could be:
+1. A business card (visitekaartje)
+2. A company vehicle with contact information on the side
+3. A company sign or poster with contact details
+
+Extract ALL visible contact information and return it in a structured format.
+
+EXTRACTION RULES:
+- Name: Extract person name from business card, or company representative name if visible
+- Email: Extract email address if present
+- Phone: Extract phone number(s) - include country code if visible, otherwise add +32 (Belgium) or +31 (Netherlands) prefix
+- Company: Extract company/business name
+- Role: Extract job title or role if visible
+
+PHONE NUMBER FORMATTING:
+- Clean up phone numbers: remove spaces, dots, slashes
+- Add country code if missing: +32 for Belgium, +31 for Netherlands
+- Examples: 
+  - "0475 12 34 56" → "+32475123456"
+  - "06 12 34 56 78" → "+31612345678"
+  - "+32 2 123 45 67" → "+3221234567"
+
+IMPORTANT: Be thorough - extract all information you can see clearly. If a field is not visible or unclear, set it to null.
+
+Return your extraction as a JSON object with this structure:
+{
+  "name": "Full Name or null",
+  "email": "email@example.com or null",
+  "phone": "+32475123456 or null",
+  "company": "Company Name or null",
+  "role": "Job Title or null"
+}
+
+Examples of good extractions:
+{
+  "name": "Jan Janssens",
+  "email": "jan@company.be",
+  "phone": "+32475123456",
+  "company": "ABC Bouwwerken",
+  "role": "Project Manager"
+}
+
+{
+  "name": null,
+  "email": "info@transportbv.nl",
+  "phone": "+31612345678",
+  "company": "Transport BV",
+  "role": null
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:image/jpeg;base64,${imageBase64}`,
+              },
+            },
+          ],
+        },
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 500,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("No response from AI");
+    }
+
+    const result = JSON.parse(content) as ExtractedContact;
+    return result;
+  } catch (error) {
+    console.error("[AI VISION] Error extracting contact:", error);
+    throw error;
+  }
+}
+
 export async function analyzeOverviewPhotos(
   globalImageBase64: string,
   contractorImageBase64: string,

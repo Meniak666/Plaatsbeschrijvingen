@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail, sendPasswordResetEmail, sendPasswordSetupEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
-import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment } from "./ai-vision";
+import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment, extractContactFromPhoto } from "./ai-vision";
 import { requireAuth } from "./middleware";
 import passport from "./auth";
 import multer from "multer";
@@ -773,6 +773,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Failed to check duplicates:", error);
       res.status(500).json({ error: "Failed to check duplicates" });
+    }
+  });
+
+  // Extract contact information from business card or vehicle photo
+  app.post("/api/contacts/extract-from-photo", upload.single("photo"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No photo uploaded" });
+      }
+
+      const clientId = req.body.clientId;
+      if (!clientId) {
+        return res.status(400).json({ error: "Client ID is required" });
+      }
+
+      // Convert uploaded file to base64
+      const imageBase64 = req.file.buffer.toString('base64');
+
+      // Extract contact info using AI Vision
+      const extracted = await extractContactFromPhoto(imageBase64);
+
+      // Validate that we got at least some useful information
+      if (!extracted.name && !extracted.email && !extracted.company) {
+        return res.status(400).json({ 
+          error: "Kon geen contact informatie vinden in de foto. Probeer een duidelijkere foto van een visitekaartje of bedrijfswagen." 
+        });
+      }
+
+      // Create contact in database
+      // Use company name as name if no person name was found
+      const contactName = extracted.name || extracted.company || "Onbekend";
+      
+      const contactData = {
+        clientId,
+        name: contactName,
+        email: extracted.email || undefined,
+        phone: extracted.phone || undefined,
+        company: extracted.company || undefined,
+        role: extracted.role || undefined,
+      };
+
+      const contact = await storage.createContact(contactData);
+      
+      res.json(contact);
+    } catch (error) {
+      console.error("Failed to extract contact from photo:", error);
+      res.status(500).json({ 
+        error: "Kon contact niet extraheren. Probeer opnieuw met een duidelijkere foto." 
+      });
     }
   });
 

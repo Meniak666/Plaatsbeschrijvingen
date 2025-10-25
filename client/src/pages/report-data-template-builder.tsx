@@ -173,7 +173,11 @@ export default function ReportDataTemplateBuilder() {
       return response.json();
     },
     onSuccess: async () => {
-      // Force refetch instead of just invalidating
+      // Clear cache completely and refetch
+      queryClient.removeQueries({ 
+        queryKey: ["/api/report-data-templates", id, "blocks"],
+        exact: true 
+      });
       await queryClient.refetchQueries({ 
         queryKey: ["/api/report-data-templates", id, "blocks"],
         exact: true 
@@ -190,8 +194,16 @@ export default function ReportDataTemplateBuilder() {
     mutationFn: async (blockId: string) => {
       await apiRequest("DELETE", `/api/report-data-template-blocks/${blockId}`, {});
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+    onSuccess: async () => {
+      // Clear cache completely and refetch
+      queryClient.removeQueries({ 
+        queryKey: ["/api/report-data-templates", id, "blocks"],
+        exact: true 
+      });
+      await queryClient.refetchQueries({ 
+        queryKey: ["/api/report-data-templates", id, "blocks"],
+        exact: true 
+      });
       toast({
         title: "Block Removed",
         description: "Block has been removed from the template",
@@ -306,7 +318,11 @@ export default function ReportDataTemplateBuilder() {
         }),
       ]);
       
-      // Force refetch to update UI
+      // Clear cache completely and refetch
+      queryClient.removeQueries({ 
+        queryKey: ["/api/report-data-templates", id, "blocks"],
+        exact: true 
+      });
       await queryClient.refetchQueries({ 
         queryKey: ["/api/report-data-templates", id, "blocks"],
         exact: true 
@@ -341,7 +357,11 @@ export default function ReportDataTemplateBuilder() {
         }),
       ]);
       
-      // Force refetch to update UI
+      // Clear cache completely and refetch
+      queryClient.removeQueries({ 
+        queryKey: ["/api/report-data-templates", id, "blocks"],
+        exact: true 
+      });
       await queryClient.refetchQueries({ 
         queryKey: ["/api/report-data-templates", id, "blocks"],
         exact: true 

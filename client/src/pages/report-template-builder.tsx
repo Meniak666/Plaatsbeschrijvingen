@@ -418,7 +418,7 @@ export default function ReportTemplateBuilder() {
       {/* Main Content Area - Canvas and/or Preview */}
       <div className="flex-1 flex">
         {/* Main Canvas */}
-        <div className={`overflow-y-auto ${showLivePreview ? 'w-1/2 border-r' : 'flex-1'}`}>
+        <div className={`overflow-y-auto ${showLivePreview ? 'w-2/5 border-r' : 'flex-1'}`}>
           <div className="p-6 max-w-5xl mx-auto space-y-6">
           {/* Canvas Header */}
           <div className="flex items-center justify-between">
@@ -543,7 +543,7 @@ export default function ReportTemplateBuilder() {
 
         {/* Live Preview Panel */}
         {showLivePreview && (
-          <div className="w-1/2 overflow-y-auto bg-white dark:bg-background" data-testid="live-preview-panel">
+          <div className="w-3/5 overflow-y-auto bg-white dark:bg-background" data-testid="live-preview-panel">
             <div className="p-6">
               <div className="mb-6">
                 <h3 className="text-lg font-semibold">Live Preview</h3>

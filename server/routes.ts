@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail, sendPasswordResetEmail, sendPasswordSetupEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
-import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment, extractContactFromPhoto } from "./ai-vision";
+import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment, extractContactFromPhoto, suggestPhotoSection } from "./ai-vision";
 import { requireAuth } from "./middleware";
 import passport from "./auth";
 import multer from "multer";
@@ -2371,7 +2371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/report-photos/:id/analyze", async (req, res) => {
     try {
       const photoId = req.params.id;
-      const { reportTypeId, language, subsectionName } = req.body;
+      const { reportTypeId, language, subsectionName, surveyId } = req.body;
       
       if (!reportTypeId) {
         return res.status(400).json({ error: "Report type ID is required" });
@@ -2397,22 +2397,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("[REPORT PHOTOS] Analyzing photo:", photoId, "(reportType:", reportTypeId, ", language:", aiLanguage, ")");
       
-      // Analyze the photo with OpenAI Vision
-      const result = await analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage, storage);
+      // Get report type to determine slug
+      const reportType = await storage.getReportType(reportTypeId);
+      const reportTypeSlug = reportType?.slug || 'safety-survey';
       
-      // Update the photo with AI analysis results
+      // Get existing sections from survey if surveyId is provided
+      let existingSections: string[] = [];
+      if (surveyId) {
+        const survey = await storage.getSurveyV2(surveyId);
+        if (survey && survey.reportItems) {
+          existingSections = survey.reportItems
+            .filter(item => item.title && item.title !== 'Uncategorized')
+            .map(item => item.title);
+        }
+      }
+      
+      // Analyze the photo with OpenAI Vision (parallel execution)
+      const [safetyResult, sectionSuggestion] = await Promise.all([
+        analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage, storage),
+        suggestPhotoSection(imageBase64, existingSections, reportTypeSlug, aiLanguage)
+      ]);
+      
+      // Update the photo with AI analysis results and section suggestion
       const updatedPhoto = await storage.updateReportPhoto(photoId, {
-        aiAnalysis: result as any,
+        aiAnalysis: safetyResult as any,
+        metadata: {
+          ...(photo.metadata || {}),
+          suggestedSection: sectionSuggestion.suggestedSection,
+          sectionConfidence: sectionSuggestion.confidence,
+          isNewSection: sectionSuggestion.isNewSection,
+          sectionReasoning: sectionSuggestion.reasoning,
+        } as any,
       });
       
       console.log("[REPORT PHOTOS] Analysis complete:", {
         photoId,
-        violationCount: result.violations.length,
+        violationCount: safetyResult.violations.length,
+        suggestedSection: sectionSuggestion.suggestedSection,
+        isNewSection: sectionSuggestion.isNewSection,
       });
       
       res.json({
         photo: updatedPhoto,
-        analysis: result,
+        analysis: safetyResult,
+        sectionSuggestion,
       });
     } catch (error) {
       console.error("[REPORT PHOTOS] Failed to analyze photo:", error);

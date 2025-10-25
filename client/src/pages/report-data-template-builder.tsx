@@ -198,9 +198,9 @@ export default function ReportDataTemplateBuilder() {
 
   // Reorder blocks mutation
   const reorderBlocksMutation = useMutation({
-    mutationFn: async (blockIds: string[]) => {
+    mutationFn: async (reorderedBlocks: Array<{ id: string; orderIndex: number }>) => {
       const response = await apiRequest("PATCH", `/api/report-data-templates/${id}/blocks/reorder`, {
-        blockIds,
+        blocks: reorderedBlocks,
       });
       return response.json();
     },
@@ -290,7 +290,13 @@ export default function ReportDataTemplateBuilder() {
     const newBlocks = [...blocks];
     [newBlocks[blockIndex - 1], newBlocks[blockIndex]] = [newBlocks[blockIndex], newBlocks[blockIndex - 1]];
     
-    reorderBlocksMutation.mutate(newBlocks.map(b => b.id));
+    // Map to format backend expects: { id, orderIndex }
+    const reorderedBlocks = newBlocks.map((block, index) => ({
+      id: block.id,
+      orderIndex: index,
+    }));
+    
+    reorderBlocksMutation.mutate(reorderedBlocks);
   };
 
   // Handle move block down
@@ -301,7 +307,13 @@ export default function ReportDataTemplateBuilder() {
     const newBlocks = [...blocks];
     [newBlocks[blockIndex], newBlocks[blockIndex + 1]] = [newBlocks[blockIndex + 1], newBlocks[blockIndex]];
     
-    reorderBlocksMutation.mutate(newBlocks.map(b => b.id));
+    // Map to format backend expects: { id, orderIndex }
+    const reorderedBlocks = newBlocks.map((block, index) => ({
+      id: block.id,
+      orderIndex: index,
+    }));
+    
+    reorderBlocksMutation.mutate(reorderedBlocks);
   };
 
   const selectedBlockData = selectedBlock !== null ? blocks.find(b => b.id === selectedBlock) : null;
@@ -483,7 +495,7 @@ export default function ReportDataTemplateBuilder() {
             </div>
             <ScrollArea className="flex-1">
               <div className="p-4">
-                <PreviewPanel blocks={blocks} />
+                <PreviewPanel key={JSON.stringify(blocks.map(b => ({ id: b.id, settings: b.settings })))} blocks={blocks} />
               </div>
             </ScrollArea>
           </div>

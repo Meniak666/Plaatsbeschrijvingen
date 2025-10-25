@@ -135,10 +135,17 @@ export default function Projects() {
       // 1. Client has a default reportTypeId
       // 2. User hasn't manually changed the reportTypeId field
       if (selectedClient?.reportTypeId && !isReportTypeFieldDirty) {
-        form.setValue("reportTypeId", selectedClient.reportTypeId);
+        // Use shouldDirty: false to keep the field clean for future auto-updates
+        form.setValue("reportTypeId", selectedClient.reportTypeId, { 
+          shouldDirty: false, 
+          shouldTouch: false 
+        });
       } else if (!selectedClient?.reportTypeId && !isReportTypeFieldDirty) {
         // Clear reportTypeId if client doesn't have a default and user hasn't manually set it
-        form.setValue("reportTypeId", undefined);
+        form.setValue("reportTypeId", undefined, { 
+          shouldDirty: false, 
+          shouldTouch: false 
+        });
       }
     }
   }, [selectedClientId, clients, reportTypes, editingProject, form]);
@@ -359,7 +366,7 @@ export default function Projects() {
                               <SelectValue placeholder={t("projects.selectClient")} />
                             </SelectTrigger>
                           </FormControl>
-                          <SelectContent>
+                          <SelectContent position="popper" className="max-h-[300px]">
                             {clients?.map((client) => (
                               <SelectItem key={client.id} value={client.id} data-testid={`option-client-${client.id}`}>
                                 {client.name}
@@ -396,7 +403,7 @@ export default function Projects() {
                                 } />
                               </SelectTrigger>
                             </FormControl>
-                            <SelectContent>
+                            <SelectContent position="popper" className="max-h-[300px]">
                               {reportTypes?.map((type) => (
                                 <SelectItem key={type.id} value={type.id} data-testid={`project-report-type-${type.slug}`}>
                                   <div className="flex flex-col">

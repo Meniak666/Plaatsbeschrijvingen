@@ -476,7 +476,7 @@ export default function ReportDataTemplateBuilder() {
 
         {/* Right panel: Preview */}
         {showPreview && (
-          <div className="w-96 border-l flex flex-col bg-muted/30">
+          <div className="w-2/5 border-l flex flex-col bg-muted/30">
             <div className="p-4 border-b bg-background">
               <h3 className="font-semibold">Preview</h3>
               <p className="text-xs text-muted-foreground">How findings will appear in reports</p>

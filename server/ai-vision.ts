@@ -282,13 +282,21 @@ export async function analyzeSafetyPhoto(
       throw new Error(`Report type ${reportTypeId} not found`);
     }
 
+    console.log("[AI VISION] Report type:", { id: reportType.id, name: reportType.name, slug: reportType.slug });
+
+    // Validate report type slug
+    const validSlugs = [REPORT_TYPE_SLUGS.SAFETY_SURVEY, REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY, REPORT_TYPE_SLUGS.SITE_DESCRIPTION];
+    if (!validSlugs.includes(reportType.slug as ReportTypeSlug)) {
+      throw new Error(`Unsupported report type slug: ${reportType.slug}. Expected one of: ${validSlugs.join(', ')}`);
+    }
+
     const trainingExamples = await storage.getAiTraining({ 
       reportTypeId,
       language, 
       limit: 20
     });
 
-    const categoryTranslations = getCategoriesForReportType(reportType.slug, language);
+    const categoryTranslations = getCategoriesForReportType(reportType.slug as ReportTypeSlug, language);
     const translatedCategories = Object.values(categoryTranslations).join('" | "');
 
     // Build learned examples section

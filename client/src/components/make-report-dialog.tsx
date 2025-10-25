@@ -76,6 +76,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [contactPhotoPreview, setContactPhotoPreview] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
+  const [pdfPreviewError, setPdfPreviewError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const contactPhotoInputRef = useRef<HTMLInputElement>(null);
 
@@ -147,6 +148,27 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       });
     }
   }, [currentStep, client, reportTemplates, selectedReportTypeId, previewTemplateId, isLoadingClient, isLoadingTemplates]);
+
+  // Test PDF preview availability when entering preview step
+  useEffect(() => {
+    if (currentStep === "preview" && previewTemplateId && createdSurveyId) {
+      setPdfPreviewError(null);
+      
+      // Test if PDF endpoint is accessible
+      fetch(`/api/surveys-v2/${createdSurveyId}/preview-pdf?templateId=${previewTemplateId}`, {
+        method: 'HEAD',
+      })
+        .then(response => {
+          if (!response.ok) {
+            setPdfPreviewError(`PDF kon niet geladen worden (HTTP ${response.status}). Probeer de pagina te verversen of neem contact op met support.`);
+          }
+        })
+        .catch(error => {
+          console.error("[PDF Preview] Failed to load:", error);
+          setPdfPreviewError("PDF preview kon niet geladen worden. Controleer je internetverbinding en probeer opnieuw.");
+        });
+    }
+  }, [currentStep, previewTemplateId, createdSurveyId]);
 
   // Update report items when fetched
   useEffect(() => {
@@ -1792,7 +1814,39 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
               </div>
 
               {/* PDF Preview */}
-              {isLoadingClient || isLoadingTemplates ? (
+              {pdfPreviewError ? (
+                <div className="border-2 border-destructive rounded-lg p-8 text-center bg-destructive/10">
+                  <AlertTriangle className="h-16 w-16 mx-auto mb-4 text-destructive" />
+                  <p className="text-lg font-medium mb-2 text-destructive">PDF Preview Fout</p>
+                  <p className="text-sm text-muted-foreground mb-6">
+                    {pdfPreviewError}
+                  </p>
+                  <div className="flex gap-2 justify-center">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setPdfPreviewError(null);
+                        // Retry loading
+                        if (previewTemplateId && createdSurveyId) {
+                          window.location.reload();
+                        }
+                      }}
+                      data-testid="button-retry-pdf"
+                    >
+                      Opnieuw proberen
+                    </Button>
+                    <Button
+                      onClick={() => window.open(`/api/surveys-v2/${createdSurveyId}/preview-pdf?templateId=${previewTemplateId}`, '_blank')}
+                      data-testid="button-open-pdf-error"
+                    >
+                      <svg className="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                      Open in nieuw tabblad
+                    </Button>
+                  </div>
+                </div>
+              ) : isLoadingClient || isLoadingTemplates ? (
                 <div className="border rounded-lg p-8 text-center bg-muted/30">
                   <div className="animate-spin h-12 w-12 mx-auto mb-4 border-4 border-primary border-t-transparent rounded-full" />
                   <p className="text-sm text-muted-foreground">

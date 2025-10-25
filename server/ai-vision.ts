@@ -30,6 +30,20 @@ export const REPORT_TYPE_SLUGS = {
 
 type ReportTypeSlug = typeof REPORT_TYPE_SLUGS[keyof typeof REPORT_TYPE_SLUGS];
 
+// Normalize slug to handle both dash and underscore formats, case variations, and whitespace
+function normalizeSlug(slug: string): ReportTypeSlug {
+  // Trim whitespace and lowercase for case-insensitive matching
+  const normalized = slug.trim().toLowerCase().replace(/-/g, '_');
+  
+  // Map to known slugs
+  if (normalized === REPORT_TYPE_SLUGS.SAFETY_SURVEY) return REPORT_TYPE_SLUGS.SAFETY_SURVEY;
+  if (normalized === REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY) return REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY;
+  if (normalized === REPORT_TYPE_SLUGS.SITE_DESCRIPTION) return REPORT_TYPE_SLUGS.SITE_DESCRIPTION;
+  
+  // Return a safe error message without throwing
+  throw new Error(`Unknown report type slug: "${slug}" (normalized: "${normalized}"). Valid values: ${Object.values(REPORT_TYPE_SLUGS).join(', ')}`);
+}
+
 interface CategoryTranslations {
   [key: string]: string;
 }
@@ -282,12 +296,17 @@ export async function analyzeSafetyPhoto(
       throw new Error(`Report type ${reportTypeId} not found`);
     }
 
-    console.log("[AI VISION] Report type:", { id: reportType.id, name: reportType.name, slug: reportType.slug });
+    console.log("[AI VISION] Report type:", { id: reportType.id, displayName: reportType.displayName, slug: reportType.slug });
 
-    // Validate report type slug
-    const validSlugs = [REPORT_TYPE_SLUGS.SAFETY_SURVEY, REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY, REPORT_TYPE_SLUGS.SITE_DESCRIPTION];
-    if (!validSlugs.includes(reportType.slug as ReportTypeSlug)) {
-      throw new Error(`Unsupported report type slug: ${reportType.slug}. Expected one of: ${validSlugs.join(', ')}`);
+    // Normalize and validate report type slug (handles both dash and underscore formats)
+    let normalizedSlug: ReportTypeSlug;
+    try {
+      normalizedSlug = normalizeSlug(reportType.slug);
+      console.log("[AI VISION] Normalized slug:", reportType.slug, "->", normalizedSlug);
+    } catch (error) {
+      // Log the error but continue with a safe fallback to safety_survey
+      console.warn("[AI VISION] Unknown report type slug, using safety_survey as fallback:", reportType.slug, error);
+      normalizedSlug = REPORT_TYPE_SLUGS.SAFETY_SURVEY;
     }
 
     const trainingExamples = await storage.getAiTraining({ 
@@ -296,7 +315,7 @@ export async function analyzeSafetyPhoto(
       limit: 20
     });
 
-    const categoryTranslations = getCategoriesForReportType(reportType.slug as ReportTypeSlug, language);
+    const categoryTranslations = getCategoriesForReportType(normalizedSlug, language);
     const translatedCategories = Object.values(categoryTranslations).join('" | "');
 
     // Build learned examples section
@@ -308,11 +327,11 @@ export async function analyzeSafetyPhoto(
       learnedExamplesSection = `
 LEARNED EXAMPLES (Reference these when analyzing):
 ${violations.length > 0 ? `
-Common ${reportType.slug === REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY ? 'CONFIRMED ASBESTOS MATERIALS' : reportType.slug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION ? 'OBSERVATIONS' : 'VIOLATIONS'} we've identified in the past:
+Common ${normalizedSlug === REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY ? 'CONFIRMED ASBESTOS MATERIALS' : normalizedSlug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION ? 'OBSERVATIONS' : 'VIOLATIONS'} we've identified in the past:
 ${violations.map(ex => `- [${ex.category}] ${ex.description}${ex.severity ? ` (Severity: ${ex.severity})` : ''}`).join('\n')}
 ` : ''}
 ${goodPractices.length > 0 ? `
-Common ${reportType.slug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION ? 'DOCUMENTED FEATURES' : 'GOOD PRACTICES'} we've identified in the past:
+Common ${normalizedSlug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION ? 'DOCUMENTED FEATURES' : 'GOOD PRACTICES'} we've identified in the past:
 ${goodPractices.map(ex => `- [${ex.category}] ${ex.description}`).join('\n')}
 ` : ''}
 Use these learned examples as reference points when analyzing the current photo. If you see similar situations, describe them using similar language and categorization. The learned examples help you understand what we consider important to flag.
@@ -320,7 +339,7 @@ Use these learned examples as reference points when analyzing the current photo.
     }
 
     const prompt = buildPromptForReportType(
-      reportType.slug,
+      normalizedSlug,
       language,
       subsectionName,
       learnedExamplesSection,

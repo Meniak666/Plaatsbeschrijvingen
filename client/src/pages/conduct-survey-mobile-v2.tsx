@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, ChevronsUpDown } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, ChevronsUpDown, Settings, Trash2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,6 +11,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
@@ -216,6 +219,12 @@ export default function ConductSurveyMobileV2() {
     const urlParams = new URLSearchParams(window.location.search);
     return urlParams.get('surveyId') || `survey-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
   });
+  
+  // Settings sheet state
+  const [showSettings, setShowSettings] = useState(false);
+  const [incompleteSurveys, setIncompleteSurveys] = useState<Array<{ id: string, error: string }>>([]);
+  const [isLoadingIncompleteSurveys, setIsLoadingIncompleteSurveys] = useState(false);
+  const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   
   // Camera state
   const [showCamera, setShowCamera] = useState(false);
@@ -519,9 +528,17 @@ export default function ConductSurveyMobileV2() {
     const contractorPhoto = photos.find(p => p.id === draft.overview.contractorPhotoId);
     const sitePhotos = photos.filter(p => draft.sitePhotoIds.includes(p.id));
     
+    // Check for missing photos
     if (!globalPhoto || !contractorPhoto) {
       console.warn('[SYNC] Missing overview photos for:', surveyId);
-      return { success: false, error: 'Missing photos' };
+      const missingPhotos = [];
+      if (!globalPhoto) missingPhotos.push('overview foto');
+      if (!contractorPhoto) missingPhotos.push('aannemer foto');
+      return { 
+        success: false, 
+        error: `Incomplete survey - missing ${missingPhotos.join(' en ')}`,
+        isIncomplete: true
+      };
     }
     
     try {
@@ -736,12 +753,15 @@ export default function ConductSurveyMobileV2() {
         // Attempt to sync each survey
         let successCount = 0;
         let validationErrorCount = 0;
+        let incompleteErrorCount = 0;
         let networkErrorCount = 0;
         
         for (const survey of unsyncedSurveys) {
           const result = await retrySingleSurvey(survey.id);
           if (result.success) {
             successCount++;
+          } else if ((result as any).isIncomplete) {
+            incompleteErrorCount++;
           } else if ((result as any).skipRetry) {
             validationErrorCount++;
           } else {
@@ -755,21 +775,35 @@ export default function ConductSurveyMobileV2() {
         
         // Notify user of results
         if (successCount > 0) {
+          let description = `${successCount} survey(s) gesynced.`;
+          if (validationErrorCount > 0) description += ` ${validationErrorCount} vereisen handmatige controle.`;
+          if (incompleteErrorCount > 0) description += ` ${incompleteErrorCount} incomplete survey(s) kunnen niet gesynced worden.`;
+          
           toast({
-            title: "Surveys Synced",
-            description: `Successfully synced ${successCount} survey(s).${validationErrorCount > 0 ? ` ${validationErrorCount} require manual review.` : ''}`,
+            title: "Surveys Gesynchroniseerd",
+            description,
+            duration: 5000,
+          });
+        } else if (incompleteErrorCount > 0) {
+          toast({
+            title: "Incomplete Surveys",
+            description: `${incompleteErrorCount} survey(s) zijn incompleet (ontbrekende foto's) en kunnen niet gesynced worden. Verwijder deze via de instellingen.`,
+            variant: "destructive",
+            duration: 10000,
           });
         } else if (validationErrorCount > 0) {
           toast({
-            title: "Validation Errors",
-            description: `${validationErrorCount} survey(s) have validation errors and need manual review.`,
+            title: "Validatie Fouten",
+            description: `${validationErrorCount} survey(s) hebben validatie fouten en vereisen handmatige controle.`,
             variant: "destructive",
+            duration: 10000,
           });
         } else if (networkErrorCount > 0) {
           toast({
-            title: "Sync Failed",
-            description: `${networkErrorCount} survey(s) failed to sync. Will retry next time.`,
+            title: "Sync Mislukt",
+            description: `${networkErrorCount} survey(s) konden niet gesynchroniseerd worden. Probeer het later opnieuw.`,
             variant: "destructive",
+            duration: 5000,
           });
         }
       } catch (error) {
@@ -1077,6 +1111,139 @@ export default function ConductSurveyMobileV2() {
           : "Survey opgeslagen. Wordt gesynchroniseerd wanneer het probleem is opgelost.",
         variant: isValidationError ? "destructive" : "default",
         duration: isValidationError ? 10000 : 5000, // Longer duration for validation errors
+      });
+    }
+  }
+
+  // Settings: Load incomplete surveys
+  async function loadIncompleteSurveys() {
+    setIsLoadingIncompleteSurveys(true);
+    try {
+      const { getUnsyncedSurveysV2, getSurveyDraftV2, getPhotosForSurveyV2 } = await import('@/lib/offline-storage');
+      const unsyncedSurveys = await getUnsyncedSurveysV2();
+      
+      const incomplete: Array<{ id: string, error: string }> = [];
+      
+      for (const survey of unsyncedSurveys) {
+        const draft = await getSurveyDraftV2(survey.id);
+        if (!draft) continue;
+        
+        const photos = await getPhotosForSurveyV2(survey.id);
+        const globalPhoto = photos.find(p => p.id === draft.overview.globalPhotoId);
+        const contractorPhoto = photos.find(p => p.id === draft.overview.contractorPhotoId);
+        
+        if (!globalPhoto || !contractorPhoto) {
+          const missingPhotos = [];
+          if (!globalPhoto) missingPhotos.push('overview foto');
+          if (!contractorPhoto) missingPhotos.push('aannemer foto');
+          incomplete.push({
+            id: survey.id,
+            error: `Ontbrekende ${missingPhotos.join(' en ')}`
+          });
+        }
+      }
+      
+      setIncompleteSurveys(incomplete);
+    } catch (error) {
+      console.error('[SETTINGS] Failed to load incomplete surveys:', error);
+      toast({
+        title: "Error",
+        description: "Kon incomplete surveys niet laden",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingIncompleteSurveys(false);
+    }
+  }
+
+  // Settings: Delete a single incomplete survey
+  async function deleteIncompleteSurvey(surveyId: string) {
+    try {
+      // Get photos before deleting draft
+      const { getPhotosForSurveyV2, deletePhotoV2 } = await import('@/lib/offline-storage');
+      const photos = await getPhotosForSurveyV2(surveyId);
+      
+      // Delete all associated photos first
+      for (const photo of photos) {
+        try {
+          await deletePhotoV2(photo.id);
+        } catch (photoError) {
+          console.warn('[SETTINGS] Failed to delete photo:', photo.id, photoError);
+        }
+      }
+      
+      // Then delete the draft
+      await deleteSurveyDraftV2(surveyId);
+      
+      // Reload incomplete surveys
+      await loadIncompleteSurveys();
+      
+      // Update pending count
+      const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
+      const unsyncedSurveys = await getUnsyncedSurveysV2();
+      setPendingOfflineSurveys(unsyncedSurveys.length);
+      
+      toast({
+        title: "Verwijderd",
+        description: "Incomplete survey en bijbehorende foto's zijn verwijderd",
+        duration: 3000,
+      });
+    } catch (error) {
+      console.error('[SETTINGS] Failed to delete survey:', error);
+      toast({
+        title: "Fout",
+        description: "Kon survey niet verwijderen",
+        variant: "destructive",
+        duration: 5000,
+      });
+    }
+  }
+
+  // Settings: Delete all incomplete surveys
+  async function deleteAllIncompleteSurveys() {
+    const count = incompleteSurveys.length;
+    
+    try {
+      const { getPhotosForSurveyV2, deletePhotoV2 } = await import('@/lib/offline-storage');
+      
+      for (const survey of incompleteSurveys) {
+        // Delete photos first
+        try {
+          const photos = await getPhotosForSurveyV2(survey.id);
+          for (const photo of photos) {
+            try {
+              await deletePhotoV2(photo.id);
+            } catch (photoError) {
+              console.warn('[SETTINGS] Failed to delete photo:', photo.id, photoError);
+            }
+          }
+        } catch (photoFetchError) {
+          console.warn('[SETTINGS] Failed to fetch photos for survey:', survey.id, photoFetchError);
+        }
+        
+        // Then delete the draft
+        await deleteSurveyDraftV2(survey.id);
+      }
+      
+      setIncompleteSurveys([]);
+      
+      // Update pending count
+      const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
+      const unsyncedSurveys = await getUnsyncedSurveysV2();
+      setPendingOfflineSurveys(unsyncedSurveys.length);
+      
+      toast({
+        title: "Verwijderd",
+        description: `${count} incomplete survey(s) en bijbehorende foto's verwijderd`,
+        duration: 3000,
+      });
+    } catch (error) {
+      console.error('[SETTINGS] Failed to delete all incomplete surveys:', error);
+      toast({
+        title: "Fout",
+        description: "Kon niet alle surveys verwijderen",
+        variant: "destructive",
+        duration: 5000,
       });
     }
   }
@@ -1759,6 +1926,111 @@ export default function ConductSurveyMobileV2() {
                 </Badge>
               )}
             </div>
+            
+            <Sheet open={showSettings} onOpenChange={(open) => {
+              setShowSettings(open);
+              if (open) loadIncompleteSurveys();
+            }}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" data-testid="button-settings">
+                  <Settings className="h-4 w-4" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="h-[80vh]">
+                <SheetHeader>
+                  <SheetTitle>Offline Survey Beheer</SheetTitle>
+                  <SheetDescription>
+                    Beheer incomplete surveys die niet gesynchroniseerd kunnen worden
+                  </SheetDescription>
+                </SheetHeader>
+                
+                <div className="mt-6 space-y-4">
+                  {isLoadingIncompleteSurveys ? (
+                    <div className="flex items-center justify-center p-8">
+                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                      <span className="ml-2 text-sm text-muted-foreground">Laden...</span>
+                    </div>
+                  ) : incompleteSurveys.length === 0 ? (
+                    <Alert>
+                      <Check className="h-4 w-4" />
+                      <AlertDescription>
+                        Geen incomplete surveys gevonden. Alle surveys kunnen gesynchroniseerd worden.
+                      </AlertDescription>
+                    </Alert>
+                  ) : (
+                    <>
+                      <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertDescription>
+                          {incompleteSurveys.length} incomplete survey(s) gevonden. Deze kunnen niet gesynchroniseerd worden omdat er foto's ontbreken.
+                        </AlertDescription>
+                      </Alert>
+                      
+                      <div className="space-y-2">
+                        {incompleteSurveys.map((survey) => (
+                          <Card key={survey.id}>
+                            <CardContent className="p-4">
+                              <div className="flex items-start justify-between gap-4">
+                                <div className="flex-1 space-y-1">
+                                  <p className="text-sm font-medium font-mono">{survey.id}</p>
+                                  <p className="text-sm text-muted-foreground">{survey.error}</p>
+                                </div>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => deleteIncompleteSurvey(survey.id)}
+                                  data-testid={`button-delete-${survey.id}`}
+                                  title="Verwijder survey"
+                                >
+                                  <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))}
+                      </div>
+                      
+                      <Button
+                        variant="destructive"
+                        className="w-full"
+                        onClick={() => setShowDeleteAllConfirm(true)}
+                        data-testid="button-delete-all-incomplete"
+                      >
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Verwijder alle incomplete surveys ({incompleteSurveys.length})
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </SheetContent>
+            </Sheet>
+            
+            {/* Delete All Confirmation Dialog */}
+            <AlertDialog open={showDeleteAllConfirm} onOpenChange={setShowDeleteAllConfirm}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Weet je het zeker?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Je staat op het punt om {incompleteSurveys.length} incomplete survey(s) en alle bijbehorende foto's permanent te verwijderen. 
+                    Deze actie kan niet ongedaan gemaakt worden.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel data-testid="button-cancel-delete-all">Annuleren</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => {
+                      deleteAllIncompleteSurveys();
+                      setShowDeleteAllConfirm(false);
+                    }}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    data-testid="button-confirm-delete-all"
+                  >
+                    Verwijder Alles
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            
             <Select value={aiLanguage} onValueChange={(val) => setAiLanguage(val as 'nl' | 'fr' | 'both')}>
               <SelectTrigger className="w-24">
                 <SelectValue />

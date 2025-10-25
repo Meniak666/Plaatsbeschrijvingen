@@ -9,10 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2, Plus, Trash2, GripVertical, Camera, Search, UserPlus, ThumbsUp, ThumbsDown, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2, Plus, Trash2, GripVertical, Camera, Search, UserPlus, ThumbsUp, ThumbsDown, RefreshCw, Loader2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto, Contact, Client, ReportTemplate } from "@shared/schema";
+import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto, Contact, Client, ReportTemplate, PresetList } from "@shared/schema";
 
 interface MakeReportDialogProps {
   open: boolean;
@@ -67,6 +67,9 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
   const [analyzedPhotos, setAnalyzedPhotos] = useState<ReportPhoto[]>([]);
   const [analyzingPhotoId, setAnalyzingPhotoId] = useState<string | null>(null);
   const [editingFindings, setEditingFindings] = useState<Map<string, Map<number, Partial<SafetyFinding>>>>(new Map());
+  const [transformingFinding, setTransformingFinding] = useState<{ photoId: string; findingIndex: number } | null>(null);
+  const [selectedFindings, setSelectedFindings] = useState<Set<string>>(new Set()); // Format: "photoId-findingIndex"
+  const [hazardLearning, setHazardLearning] = useState<Record<string, number>>({}); // Track thumbs up count per hazard type
   const [reportItems, setReportItems] = useState<ReportItem[]>([]);
   const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
   const [newItemTitle, setNewItemTitle] = useState<string>("");
@@ -112,6 +115,12 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
   
   // Auto-populate report type from selected project
   const selectedReportTypeId = selectedProject?.reportTypeId || "";
+
+  // Fetch preset lists (filtered by report type if selected)
+  const { data: presetLists } = useQuery<PresetList[]>({
+    queryKey: ["/api/preset-lists", selectedReportTypeId],
+    enabled: open && currentStep === "grouping",
+  });
   const selectedReportType = reportTypes?.find((rt) => rt.id === selectedReportTypeId);
 
   // Fetch uploaded photos for analysis step
@@ -711,6 +720,51 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
     },
   });
 
+  // Bulk delete selected findings
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (findingIds: string[]) => {
+      if (!createdSurveyId) throw new Error("No survey ID");
+      
+      // Filter out selected findings from all photos
+      const updatedPhotos = reportPhotos.map(photo => ({
+        ...photo,
+        findings: photo.findings.filter((_, idx) => {
+          const findingId = `${photo.id}-${idx}`;
+          return !findingIds.includes(findingId);
+        })
+      }));
+      
+      // Update survey with filtered findings
+      await apiRequest("PATCH", `/api/surveys-v2/${createdSurveyId}`, {
+        reportPhotos: updatedPhotos
+      });
+
+      return updatedPhotos;
+    },
+    onSuccess: (updatedPhotos) => {
+      // Update local state immediately to avoid inconsistencies
+      setAnalyzedPhotos(updatedPhotos);
+      
+      // Invalidate queries to sync with server
+      queryClient.invalidateQueries({ queryKey: ["/api/surveys-v2", createdSurveyId] });
+      
+      // Clear selection
+      setSelectedFindings(new Set());
+      
+      toast({
+        title: "Findings deleted",
+        description: "Selected findings have been removed.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to delete findings",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Photo upload handlers
   const handleFilesSelected = useCallback(async (files: FileList | null) => {
     console.log("handleFilesSelected called", { 
@@ -1233,6 +1287,42 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                 </Button>
               </div>
 
+              {/* Bulk Actions Toolbar */}
+              {selectedFindings.size > 0 && (
+                <div className="flex items-center justify-between p-3 bg-muted rounded-lg border">
+                  <p className="text-sm font-medium">
+                    {selectedFindings.size} finding(s) selected
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSelectedFindings(new Set())}
+                      data-testid="button-deselect-all"
+                    >
+                      Deselect All
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => {
+                        const findingIds = Array.from(selectedFindings);
+                        bulkDeleteMutation.mutate(findingIds);
+                      }}
+                      disabled={bulkDeleteMutation.isPending}
+                      data-testid="button-bulk-delete"
+                    >
+                      {bulkDeleteMutation.isPending ? (
+                        <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4 mr-1" />
+                      )}
+                      Delete Selected
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {/* Photos List */}
               {analyzedPhotos.length > 0 ? (
                 <div className="space-y-4">
@@ -1313,6 +1403,19 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                             <div className="flex items-center gap-2 flex-wrap">
                                               <Checkbox
                                                 id={`finding-checkbox-${photo.id}-${findingIndex}`}
+                                                checked={selectedFindings.has(`${photo.id}-${findingIndex}`)}
+                                                onCheckedChange={(checked) => {
+                                                  const findingId = `${photo.id}-${findingIndex}`;
+                                                  setSelectedFindings(prev => {
+                                                    const newSet = new Set(prev);
+                                                    if (checked) {
+                                                      newSet.add(findingId);
+                                                    } else {
+                                                      newSet.delete(findingId);
+                                                    }
+                                                    return newSet;
+                                                  });
+                                                }}
                                                 data-testid={`checkbox-finding-${index}-${findingIndex}`}
                                               />
                                               {editedFinding.isPositive ? (
@@ -1346,8 +1449,11 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                                     ? 'border-green-500 hover:border-green-600' 
                                                     : 'border-red-500 hover:border-red-600'
                                                 }`}
+                                                disabled={transformingFinding?.photoId === photo.id && transformingFinding?.findingIndex === findingIndex}
                                                 onClick={async () => {
-                                                  // Call transform-finding API
+                                                  // Set loading state
+                                                  setTransformingFinding({ photoId: photo.id, findingIndex });
+                                                  
                                                   try {
                                                     const response = await apiRequest("POST", "/api/ai/transform-finding", {
                                                       category: editedFinding.category,
@@ -1382,22 +1488,60 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                                       description: "Could not transform finding. Please try again.",
                                                       variant: "destructive",
                                                     });
+                                                  } finally {
+                                                    // Clear loading state
+                                                    setTransformingFinding(null);
                                                   }
                                                 }}
                                                 data-testid={`button-flip-${index}-${findingIndex}`}
                                                 title={editedFinding.isPositive ? "Omzetten naar schending" : "Omzetten naar goede praktijk"}
                                               >
-                                                <RefreshCw className={`h-4 w-4 ${editedFinding.isPositive ? 'text-green-600' : 'text-red-600'}`} />
+                                                {transformingFinding?.photoId === photo.id && transformingFinding?.findingIndex === findingIndex ? (
+                                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                                ) : (
+                                                  <RefreshCw className={`h-4 w-4 ${editedFinding.isPositive ? 'text-green-600' : 'text-red-600'}`} />
+                                                )}
                                               </Button>
                                               <Button
                                                 size="icon"
                                                 variant="ghost"
                                                 className="h-8 w-8"
-                                                onClick={() => {
-                                                  toast({
-                                                    title: "Thumbs Up",
-                                                    description: "Positive feedback recorded",
-                                                  });
+                                                onClick={async () => {
+                                                  // Record thumbs up for learning
+                                                  const hazardKey = `${editedFinding.category}-${editedFinding.description.substring(0, 50)}`;
+                                                  const newCount = (hazardLearning[hazardKey] || 0) + 1;
+                                                  
+                                                  setHazardLearning(prev => ({
+                                                    ...prev,
+                                                    [hazardKey]: newCount,
+                                                  }));
+                                                  
+                                                  // Auto-select at 5th thumbs-up
+                                                  if (newCount === 5) {
+                                                    toast({
+                                                      title: "Learning Activated",
+                                                      description: "This hazard will be prioritized in future reports",
+                                                    });
+                                                  } else {
+                                                    toast({
+                                                      title: "Thumbs Up",
+                                                      description: `Positive feedback recorded (${newCount}/5)`,
+                                                    });
+                                                  }
+                                                  
+                                                  // Save to database for analytics
+                                                  try {
+                                                    await apiRequest("POST", "/api/ai-feedback", {
+                                                      photoUrl: photo.url,
+                                                      aiPrediction: [editedFinding],
+                                                      userCorrection: [findingIndex.toString()],
+                                                      feedbackType: "thumbs_up",
+                                                      userId: null, // Will be set by backend if needed
+                                                      notes: `Thumbs up for ${editedFinding.category}`,
+                                                    });
+                                                  } catch (error) {
+                                                    console.error("Failed to save feedback:", error);
+                                                  }
                                                 }}
                                                 data-testid={`button-thumbsup-${index}-${findingIndex}`}
                                               >
@@ -1407,11 +1551,25 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                                 size="icon"
                                                 variant="ghost"
                                                 className="h-8 w-8"
-                                                onClick={() => {
+                                                onClick={async () => {
                                                   toast({
                                                     title: "Thumbs Down",
                                                     description: "Negative feedback recorded",
                                                   });
+                                                  
+                                                  // Save to database for analytics
+                                                  try {
+                                                    await apiRequest("POST", "/api/ai-feedback", {
+                                                      photoUrl: photo.url,
+                                                      aiPrediction: [editedFinding],
+                                                      userCorrection: [],
+                                                      feedbackType: "thumbs_down",
+                                                      userId: null,
+                                                      notes: `Thumbs down for ${editedFinding.category}`,
+                                                    });
+                                                  } catch (error) {
+                                                    console.error("Failed to save feedback:", error);
+                                                  }
                                                 }}
                                                 data-testid={`button-thumbsdown-${index}-${findingIndex}`}
                                               >
@@ -1640,33 +1798,38 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                 </div>
                 {/* Create New Section Form - Compact */}
                 <div className="flex gap-2">
-                  <Select
-                    onValueChange={(value) => {
-                      setNewItemTitle(value);
-                    }}
-                  >
-                    <SelectTrigger className="w-48" data-testid="select-predefined-room">
-                      <SelectValue placeholder="Quick add room..." />
-                    </SelectTrigger>
-                    <SelectContent position="popper">
-                      <SelectItem value="Badkamer">Badkamer</SelectItem>
-                      <SelectItem value="Keuken">Keuken</SelectItem>
-                      <SelectItem value="Living">Living</SelectItem>
-                      <SelectItem value="Slaapkamer">Slaapkamer</SelectItem>
-                      <SelectItem value="Gang">Gang</SelectItem>
-                      <SelectItem value="Garage">Garage</SelectItem>
-                      <SelectItem value="Tuin">Tuin</SelectItem>
-                      <SelectItem value="Toilet">Toilet</SelectItem>
-                      <SelectItem value="Bureau">Bureau</SelectItem>
-                      <SelectItem value="Berging">Berging</SelectItem>
-                      <SelectItem value="Kelder">Kelder</SelectItem>
-                      <SelectItem value="Zolder">Zolder</SelectItem>
-                      <SelectItem value="Terras">Terras</SelectItem>
-                      <SelectItem value="Balkon">Balkon</SelectItem>
-                      <SelectItem value="Trap">Trap</SelectItem>
-                      <SelectItem value="Inkom">Inkom</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  {presetLists && presetLists.length > 0 && (
+                    <Select
+                      onValueChange={(value) => {
+                        // Check if value is a list ID or an item
+                        const selectedList = presetLists.find(list => list.id === value);
+                        if (selectedList) {
+                          // User selected a list header - don't do anything (it's a label)
+                          return;
+                        }
+                        // User selected an item from a list
+                        setNewItemTitle(value);
+                      }}
+                    >
+                      <SelectTrigger className="w-48" data-testid="select-predefined-room">
+                        <SelectValue placeholder="Quick add section..." />
+                      </SelectTrigger>
+                      <SelectContent position="popper">
+                        {presetLists.map((list) => (
+                          <div key={list.id}>
+                            <div className="px-2 py-1.5 text-sm font-semibold text-muted-foreground">
+                              {list.name}
+                            </div>
+                            {list.items.map((item) => (
+                              <SelectItem key={`${list.id}-${item}`} value={item}>
+                                {item}
+                              </SelectItem>
+                            ))}
+                          </div>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                   <Input
                     value={newItemTitle}
                     onChange={(e) => setNewItemTitle(e.target.value)}

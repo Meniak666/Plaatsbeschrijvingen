@@ -37,6 +37,7 @@ import {
   insertAiFeedbackSchema,
   insertReportDataTemplateSchema,
   insertReportDataTemplateBlockSchema,
+  insertPresetListSchema,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -450,6 +451,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Failed to fetch report type by slug:", error);
       res.status(500).json({ error: "Failed to fetch report type" });
+    }
+  });
+
+  // Preset Lists
+  app.get("/api/preset-lists", requireAuth, async (req, res) => {
+    try {
+      const reportTypeId = req.query.reportTypeId as string | undefined;
+      const presetLists = await storage.getPresetLists(reportTypeId);
+      res.json(presetLists);
+    } catch (error) {
+      console.error("Failed to fetch preset lists:", error);
+      res.status(500).json({ error: "Failed to fetch preset lists" });
+    }
+  });
+
+  app.post("/api/preset-lists", requireAuth, async (req, res) => {
+    try {
+      const data = insertPresetListSchema.parse(req.body);
+      const presetList = await storage.createPresetList(data);
+      res.status(201).json(presetList);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Failed to create preset list:", error);
+      res.status(500).json({ error: "Failed to create preset list" });
+    }
+  });
+
+  app.put("/api/preset-lists/:id", requireAuth, async (req, res) => {
+    try {
+      const data = insertPresetListSchema.partial().parse(req.body);
+      const presetList = await storage.updatePresetList(req.params.id, data);
+      if (!presetList) {
+        return res.status(404).json({ error: "Preset list not found" });
+      }
+      res.json(presetList);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Failed to update preset list:", error);
+      res.status(500).json({ error: "Failed to update preset list" });
+    }
+  });
+
+  app.delete("/api/preset-lists/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deletePresetList(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Failed to delete preset list:", error);
+      res.status(500).json({ error: "Failed to delete preset list" });
     }
   });
 

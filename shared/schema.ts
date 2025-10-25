@@ -703,6 +703,27 @@ export const reportTypesRelations = relations(reportTypes, ({ many }) => ({
   surveys: many(surveys),
   reportTemplates: many(reportTemplates),
   reportDataTemplates: many(reportDataTemplates),
+  presetLists: many(presetLists),
+}));
+
+// Preset Lists table (predefined section/room/group names for quick adding in reports)
+export const presetLists = pgTable("preset_lists", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(), // e.g., "Residential Rooms", "Office Zones", "Construction Areas"
+  description: text("description"), // Optional description
+  items: text("items").array().notNull(), // Array of preset names, e.g., ["Badkamer", "Keuken", "Living"]
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "cascade" }), // Optional: limit to specific report type
+  isGlobal: boolean("is_global").default(true).notNull(), // If true, available for all report types (when reportTypeId is null)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  reportTypeIdIdx: index("preset_lists_report_type_id_idx").on(table.reportTypeId),
+}));
+
+export const presetListsRelations = relations(presetLists, ({ one }) => ({
+  reportType: one(reportTypes, {
+    fields: [presetLists.reportTypeId],
+    references: [reportTypes.id],
+  }),
 }));
 
 // Report Items table (groupings of photos with metadata for domain-specific reports)
@@ -850,6 +871,7 @@ export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: 
 export const insertAiTrainingSchema = createInsertSchema(aiTraining).omit({ id: true, createdAt: true });
 export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
 export const insertReportTypeSchema = createInsertSchema(reportTypes).omit({ id: true, createdAt: true });
+export const insertPresetListSchema = createInsertSchema(presetLists).omit({ id: true, createdAt: true });
 export const insertReportItemSchema = createInsertSchema(reportItems).omit({ id: true, createdAt: true });
 export const insertReportPhotoSchema = createInsertSchema(reportPhotos).omit({ id: true, createdAt: true });
 export const insertReportDataTemplateSchema = createInsertSchema(reportDataTemplates).omit({ id: true, createdAt: true, updatedAt: true });
@@ -906,6 +928,8 @@ export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
 export type ReportType = typeof reportTypes.$inferSelect;
 export type InsertReportType = z.infer<typeof insertReportTypeSchema>;
+export type PresetList = typeof presetLists.$inferSelect;
+export type InsertPresetList = z.infer<typeof insertPresetListSchema>;
 export type ReportItem = typeof reportItems.$inferSelect;
 export type InsertReportItem = z.infer<typeof insertReportItemSchema>;
 export type ReportPhoto = typeof reportPhotos.$inferSelect;

@@ -30,6 +30,7 @@ import {
   reportPhotos,
   reportDataTemplates,
   reportDataTemplateBlocks,
+  presetLists,
   type Client,
   type InsertClient,
   type Contact,
@@ -84,6 +85,8 @@ import {
   type InsertReportDataTemplate,
   type ReportDataTemplateBlock,
   type InsertReportDataTemplateBlock,
+  type PresetList,
+  type InsertPresetList,
   aiFeedback,
   type AiFeedback,
   type InsertAiFeedback,
@@ -269,6 +272,12 @@ export interface IStorage {
   getReportTypes(): Promise<ReportType[]>;
   getReportType(id: string): Promise<ReportType | undefined>;
   getReportTypeBySlug(slug: string): Promise<ReportType | undefined>;
+  
+  // Preset Lists
+  getPresetLists(reportTypeId?: string): Promise<PresetList[]>;
+  createPresetList(presetList: InsertPresetList): Promise<PresetList>;
+  updatePresetList(id: string, presetList: Partial<InsertPresetList>): Promise<PresetList | undefined>;
+  deletePresetList(id: string): Promise<void>;
   
   // Surveys V2 (Mobile Simplified Surveys)
   createSurveyV2(survey: InsertSurveyV2): Promise<SurveyV2>;
@@ -1460,6 +1469,32 @@ export class DatabaseStorage implements IStorage {
   async getReportTypeBySlug(slug: string): Promise<ReportType | undefined> {
     const [reportType] = await db.select().from(reportTypes).where(eq(reportTypes.slug, slug));
     return reportType || undefined;
+  }
+  
+  // Preset Lists
+  async getPresetLists(reportTypeId?: string): Promise<PresetList[]> {
+    if (reportTypeId) {
+      // Get lists for specific report type + global lists
+      return await db.select().from(presetLists).where(
+        sql`${presetLists.reportTypeId} = ${reportTypeId} OR ${presetLists.isGlobal} = true`
+      ).orderBy(presetLists.name);
+    }
+    // Get all global lists
+    return await db.select().from(presetLists).where(eq(presetLists.isGlobal, true)).orderBy(presetLists.name);
+  }
+
+  async createPresetList(presetList: InsertPresetList): Promise<PresetList> {
+    const [created] = await db.insert(presetLists).values(presetList).returning();
+    return created;
+  }
+
+  async updatePresetList(id: string, presetList: Partial<InsertPresetList>): Promise<PresetList | undefined> {
+    const [updated] = await db.update(presetLists).set(presetList).where(eq(presetLists.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deletePresetList(id: string): Promise<void> {
+    await db.delete(presetLists).where(eq(presetLists.id, id));
   }
 }
 

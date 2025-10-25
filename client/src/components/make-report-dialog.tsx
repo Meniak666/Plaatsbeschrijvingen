@@ -301,16 +301,59 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
       const res = await apiRequest("POST", `/api/report-photos/${photoId}/analyze`, {
         reportTypeId: selectedReportTypeId,
         language: "nl", // Default to Dutch
+        surveyId: createdSurveyId,
       });
-      const analyzedPhoto = await res.json();
-      return analyzedPhoto as ReportPhoto;
+      const data = await res.json();
+      return data as { photo: ReportPhoto; analysis: any; sectionSuggestion: { suggestedSection: string; confidence: number; isNewSection: boolean; reasoning: string } };
     },
-    onSuccess: (analyzedPhoto) => {
+    onSuccess: async (data) => {
+      const { photo: analyzedPhoto, sectionSuggestion } = data;
+      
       setAnalyzedPhotos((prev) =>
         prev.map((p) => (p.id === analyzedPhoto.id ? analyzedPhoto : p))
       );
       setAnalyzingPhotoId(null);
       queryClient.invalidateQueries({ queryKey: [`/api/report-items/${uncategorizedItemId}/photos`] });
+
+      // Auto-assign photo to suggested section
+      if (sectionSuggestion && sectionSuggestion.suggestedSection) {
+        const suggestedSection = sectionSuggestion.suggestedSection;
+        
+        // Check if section exists
+        let targetItemId = reportItems.find(
+          item => item.title.toLowerCase() === suggestedSection.toLowerCase()
+        )?.id;
+
+        // Create new section if it doesn't exist
+        if (!targetItemId && sectionSuggestion.isNewSection && createdSurveyId) {
+          try {
+            const newItem = await createItemMutation.mutateAsync({
+              surveyId: createdSurveyId,
+              title: suggestedSection,
+            });
+            targetItemId = newItem.id;
+          } catch (error) {
+            console.error("Failed to create suggested section:", error);
+          }
+        }
+
+        // Move photo to target section
+        if (targetItemId) {
+          try {
+            await movePhotoMutation.mutateAsync({
+              photoId: analyzedPhoto.id,
+              targetItemId,
+            });
+
+            toast({
+              title: "Photo Auto-Categorized",
+              description: `Moved to "${suggestedSection}" (${Math.round(sectionSuggestion.confidence * 100)}% confidence)`,
+            });
+          } catch (error) {
+            console.error("Failed to move photo to suggested section:", error);
+          }
+        }
+      }
     },
     onError: (error, photoId) => {
       console.error("Failed to analyze photo:", error);

@@ -699,6 +699,7 @@ export const reportTypesRelations = relations(reportTypes, ({ many }) => ({
   projects: many(projects),
   surveys: many(surveys),
   reportTemplates: many(reportTemplates),
+  reportDataTemplates: many(reportDataTemplates),
 }));
 
 // Report Items table (groupings of photos with metadata for domain-specific reports)
@@ -744,6 +745,48 @@ export const reportPhotosRelations = relations(reportPhotos, ({ one }) => ({
   item: one(reportItems, {
     fields: [reportPhotos.reportItemId],
     references: [reportItems.id],
+  }),
+}));
+
+// Report Data Templates (Modular templates for formatting survey findings/violations within reportData blocks)
+export const reportDataTemplates = pgTable("report_data_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
+  isDefault: boolean("is_default").default(false).notNull(), // Is this the default template for this report type?
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  reportTypeIdIdx: index("report_data_templates_report_type_id_idx").on(table.reportTypeId),
+}));
+
+export const reportDataTemplatesRelations = relations(reportDataTemplates, ({ one, many }) => ({
+  reportType: one(reportTypes, {
+    fields: [reportDataTemplates.reportTypeId],
+    references: [reportTypes.id],
+  }),
+  blocks: many(reportDataTemplateBlocks),
+}));
+
+// Report Data Template Blocks (Individual formatting blocks within a Report Data Template)
+export const reportDataTemplateBlocks = pgTable("report_data_template_blocks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").references(() => reportDataTemplates.id, { onDelete: "cascade" }).notNull(),
+  type: text("type").notNull(), // titleStyle, textBoxStyle, photoLayout, statisticalSummary, conditionalSection, signatureBlock, spacer
+  label: text("label"), // User-friendly label for the block
+  settings: jsonb("settings").notNull(), // Block-specific configuration (colors, fonts, layout, conditions, etc.)
+  orderIndex: integer("order_index").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  templateIdIdx: index("report_data_template_blocks_template_id_idx").on(table.templateId),
+  orderIndexIdx: index("report_data_template_blocks_order_index_idx").on(table.orderIndex),
+}));
+
+export const reportDataTemplateBlocksRelations = relations(reportDataTemplateBlocks, ({ one }) => ({
+  template: one(reportDataTemplates, {
+    fields: [reportDataTemplateBlocks.templateId],
+    references: [reportDataTemplates.id],
   }),
 }));
 
@@ -806,6 +849,8 @@ export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: tru
 export const insertReportTypeSchema = createInsertSchema(reportTypes).omit({ id: true, createdAt: true });
 export const insertReportItemSchema = createInsertSchema(reportItems).omit({ id: true, createdAt: true });
 export const insertReportPhotoSchema = createInsertSchema(reportPhotos).omit({ id: true, createdAt: true });
+export const insertReportDataTemplateSchema = createInsertSchema(reportDataTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertReportDataTemplateBlockSchema = createInsertSchema(reportDataTemplateBlocks).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -862,3 +907,7 @@ export type ReportItem = typeof reportItems.$inferSelect;
 export type InsertReportItem = z.infer<typeof insertReportItemSchema>;
 export type ReportPhoto = typeof reportPhotos.$inferSelect;
 export type InsertReportPhoto = z.infer<typeof insertReportPhotoSchema>;
+export type ReportDataTemplate = typeof reportDataTemplates.$inferSelect;
+export type InsertReportDataTemplate = z.infer<typeof insertReportDataTemplateSchema>;
+export type ReportDataTemplateBlock = typeof reportDataTemplateBlocks.$inferSelect;
+export type InsertReportDataTemplateBlock = z.infer<typeof insertReportDataTemplateBlockSchema>;

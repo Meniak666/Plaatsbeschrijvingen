@@ -35,6 +35,8 @@ import {
   insertReportTemplateBlockSchema,
   insertReportAssetSchema,
   insertAiFeedbackSchema,
+  insertReportDataTemplateSchema,
+  insertReportDataTemplateBlockSchema,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -3968,6 +3970,159 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error generating survey PDF:", error);
       res.status(500).json({ error: "Failed to generate survey PDF" });
+    }
+  });
+
+  // =============================================================================
+  // REPORT DATA TEMPLATES (Modular templates for formatting survey findings)
+  // =============================================================================
+
+  // Get all report data templates (optionally filtered by report type)
+  app.get("/api/report-data-templates", requireAuth, async (req, res) => {
+    try {
+      const reportTypeId = req.query.reportTypeId as string | undefined;
+      const templates = await storage.getReportDataTemplates(reportTypeId);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching report data templates:", error);
+      res.status(500).json({ error: "Failed to fetch report data templates" });
+    }
+  });
+
+  // Get a single report data template
+  app.get("/api/report-data-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const template = await storage.getReportDataTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Report data template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Error fetching report data template:", error);
+      res.status(500).json({ error: "Failed to fetch report data template" });
+    }
+  });
+
+  // Create a new report data template
+  app.post("/api/report-data-templates", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertReportDataTemplateSchema.parse(req.body);
+      const template = await storage.createReportDataTemplate(validatedData);
+      res.status(201).json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating report data template:", error);
+      res.status(500).json({ error: "Failed to create report data template" });
+    }
+  });
+
+  // Update a report data template
+  app.patch("/api/report-data-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertReportDataTemplateSchema.partial().parse(req.body);
+      const template = await storage.updateReportDataTemplate(req.params.id, validatedData);
+      if (!template) {
+        return res.status(404).json({ error: "Report data template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating report data template:", error);
+      res.status(500).json({ error: "Failed to update report data template" });
+    }
+  });
+
+  // Delete a report data template
+  app.delete("/api/report-data-templates/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteReportDataTemplate(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting report data template:", error);
+      res.status(500).json({ error: "Failed to delete report data template" });
+    }
+  });
+
+  // Get blocks for a report data template
+  app.get("/api/report-data-templates/:id/blocks", requireAuth, async (req, res) => {
+    try {
+      const blocks = await storage.getReportDataTemplateBlocks(req.params.id);
+      res.json(blocks);
+    } catch (error) {
+      console.error("Error fetching report data template blocks:", error);
+      res.status(500).json({ error: "Failed to fetch blocks" });
+    }
+  });
+
+  // Create a new block for a report data template
+  app.post("/api/report-data-templates/:id/blocks", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertReportDataTemplateBlockSchema.parse({
+        ...req.body,
+        templateId: req.params.id,
+      });
+      const block = await storage.createReportDataTemplateBlock(validatedData);
+      res.status(201).json(block);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating report data template block:", error);
+      res.status(500).json({ error: "Failed to create block" });
+    }
+  });
+
+  // Update a report data template block
+  app.patch("/api/report-data-templates/:templateId/blocks/:blockId", requireAuth, async (req, res) => {
+    try {
+      const validatedData = insertReportDataTemplateBlockSchema.partial().parse(req.body);
+      const block = await storage.updateReportDataTemplateBlock(req.params.blockId, validatedData);
+      if (!block) {
+        return res.status(404).json({ error: "Block not found" });
+      }
+      res.json(block);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating report data template block:", error);
+      res.status(500).json({ error: "Failed to update block" });
+    }
+  });
+
+  // Delete a report data template block
+  app.delete("/api/report-data-templates/:templateId/blocks/:blockId", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteReportDataTemplateBlock(req.params.blockId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting report data template block:", error);
+      res.status(500).json({ error: "Failed to delete block" });
+    }
+  });
+
+  // Reorder report data template blocks
+  app.patch("/api/report-data-templates/:id/blocks/reorder", requireAuth, async (req, res) => {
+    try {
+      const { blocks } = z.object({
+        blocks: z.array(z.object({
+          id: z.string(),
+          orderIndex: z.number(),
+        })),
+      }).parse(req.body);
+      
+      await storage.reorderReportDataTemplateBlocks(blocks);
+      res.status(204).send();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error reordering blocks:", error);
+      res.status(500).json({ error: "Failed to reorder blocks" });
     }
   });
 

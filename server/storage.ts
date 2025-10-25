@@ -28,6 +28,8 @@ import {
   reportTypes,
   reportItems,
   reportPhotos,
+  reportDataTemplates,
+  reportDataTemplateBlocks,
   type Client,
   type InsertClient,
   type Contact,
@@ -78,6 +80,10 @@ import {
   type InsertReportItem,
   type ReportPhoto,
   type InsertReportPhoto,
+  type ReportDataTemplate,
+  type InsertReportDataTemplate,
+  type ReportDataTemplateBlock,
+  type InsertReportDataTemplateBlock,
   aiFeedback,
   type AiFeedback,
   type InsertAiFeedback,
@@ -222,6 +228,21 @@ export interface IStorage {
   getReportAsset(id: string): Promise<ReportAsset | undefined>;
   createReportAsset(asset: InsertReportAsset): Promise<ReportAsset>;
   deleteReportAsset(id: string): Promise<void>;
+
+  // Report Data Templates (Modular templates for formatting survey findings/violations)
+  getReportDataTemplates(reportTypeId?: string): Promise<ReportDataTemplate[]>;
+  getReportDataTemplate(id: string): Promise<ReportDataTemplate | undefined>;
+  createReportDataTemplate(template: InsertReportDataTemplate): Promise<ReportDataTemplate>;
+  updateReportDataTemplate(id: string, template: Partial<InsertReportDataTemplate>): Promise<ReportDataTemplate | undefined>;
+  deleteReportDataTemplate(id: string): Promise<void>;
+
+  // Report Data Template Blocks
+  getReportDataTemplateBlocks(templateId: string): Promise<ReportDataTemplateBlock[]>;
+  getReportDataTemplateBlock(id: string): Promise<ReportDataTemplateBlock | undefined>;
+  createReportDataTemplateBlock(block: InsertReportDataTemplateBlock): Promise<ReportDataTemplateBlock>;
+  updateReportDataTemplateBlock(id: string, block: Partial<InsertReportDataTemplateBlock>): Promise<ReportDataTemplateBlock | undefined>;
+  deleteReportDataTemplateBlock(id: string): Promise<void>;
+  reorderReportDataTemplateBlocks(blocks: { id: string; orderIndex: number }[]): Promise<void>;
 
   // Statistics
   getStats(reportTypeId?: string): Promise<{
@@ -1125,6 +1146,65 @@ export class DatabaseStorage implements IStorage {
 
   async deleteReportAsset(id: string): Promise<void> {
     await db.delete(reportAssets).where(eq(reportAssets.id, id));
+  }
+
+  // Report Data Templates (Modular templates for formatting survey findings/violations)
+  async getReportDataTemplates(reportTypeId?: string): Promise<ReportDataTemplate[]> {
+    if (reportTypeId) {
+      return await db.select().from(reportDataTemplates)
+        .where(eq(reportDataTemplates.reportTypeId, reportTypeId))
+        .orderBy(desc(reportDataTemplates.createdAt));
+    }
+    return await db.select().from(reportDataTemplates).orderBy(desc(reportDataTemplates.createdAt));
+  }
+
+  async getReportDataTemplate(id: string): Promise<ReportDataTemplate | undefined> {
+    const [template] = await db.select().from(reportDataTemplates).where(eq(reportDataTemplates.id, id));
+    return template || undefined;
+  }
+
+  async createReportDataTemplate(insertTemplate: InsertReportDataTemplate): Promise<ReportDataTemplate> {
+    const [template] = await db.insert(reportDataTemplates).values(insertTemplate).returning();
+    return template;
+  }
+
+  async updateReportDataTemplate(id: string, updateData: Partial<InsertReportDataTemplate>): Promise<ReportDataTemplate | undefined> {
+    const [template] = await db.update(reportDataTemplates).set({ ...updateData, updatedAt: new Date() }).where(eq(reportDataTemplates.id, id)).returning();
+    return template || undefined;
+  }
+
+  async deleteReportDataTemplate(id: string): Promise<void> {
+    await db.delete(reportDataTemplates).where(eq(reportDataTemplates.id, id));
+  }
+
+  // Report Data Template Blocks
+  async getReportDataTemplateBlocks(templateId: string): Promise<ReportDataTemplateBlock[]> {
+    return await db.select().from(reportDataTemplateBlocks).where(eq(reportDataTemplateBlocks.templateId, templateId)).orderBy(reportDataTemplateBlocks.orderIndex);
+  }
+
+  async getReportDataTemplateBlock(id: string): Promise<ReportDataTemplateBlock | undefined> {
+    const [block] = await db.select().from(reportDataTemplateBlocks).where(eq(reportDataTemplateBlocks.id, id));
+    return block || undefined;
+  }
+
+  async createReportDataTemplateBlock(insertBlock: InsertReportDataTemplateBlock): Promise<ReportDataTemplateBlock> {
+    const [block] = await db.insert(reportDataTemplateBlocks).values(insertBlock).returning();
+    return block;
+  }
+
+  async updateReportDataTemplateBlock(id: string, updateData: Partial<InsertReportDataTemplateBlock>): Promise<ReportDataTemplateBlock | undefined> {
+    const [block] = await db.update(reportDataTemplateBlocks).set(updateData).where(eq(reportDataTemplateBlocks.id, id)).returning();
+    return block || undefined;
+  }
+
+  async deleteReportDataTemplateBlock(id: string): Promise<void> {
+    await db.delete(reportDataTemplateBlocks).where(eq(reportDataTemplateBlocks.id, id));
+  }
+
+  async reorderReportDataTemplateBlocks(blocks: { id: string; orderIndex: number }[]): Promise<void> {
+    for (const block of blocks) {
+      await db.update(reportDataTemplateBlocks).set({ orderIndex: block.orderIndex }).where(eq(reportDataTemplateBlocks.id, block.id));
+    }
   }
 
   // Statistics

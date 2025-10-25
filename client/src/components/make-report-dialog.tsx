@@ -16,6 +16,7 @@ import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto, Contact, C
 interface MakeReportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  preselectedProjectId?: string;
 }
 
 type Step = "project" | "upload" | "analysis" | "grouping" | "contacts" | "preview" | "generate";
@@ -55,7 +56,7 @@ interface AnalysisResult {
   hasViolations: boolean;
 }
 
-export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) {
+export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: MakeReportDialogProps) {
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState<Step>("project");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
@@ -71,6 +72,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [dragOverSection, setDragOverSection] = useState<string | null>(null);
   const [draggingPhoto, setDraggingPhoto] = useState<string | null>(null);
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(new Set());
+  const [projectSearchQuery, setProjectSearchQuery] = useState<string>("");
   const [contactSearchQuery, setContactSearchQuery] = useState<string>("");
   const [extractingContact, setExtractingContact] = useState<boolean>(false);
   const [contactPhotoPreview, setContactPhotoPreview] = useState<string | null>(null);
@@ -91,6 +93,18 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     queryKey: ["/api/report-types"],
     enabled: open,
   });
+
+  // Handle preselected project - auto-select and move to upload step
+  useEffect(() => {
+    if (open && preselectedProjectId && !selectedProjectId && projects && !createdSurveyId && !createSurveyMutation.isPending) {
+      const projectExists = projects.find(p => p.id === preselectedProjectId);
+      if (projectExists) {
+        setSelectedProjectId(preselectedProjectId);
+        // Create survey immediately with the preselected project ID (not from state)
+        createSurveyMutation.mutate(preselectedProjectId);
+      }
+    }
+  }, [open, preselectedProjectId, selectedProjectId, projects, createdSurveyId]);
 
   // Get selected project details
   const selectedProject = projects?.find((p) => p.id === selectedProjectId);
@@ -573,14 +587,15 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   });
 
   const createSurveyMutation = useMutation({
-    mutationFn: async () => {
-      const selectedProject = projects?.find((p) => p.id === selectedProjectId);
+    mutationFn: async (overrideProjectId?: string) => {
+      const projectId = overrideProjectId || selectedProjectId;
+      const selectedProject = projects?.find((p) => p.id === projectId);
       if (!selectedProject) throw new Error("Project not found");
 
       const surveyData = {
-        projectId: selectedProjectId,
+        projectId: projectId,
         clientId: selectedProject.clientId,
-        reportTypeId: selectedReportTypeId,
+        reportTypeId: selectedProject.reportTypeId || "",
         conductedBy: "Current User", // TODO: Get from auth context
         aiLanguage: "nl" as const,
         status: "draft" as const,
@@ -848,7 +863,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
 
     // If moving from project selection to upload, create the survey first
     if (currentStep === "project" && !createdSurveyId && !createSurveyMutation.isPending) {
-      createSurveyMutation.mutate();
+      createSurveyMutation.mutate(undefined);
       return; // Survey creation will advance to next step on success
     }
     
@@ -878,6 +893,8 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     setSelectedContacts([]);
     setNewItemTitle("");
     setSelectedPhotoIds(new Set());
+    setProjectSearchQuery("");
+    setContactSearchQuery("");
     onOpenChange(false);
   }
 
@@ -933,29 +950,89 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
           {currentStep === "project" && (
             <div className="space-y-6">
               <div className="space-y-2">
-                <Label htmlFor="project-select">Select Project</Label>
-                <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
-                  <SelectTrigger id="project-select" data-testid="select-project">
-                    <SelectValue placeholder="Choose a project..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {projectsLoading ? (
-                      <SelectItem value="loading" disabled>
-                        Loading projects...
-                      </SelectItem>
-                    ) : projects && projects.length > 0 ? (
-                      projects.map((project) => (
-                        <SelectItem key={project.id} value={project.id}>
-                          {project.name}
-                        </SelectItem>
-                      ))
-                    ) : (
-                      <SelectItem value="none" disabled>
-                        No projects available
-                      </SelectItem>
-                    )}
-                  </SelectContent>
-                </Select>
+                <Label htmlFor="project-search">Select Project</Label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="project-search"
+                    placeholder="Search projects by name, number, or address..."
+                    value={projectSearchQuery}
+                    onChange={(e) => setProjectSearchQuery(e.target.value)}
+                    className="pl-9"
+                    data-testid="input-project-search"
+                  />
+                </div>
+                
+                {/* Project List */}
+                <div className="border rounded-md max-h-[400px] overflow-y-auto">
+                  {projectsLoading ? (
+                    <div className="p-4 text-center text-sm text-muted-foreground">
+                      Loading projects...
+                    </div>
+                  ) : projects && projects.length > 0 ? (
+                    (() => {
+                      const filteredProjects = projects.filter((project) => {
+                        if (!projectSearchQuery) return true;
+                        const query = projectSearchQuery.toLowerCase();
+                        return (
+                          project.name?.toLowerCase().includes(query) ||
+                          project.number?.toLowerCase().includes(query) ||
+                          project.address?.toLowerCase().includes(query)
+                        );
+                      });
+                      
+                      return filteredProjects.length > 0 ? (
+                        <div className="divide-y">
+                          {filteredProjects.map((project) => {
+                            const reportType = reportTypes?.find(rt => rt.id === project.reportTypeId);
+                            return (
+                              <div
+                                key={project.id}
+                                onClick={() => setSelectedProjectId(project.id)}
+                                className={`p-3 cursor-pointer hover-elevate transition-colors ${
+                                  selectedProjectId === project.id ? "bg-primary/10 border-l-4 border-l-primary" : ""
+                                }`}
+                                data-testid={`project-option-${project.id}`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-sm truncate">
+                                      {project.name}
+                                    </div>
+                                    {project.number && (
+                                      <div className="text-xs text-muted-foreground">
+                                        Nr: {project.number}
+                                      </div>
+                                    )}
+                                    {project.address && (
+                                      <div className="text-xs text-muted-foreground truncate">
+                                        {project.address}
+                                      </div>
+                                    )}
+                                  </div>
+                                  {reportType && (
+                                    <Badge variant="secondary" className="text-xs flex-shrink-0">
+                                      {reportType.displayName}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="p-4 text-center text-sm text-muted-foreground">
+                          No projects match your search
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <div className="p-4 text-center text-sm text-muted-foreground">
+                      No projects available
+                    </div>
+                  )}
+                </div>
+
                 {selectedProject && (
                   <div className="space-y-1 mt-3 p-3 bg-muted rounded-md">
                     <div className="flex items-center justify-between">

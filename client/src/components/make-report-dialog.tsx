@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,8 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [createdSurveyId, setCreatedSurveyId] = useState<string | null>(null);
   const [uncategorizedItemId, setUncategorizedItemId] = useState<string | null>(null);
   const [uploadedPhotos, setUploadedPhotos] = useState<UploadedPhoto[]>([]);
+  const [analyzedPhotos, setAnalyzedPhotos] = useState<ReportPhoto[]>([]);
+  const [analyzingPhotoId, setAnalyzingPhotoId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: projects, isLoading: projectsLoading } = useQuery<Project[]>({
@@ -53,6 +55,90 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const { data: reportTypes, isLoading: reportTypesLoading } = useQuery<ReportType[]>({
     queryKey: ["/api/report-types"],
     enabled: open,
+  });
+
+  // Fetch uploaded photos for analysis step
+  const { data: fetchedPhotos, refetch: refetchPhotos } = useQuery<ReportPhoto[]>({
+    queryKey: [`/api/report-items/${uncategorizedItemId}/photos`],
+    enabled: currentStep === "analysis" && !!uncategorizedItemId,
+  });
+
+  // Update analyzed photos when fetched photos change
+  useEffect(() => {
+    if (fetchedPhotos) {
+      setAnalyzedPhotos(fetchedPhotos);
+    }
+  }, [fetchedPhotos]);
+
+  // Mutation to analyze a single photo
+  const analyzePhotoMutation = useMutation({
+    mutationFn: async (photoId: string) => {
+      setAnalyzingPhotoId(photoId);
+      const response = await apiRequest("POST", `/api/report-photos/${photoId}/analyze`, {});
+      return response as any as ReportPhoto;
+    },
+    onSuccess: (analyzedPhoto) => {
+      setAnalyzedPhotos((prev) =>
+        prev.map((p) => (p.id === analyzedPhoto.id ? analyzedPhoto : p))
+      );
+      setAnalyzingPhotoId(null);
+      queryClient.invalidateQueries({ queryKey: [`/api/report-items/${uncategorizedItemId}/photos`] });
+    },
+    onError: (error, photoId) => {
+      console.error("Failed to analyze photo:", error);
+      setAnalyzingPhotoId(null);
+      toast({
+        title: "Analysis Failed",
+        description: "Failed to analyze photo. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Function to analyze all photos
+  const analyzeAllPhotos = useCallback(async () => {
+    if (!analyzedPhotos.length) return;
+    
+    const photosToAnalyze = analyzedPhotos.filter((p) => !p.aiAnalysis);
+    
+    if (photosToAnalyze.length === 0) {
+      toast({
+        title: "Already Analyzed",
+        description: "All photos have already been analyzed.",
+      });
+      return;
+    }
+
+    for (const photo of photosToAnalyze) {
+      await analyzePhotoMutation.mutateAsync(photo.id);
+    }
+
+    toast({
+      title: "Analysis Complete",
+      description: `Successfully analyzed ${photosToAnalyze.length} photo(s).`,
+    });
+  }, [analyzedPhotos, analyzePhotoMutation, toast]);
+
+  // Mutation to update photo metadata
+  const updatePhotoMutation = useMutation({
+    mutationFn: async ({ photoId, data }: { photoId: string; data: { caption?: string } }) => {
+      const response = await apiRequest("PATCH", `/api/report-photos/${photoId}`, data);
+      return response as any as ReportPhoto;
+    },
+    onSuccess: (updatedPhoto) => {
+      setAnalyzedPhotos((prev) =>
+        prev.map((p) => (p.id === updatedPhoto.id ? updatedPhoto : p))
+      );
+      queryClient.invalidateQueries({ queryKey: [`/api/report-items/${uncategorizedItemId}/photos`] });
+    },
+    onError: (error) => {
+      console.error("Failed to update photo:", error);
+      toast({
+        title: "Update Failed",
+        description: "Failed to update photo metadata. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const createSurveyMutation = useMutation({
@@ -219,8 +305,8 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
         // At least one photo must be uploaded successfully
         return uploadedPhotos.length > 0 && uploadedPhotos.some((p) => p.uploaded);
       case "analysis":
-        // Temporarily allow progression - actual validation will be added in task 8
-        return true;
+        // All photos must have AI analysis
+        return analyzedPhotos.length > 0 && analyzedPhotos.every((p) => p.aiAnalysis);
       case "grouping":
         // Temporarily allow progression - actual validation will be added in task 9
         return true;
@@ -490,9 +576,116 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
 
           {currentStep === "analysis" && (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                AI analysis review will be implemented here
-              </p>
+              {/* Analyze All Button */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-medium">AI Analysis Review</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {analyzedPhotos.length} photo(s) uploaded. Review AI-detected findings.
+                  </p>
+                </div>
+                <Button
+                  onClick={analyzeAllPhotos}
+                  disabled={analyzingPhotoId !== null}
+                  data-testid="button-analyze-all"
+                >
+                  {analyzingPhotoId ? "Analyzing..." : "Analyze All"}
+                </Button>
+              </div>
+
+              {/* Photos List */}
+              {analyzedPhotos.length > 0 ? (
+                <div className="space-y-4">
+                  {analyzedPhotos.map((photo, index) => (
+                    <div
+                      key={photo.id}
+                      className="border rounded-lg p-4 space-y-3"
+                      data-testid={`analysis-photo-${index}`}
+                    >
+                      <div className="flex gap-4">
+                        {/* Photo Thumbnail */}
+                        <div className="w-32 h-32 flex-shrink-0 border rounded-lg overflow-hidden bg-muted">
+                          <img
+                            src={photo.url}
+                            alt={`Photo ${index + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+
+                        {/* AI Analysis Result */}
+                        <div className="flex-1 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-sm font-medium">AI Analysis</Label>
+                            {analyzingPhotoId === photo.id && (
+                              <span className="text-xs text-muted-foreground">Analyzing...</span>
+                            )}
+                            {!photo.aiAnalysis && analyzingPhotoId !== photo.id && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => analyzePhotoMutation.mutate(photo.id)}
+                                data-testid={`button-analyze-${index}`}
+                              >
+                                Analyze
+                              </Button>
+                            )}
+                          </div>
+
+                          {photo.aiAnalysis ? (
+                            <div className="bg-muted rounded-md p-3">
+                              <p className="text-sm whitespace-pre-wrap">{String(photo.aiAnalysis)}</p>
+                            </div>
+                          ) : (
+                            <div className="bg-muted rounded-md p-3">
+                              <p className="text-sm text-muted-foreground italic">
+                                Not yet analyzed. Click "Analyze" to detect findings.
+                              </p>
+                            </div>
+                          )}
+
+                          {/* Editable Caption */}
+                          <div className="space-y-1">
+                            <Label htmlFor={`caption-${photo.id}`} className="text-sm">
+                              Caption / Notes
+                            </Label>
+                            <input
+                              id={`caption-${photo.id}`}
+                              type="text"
+                              value={photo.caption || ""}
+                              onChange={(e) => {
+                                // Update local state
+                                setAnalyzedPhotos((prev) =>
+                                  prev.map((p) =>
+                                    p.id === photo.id ? { ...p, caption: e.target.value } : p
+                                  )
+                                );
+                              }}
+                              onBlur={(e) => {
+                                // Save to backend on blur
+                                if (e.target.value !== photo.caption) {
+                                  updatePhotoMutation.mutate({
+                                    photoId: photo.id,
+                                    data: { caption: e.target.value },
+                                  });
+                                }
+                              }}
+                              className="w-full px-3 py-2 border rounded-md text-sm"
+                              placeholder="Add a caption or notes..."
+                              data-testid={`input-caption-${index}`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-sm text-muted-foreground">
+                    No photos available for analysis. Please go back and upload photos.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

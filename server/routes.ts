@@ -2270,7 +2270,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log("[REPORT PHOTOS] Analyzing photo:", photoId, "(reportType:", reportTypeId, ", language:", aiLanguage, ")");
       
       // Analyze the photo with OpenAI Vision
-      const result = await analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage);
+      const result = await analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage, storage);
       
       // Update the photo with AI analysis results
       const updatedPhoto = await storage.updateReportPhoto(photoId, {
@@ -2279,7 +2279,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("[REPORT PHOTOS] Analysis complete:", {
         photoId,
-        hasViolations: result.hasViolations,
         violationCount: result.violations.length,
       });
       

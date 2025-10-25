@@ -112,9 +112,17 @@ function RoutingMachine({ waypoints }: { waypoints: L.LatLng[] }) {
   useEffect(() => {
     if (!map || waypoints.length < 2) return;
 
-    // Remove existing routing control
+    // Remove existing routing control safely
     if (routingControlRef.current) {
-      map.removeControl(routingControlRef.current);
+      try {
+        // Check if map is still valid before removing
+        if (map && routingControlRef.current) {
+          map.removeControl(routingControlRef.current);
+        }
+      } catch (error) {
+        console.warn('Failed to remove routing control:', error);
+      }
+      routingControlRef.current = null;
     }
 
     // Create new routing control
@@ -138,8 +146,20 @@ function RoutingMachine({ waypoints }: { waypoints: L.LatLng[] }) {
     routingControlRef.current = routingControl;
 
     return () => {
+      // Cleanup routing control when component unmounts or waypoints change
       if (routingControlRef.current) {
-        map.removeControl(routingControlRef.current);
+        try {
+          // Only try to remove if the map still exists and is valid
+          // Check getContainer to verify map is not destroyed
+          const mapContainer = map.getContainer();
+          if (mapContainer && routingControlRef.current) {
+            map.removeControl(routingControlRef.current);
+          }
+        } catch (error) {
+          // Silently handle cleanup errors - map may already be destroyed
+          console.debug('Routing control cleanup skipped - map already destroyed');
+        }
+        routingControlRef.current = null;
       }
     };
   }, [map, waypoints]);

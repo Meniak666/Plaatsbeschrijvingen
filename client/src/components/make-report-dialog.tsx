@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { ChevronLeft, ChevronRight, Check } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { Progress } from "@/components/ui/progress";
+import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Project, ReportType, Survey } from "@shared/schema";
+import type { Project, ReportType, Survey, ReportItem, ReportPhoto } from "@shared/schema";
 
 interface MakeReportDialogProps {
   open: boolean;
@@ -25,12 +26,24 @@ const STEPS: { id: Step; label: string; description: string }[] = [
   { id: "generate", label: "Generate Report", description: "Create and send the PDF report" },
 ];
 
+interface UploadedPhoto {
+  id?: string;
+  file: File;
+  preview: string;
+  progress: number;
+  uploaded: boolean;
+  error?: string;
+}
+
 export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) {
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState<Step>("project");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [selectedReportTypeId, setSelectedReportTypeId] = useState<string>("");
   const [createdSurveyId, setCreatedSurveyId] = useState<string | null>(null);
+  const [uncategorizedItemId, setUncategorizedItemId] = useState<string | null>(null);
+  const [uploadedPhotos, setUploadedPhotos] = useState<UploadedPhoto[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: projects, isLoading: projectsLoading } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
@@ -59,13 +72,34 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       const response = await apiRequest("POST", "/api/surveys-v2", surveyData);
       return response as any as Survey;
     },
-    onSuccess: (survey: Survey) => {
+    onSuccess: async (survey: Survey) => {
       setCreatedSurveyId(survey.id);
-      setCurrentStep("upload");
-      toast({
-        title: "Survey created",
-        description: "You can now upload photos for this report.",
-      });
+      
+      // Create uncategorized item for photo uploads
+      try {
+        const itemData = {
+          surveyV2Id: survey.id,
+          title: "Uncategorized Photos",
+          type: "uncategorized",
+          order: 0,
+        };
+        const item = await apiRequest("POST", `/api/surveys-v2/${survey.id}/items`, itemData) as any as ReportItem;
+        setUncategorizedItemId(item.id);
+        
+        setCurrentStep("upload");
+        toast({
+          title: "Survey created",
+          description: "You can now upload photos for this report.",
+        });
+      } catch (error) {
+        console.error("Failed to create uncategorized item:", error);
+        toast({
+          title: "Error",
+          description: "Survey created but failed to initialize photo container. Please contact support.",
+          variant: "destructive",
+        });
+        // Stay on project step if uncategorized item creation fails
+      }
     },
     onError: (error) => {
       toast({
@@ -77,6 +111,102 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     },
   });
 
+  // Photo upload handlers
+  const handleFilesSelected = useCallback(async (files: FileList | null) => {
+    if (!files || !uncategorizedItemId) return;
+
+    const newPhotos: UploadedPhoto[] = Array.from(files).map((file) => ({
+      file,
+      preview: URL.createObjectURL(file),
+      progress: 0,
+      uploaded: false,
+    }));
+
+    setUploadedPhotos((prev) => [...prev, ...newPhotos]);
+
+    // Upload each photo
+    for (let i = 0; i < newPhotos.length; i++) {
+      const photo = newPhotos[i];
+      const formData = new FormData();
+      formData.append("photo", photo.file);
+
+      try {
+        const response = await fetch(`/api/report-items/${uncategorizedItemId}/photos/upload`, {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!response.ok) throw new Error("Upload failed");
+
+        const uploadedPhoto = await response.json() as ReportPhoto;
+
+        setUploadedPhotos((prev) =>
+          prev.map((p) =>
+            p.file === photo.file
+              ? { ...p, id: uploadedPhoto.id, progress: 100, uploaded: true }
+              : p
+          )
+        );
+      } catch (error) {
+        console.error("Failed to upload photo:", error);
+        setUploadedPhotos((prev) =>
+          prev.map((p) =>
+            p.file === photo.file ? { ...p, error: "Upload failed", uploaded: false } : p
+          )
+        );
+      }
+    }
+  }, [uncategorizedItemId]);
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      handleFilesSelected(e.dataTransfer.files);
+    },
+    [handleFilesSelected]
+  );
+
+  const handleDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+  }, []);
+
+  const handleFileInputChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      handleFilesSelected(e.target.files);
+      // Reset input so same file can be selected again
+      e.target.value = "";
+    },
+    [handleFilesSelected]
+  );
+
+  const handleRemovePhoto = useCallback(async (index: number) => {
+    const photo = uploadedPhotos[index];
+    
+    // If photo was successfully uploaded, delete from backend
+    if (photo.uploaded && photo.id) {
+      try {
+        await apiRequest("DELETE", `/api/report-photos/${photo.id}`);
+        await queryClient.invalidateQueries({ queryKey: ["/api/report-items", uncategorizedItemId] });
+      } catch (error) {
+        console.error("Failed to delete photo from backend:", error);
+        toast({
+          title: "Error",
+          description: "Failed to delete photo. Please try again.",
+          variant: "destructive",
+        });
+        return; // Don't remove from UI if backend deletion failed
+      }
+    }
+    
+    // Remove from local state and cleanup preview URL
+    setUploadedPhotos((prev) => {
+      const newPhotos = [...prev];
+      URL.revokeObjectURL(newPhotos[index].preview);
+      newPhotos.splice(index, 1);
+      return newPhotos;
+    });
+  }, [uploadedPhotos, uncategorizedItemId, toast]);
+
   const currentStepIndex = STEPS.findIndex((s) => s.id === currentStep);
   const canGoBack = currentStepIndex > 0;
   const canGoNext = currentStepIndex < STEPS.length - 1 && isStepComplete(currentStep);
@@ -86,8 +216,8 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       case "project":
         return selectedProjectId !== "" && selectedReportTypeId !== "";
       case "upload":
-        // Temporarily allow progression - actual validation will be added in task 7
-        return createdSurveyId !== null;
+        // At least one photo must be uploaded successfully
+        return uploadedPhotos.length > 0 && uploadedPhotos.some((p) => p.uploaded);
       case "analysis":
         // Temporarily allow progression - actual validation will be added in task 8
         return true;
@@ -124,10 +254,17 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   }
 
   function handleClose() {
+    // Cleanup preview URLs
+    uploadedPhotos.forEach((photo) => {
+      URL.revokeObjectURL(photo.preview);
+    });
+    
     setCurrentStep("project");
     setSelectedProjectId("");
     setSelectedReportTypeId("");
     setCreatedSurveyId(null);
+    setUncategorizedItemId(null);
+    setUploadedPhotos([]);
     onOpenChange(false);
   }
 
@@ -248,9 +385,106 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
 
           {currentStep === "upload" && (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Photo upload functionality will be implemented here
-              </p>
+              {/* Drag and Drop Zone */}
+              <div
+                onDrop={handleDrop}
+                onDragOver={handleDragOver}
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover-elevate transition-colors"
+                data-testid="upload-dropzone"
+              >
+                <Upload className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                <p className="text-lg font-medium mb-2">Drop photos here or click to browse</p>
+                <p className="text-sm text-muted-foreground">
+                  Supports: JPG, PNG, HEIC. Multiple files allowed.
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleFileInputChange}
+                  className="hidden"
+                  data-testid="input-file"
+                />
+              </div>
+
+              {/* Photo Previews */}
+              {uploadedPhotos.length > 0 && (
+                <div className="space-y-2">
+                  <Label>Uploaded Photos ({uploadedPhotos.length})</Label>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    {uploadedPhotos.map((photo, index) => (
+                      <div
+                        key={index}
+                        className="relative border rounded-lg overflow-hidden"
+                        data-testid={`photo-preview-${index}`}
+                      >
+                        {/* Preview Image */}
+                        <div className="aspect-square bg-muted flex items-center justify-center">
+                          {photo.preview ? (
+                            <img
+                              src={photo.preview}
+                              alt={`Upload ${index + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <ImageIcon className="h-12 w-12 text-muted-foreground" />
+                          )}
+                        </div>
+
+                        {/* Upload Status */}
+                        {!photo.uploaded && !photo.error && (
+                          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                            <div className="text-white text-center w-full px-4">
+                              <p className="text-sm mb-2">Uploading...</p>
+                              <Progress value={photo.progress} className="bg-white/20" />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Error State */}
+                        {photo.error && (
+                          <div className="absolute inset-0 bg-destructive/80 flex items-center justify-center">
+                            <p className="text-destructive-foreground text-sm font-medium px-2 text-center">
+                              {photo.error}
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Success Indicator */}
+                        {photo.uploaded && (
+                          <div className="absolute top-2 right-2">
+                            <div className="bg-green-500 rounded-full p-1">
+                              <Check className="h-4 w-4 text-white" />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Remove Button */}
+                        <button
+                          onClick={() => handleRemovePhoto(index)}
+                          className="absolute top-2 left-2 bg-destructive text-destructive-foreground rounded-full p-1 hover:bg-destructive/90"
+                          data-testid={`button-remove-photo-${index}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+
+                        {/* File Name */}
+                        <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-xs p-2 truncate">
+                          {photo.file.name}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {uploadedPhotos.length === 0 && (
+                <p className="text-sm text-muted-foreground text-center">
+                  No photos uploaded yet. Add photos to continue.
+                </p>
+              )}
             </div>
           )}
 

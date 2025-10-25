@@ -167,8 +167,12 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const analyzePhotoMutation = useMutation({
     mutationFn: async (photoId: string) => {
       setAnalyzingPhotoId(photoId);
-      const response = await apiRequest("POST", `/api/report-photos/${photoId}/analyze`, {});
-      return response as any as ReportPhoto;
+      const res = await apiRequest("POST", `/api/report-photos/${photoId}/analyze`, {
+        reportTypeId: selectedReportTypeId,
+        language: "nl", // Default to Dutch
+      });
+      const analyzedPhoto = await res.json();
+      return analyzedPhoto as ReportPhoto;
     },
     onSuccess: (analyzedPhoto) => {
       setAnalyzedPhotos((prev) =>
@@ -215,8 +219,9 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   // Mutation to update photo metadata
   const updatePhotoMutation = useMutation({
     mutationFn: async ({ photoId, data }: { photoId: string; data: { caption?: string } }) => {
-      const response = await apiRequest("PATCH", `/api/report-photos/${photoId}`, data);
-      return response as any as ReportPhoto;
+      const res = await apiRequest("PATCH", `/api/report-photos/${photoId}`, data);
+      const updatedPhoto = await res.json();
+      return updatedPhoto as ReportPhoto;
     },
     onSuccess: (updatedPhoto) => {
       setAnalyzedPhotos((prev) =>

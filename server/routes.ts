@@ -1721,6 +1721,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const createSurveyV2Schema = z.object({
     projectId: z.string(),
     clientId: z.string().optional(),
+    reportTypeId: z.string().optional(), // For Make Report wizard
+    status: z.enum(['draft', 'completed']).optional().default('completed'), // Draft for Make Report wizard
+    conductedBy: z.string().optional(), // Optional - will use current user if not provided
     aiLanguage: z.enum(['nl', 'fr', 'both']).default('nl'),
     globalPhotoUrl: z.string().optional(),
     contractorPhotoUrl: z.string().optional(),
@@ -1768,39 +1771,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
         clientId = surveyData.clientId;
       }
       
-      // Validate that the client has a default report template
+      // Validate that the client has a default report template (only for completed surveys from mobile)
       const client = await storage.getClient(clientId);
       if (!client) {
         return res.status(404).json({ error: "Client not found" });
       }
       
-      if (!client.defaultReportTemplateId) {
-        return res.status(400).json({ 
-          error: "Client does not have a default report template configured",
-          clientId: client.id,
-          clientName: client.name,
-          hint: "Please assign a report template to this client before creating surveys"
-        });
-      }
-      
-      // Verify the client's default report template exists
-      const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId);
-      if (!reportTemplate) {
-        return res.status(400).json({ 
-          error: "Client's default report template no longer exists",
-          clientId: client.id,
-          templateId: client.defaultReportTemplateId,
-          hint: "Please assign a valid report template to this client"
-        });
+      // Only validate report template for completed surveys (mobile workflow)
+      // Draft surveys (Make Report wizard) don't need a template yet
+      if (surveyData.status === 'completed' || !surveyData.status) {
+        if (!client.defaultReportTemplateId) {
+          return res.status(400).json({ 
+            error: "Client does not have a default report template configured",
+            clientId: client.id,
+            clientName: client.name,
+            hint: "Please assign a report template to this client before creating surveys"
+          });
+        }
+        
+        // Verify the client's default report template exists
+        const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId);
+        if (!reportTemplate) {
+          return res.status(400).json({ 
+            error: "Client's default report template no longer exists",
+            clientId: client.id,
+            templateId: client.defaultReportTemplateId,
+            hint: "Please assign a valid report template to this client"
+          });
+        }
       }
       
       // Get current user or default
-      const conductedBy = (req as any).user?.username || "Field Worker";
+      const conductedBy = surveyData.conductedBy || (req as any).user?.username || "Field Worker";
       
       // Create the survey record
       const survey = await storage.createSurveyV2({
         projectId: surveyData.projectId,
         clientId,
+        reportTypeId: surveyData.reportTypeId || null, // From Make Report wizard or project
         conductedBy,
         date: new Date(),
         aiLanguage: surveyData.aiLanguage,
@@ -1812,7 +1820,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         findings: surveyData.findings,
         selectedContactIds: surveyData.selectedContactIds || null,
         notes: surveyData.notes || null,
-        status: 'completed',
+        status: surveyData.status || 'completed',
       });
       
       console.log("[SURVEYS V2] Created survey:", survey.id);

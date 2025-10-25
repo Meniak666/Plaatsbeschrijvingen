@@ -1957,6 +1957,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update a V2 Survey (PATCH /api/surveys-v2/:id)
+  app.patch("/api/surveys-v2/:id", async (req, res) => {
+    try {
+      const surveyId = req.params.id;
+      
+      // Validate that survey exists
+      const existingSurvey = await storage.getSurveyV2(surveyId);
+      if (!existingSurvey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      // Allow updating specific fields
+      const updateSchema = z.object({
+        status: z.enum(["draft", "completed"]).optional(),
+        selectedContactIds: z.array(z.string()).optional(),
+        notes: z.string().optional(),
+      });
+      
+      const updateData = updateSchema.parse(req.body);
+      
+      // Update the survey
+      const updatedSurvey = await storage.updateSurveyV2(surveyId, updateData);
+      
+      if (!updatedSurvey) {
+        return res.status(500).json({ error: "Failed to update survey" });
+      }
+      
+      res.json(updatedSurvey);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to update survey:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update survey" });
+    }
+  });
+
   // Get all V2 Surveys with relations (for Reports page)
   app.get("/api/surveys-v2/all", async (req, res) => {
     try {

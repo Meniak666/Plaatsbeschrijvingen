@@ -676,6 +676,40 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
     },
   });
 
+  // Finish survey mutation - updates status to completed
+  const finishSurveyMutation = useMutation({
+    mutationFn: async () => {
+      if (!createdSurveyId) {
+        throw new Error("No survey to finish");
+      }
+
+      const updateData = {
+        status: "completed" as const,
+        selectedContactIds: selectedContacts,
+      };
+
+      const res = await apiRequest("PATCH", `/api/surveys-v2/${createdSurveyId}`, updateData);
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/surveys-v2/all"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      toast({
+        title: "Report Completed!",
+        description: "Your report has been saved and is now visible in Reports.",
+      });
+      handleClose();
+    },
+    onError: (error) => {
+      console.error("Failed to finish survey:", error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to save report",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Photo upload handlers
   const handleFilesSelected = useCallback(async (files: FileList | null) => {
     console.log("handleFilesSelected called", { 
@@ -2054,12 +2088,16 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
           </Button>
 
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={handleClose} disabled={createSurveyMutation.isPending} data-testid="button-cancel">
+            <Button variant="ghost" onClick={handleClose} disabled={createSurveyMutation.isPending || finishSurveyMutation.isPending} data-testid="button-cancel">
               Cancel
             </Button>
             {currentStep === "generate" ? (
-              <Button onClick={handleClose} data-testid="button-finish">
-                Finish
+              <Button 
+                onClick={() => finishSurveyMutation.mutate()} 
+                disabled={finishSurveyMutation.isPending}
+                data-testid="button-finish"
+              >
+                {finishSurveyMutation.isPending ? "Saving Report..." : "Finish & Save Report"}
               </Button>
             ) : (
               <Button 

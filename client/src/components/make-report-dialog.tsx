@@ -5,7 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Project, ReportType, Survey, ReportItem, ReportPhoto } from "@shared/schema";
@@ -35,6 +38,22 @@ interface UploadedPhoto {
   error?: string;
 }
 
+interface SafetyFinding {
+  category: string;
+  description: string;
+  severity: "low" | "medium" | "high" | "critical";
+  confidence: number;
+  suggestedText?: string;
+  solution?: string;
+  isPositive?: boolean;
+}
+
+interface AnalysisResult {
+  violations: SafetyFinding[];
+  summary: string;
+  hasViolations: boolean;
+}
+
 export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) {
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState<Step>("project");
@@ -45,6 +64,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [uploadedPhotos, setUploadedPhotos] = useState<UploadedPhoto[]>([]);
   const [analyzedPhotos, setAnalyzedPhotos] = useState<ReportPhoto[]>([]);
   const [analyzingPhotoId, setAnalyzingPhotoId] = useState<string | null>(null);
+  const [editingFindings, setEditingFindings] = useState<Map<string, Map<number, Partial<SafetyFinding>>>>(new Map());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: projects, isLoading: projectsLoading } = useQuery<Project[]>({
@@ -62,6 +82,71 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     queryKey: [`/api/report-items/${uncategorizedItemId}/photos`],
     enabled: currentStep === "analysis" && !!uncategorizedItemId,
   });
+
+  // Helper function to parse aiAnalysis JSON with defensive guards
+  const parseAiAnalysis = (aiAnalysis: unknown): AnalysisResult | null => {
+    if (!aiAnalysis) return null;
+    try {
+      let parsed: any;
+      if (typeof aiAnalysis === 'string') {
+        parsed = JSON.parse(aiAnalysis);
+      } else {
+        parsed = aiAnalysis;
+      }
+      
+      // Defensive: Ensure violations is always an array
+      if (!Array.isArray(parsed.violations)) {
+        parsed.violations = [];
+      }
+      
+      return {
+        violations: parsed.violations || [],
+        summary: parsed.summary || "",
+        hasViolations: parsed.hasViolations || false,
+      } as AnalysisResult;
+    } catch (error) {
+      console.error("Failed to parse AI analysis:", error);
+      return null;
+    }
+  };
+
+  // Get edited finding or fall back to original
+  const getEditedFinding = (photoId: string, findingIndex: number, original: SafetyFinding): SafetyFinding => {
+    const photoEdits = editingFindings.get(photoId);
+    if (!photoEdits) return original;
+    const findingEdit = photoEdits.get(findingIndex);
+    if (!findingEdit) return original;
+    return { ...original, ...findingEdit };
+  };
+
+  // Update editing state for a finding
+  const updateEditingState = (photoId: string, findingIndex: number, updates: Partial<SafetyFinding>) => {
+    setEditingFindings((prev) => {
+      const newMap = new Map(prev);
+      if (!newMap.has(photoId)) {
+        newMap.set(photoId, new Map());
+      }
+      const photoEdits = newMap.get(photoId)!;
+      const existing = photoEdits.get(findingIndex) || {};
+      photoEdits.set(findingIndex, { ...existing, ...updates });
+      return newMap;
+    });
+  };
+
+  // Clear editing state for a photo-finding pair
+  const clearEditingState = (photoId: string, findingIndex: number) => {
+    setEditingFindings((prev) => {
+      const newMap = new Map(prev);
+      const photoEdits = newMap.get(photoId);
+      if (photoEdits) {
+        photoEdits.delete(findingIndex);
+        if (photoEdits.size === 0) {
+          newMap.delete(photoId);
+        }
+      }
+      return newMap;
+    });
+  };
 
   // Update analyzed photos when fetched photos change
   useEffect(() => {
@@ -136,6 +221,61 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       toast({
         title: "Update Failed",
         description: "Failed to update photo metadata. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation to update individual finding within aiAnalysis
+  const updateFindingMutation = useMutation({
+    mutationFn: async ({ 
+      photoId, 
+      findingIndex, 
+      updatedFinding 
+    }: { 
+      photoId: string; 
+      findingIndex: number; 
+      updatedFinding: Partial<SafetyFinding> 
+    }) => {
+      const photo = analyzedPhotos.find((p) => p.id === photoId);
+      if (!photo) throw new Error("Photo not found");
+
+      const analysis = parseAiAnalysis(photo.aiAnalysis);
+      if (!analysis) throw new Error("No analysis found");
+
+      // Defensive: Ensure violations is an array
+      if (!Array.isArray(analysis.violations) || !analysis.violations[findingIndex]) {
+        throw new Error("Invalid finding index");
+      }
+
+      // Update the specific finding
+      const updatedViolations = [...analysis.violations];
+      updatedViolations[findingIndex] = { ...updatedViolations[findingIndex], ...updatedFinding };
+
+      const updatedAnalysis: AnalysisResult = {
+        ...analysis,
+        violations: updatedViolations,
+      };
+
+      const response = await apiRequest("PATCH", `/api/report-photos/${photoId}`, {
+        aiAnalysis: updatedAnalysis,
+      });
+      return { photo: response as any as ReportPhoto, photoId, findingIndex };
+    },
+    onSuccess: ({ photo: updatedPhoto, photoId, findingIndex }) => {
+      setAnalyzedPhotos((prev) =>
+        prev.map((p) => (p.id === updatedPhoto.id ? updatedPhoto : p))
+      );
+      // Clear editing state after successful save
+      clearEditingState(photoId, findingIndex);
+      queryClient.invalidateQueries({ queryKey: [`/api/report-items/${uncategorizedItemId}/photos`] });
+    },
+    onError: (error, { photoId, findingIndex }) => {
+      console.error("Failed to update finding:", error);
+      // Keep editing state on error so user can retry
+      toast({
+        title: "Update Failed",
+        description: "Failed to update finding. Please try again.",
         variant: "destructive",
       });
     },
@@ -632,9 +772,184 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                           </div>
 
                           {photo.aiAnalysis ? (
-                            <div className="bg-muted rounded-md p-3">
-                              <p className="text-sm whitespace-pre-wrap">{String(photo.aiAnalysis)}</p>
-                            </div>
+                            (() => {
+                              const analysis = parseAiAnalysis(photo.aiAnalysis);
+                              if (!analysis) {
+                                return (
+                                  <div className="bg-destructive/10 rounded-md p-3 border border-destructive/20">
+                                    <p className="text-sm text-destructive">
+                                      Failed to parse analysis. Please re-analyze this photo.
+                                    </p>
+                                  </div>
+                                );
+                              }
+
+                              return (
+                                <div className="space-y-3">
+                                  {/* Summary */}
+                                  {analysis.summary && (
+                                    <div className="bg-muted rounded-md p-3">
+                                      <p className="text-xs font-medium mb-1">Summary</p>
+                                      <p className="text-sm">{analysis.summary}</p>
+                                    </div>
+                                  )}
+
+                                  {/* Findings */}
+                                  {analysis.violations && analysis.violations.length > 0 ? (
+                                    <div className="space-y-2">
+                                      <Label className="text-xs font-medium">
+                                        Findings ({analysis.violations.length})
+                                      </Label>
+                                      {analysis.violations.map((finding, findingIndex) => {
+                                        const editedFinding = getEditedFinding(photo.id, findingIndex, finding);
+                                        return (
+                                        <div
+                                          key={findingIndex}
+                                          className="border rounded-md p-3 space-y-2 bg-card"
+                                          data-testid={`finding-${index}-${findingIndex}`}
+                                        >
+                                          {/* Finding Header */}
+                                          <div className="flex items-start justify-between gap-2">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                              {editedFinding.isPositive ? (
+                                                <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                                                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                                                  Good Practice
+                                                </Badge>
+                                              ) : (
+                                                <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
+                                                  <AlertTriangle className="h-3 w-3 mr-1" />
+                                                  Violation
+                                                </Badge>
+                                              )}
+                                              <Badge 
+                                                variant={
+                                                  editedFinding.severity === "critical" ? "destructive" :
+                                                  editedFinding.severity === "high" ? "destructive" :
+                                                  editedFinding.severity === "medium" ? "default" :
+                                                  "secondary"
+                                                }
+                                              >
+                                                {editedFinding.severity}
+                                              </Badge>
+                                            </div>
+                                          </div>
+
+                                          {/* Editable Type/Category */}
+                                          <div className="space-y-1">
+                                            <Label htmlFor={`type-${photo.id}-${findingIndex}`} className="text-xs">
+                                              Type / Category
+                                            </Label>
+                                            <Input
+                                              id={`type-${photo.id}-${findingIndex}`}
+                                              value={editedFinding.category}
+                                              onChange={(e) => {
+                                                // Update local editing state immediately
+                                                updateEditingState(photo.id, findingIndex, { category: e.target.value });
+                                              }}
+                                              onBlur={() => {
+                                                // Save to backend on blur if changed from original
+                                                if (editedFinding.category !== finding.category) {
+                                                  updateFindingMutation.mutate({
+                                                    photoId: photo.id,
+                                                    findingIndex,
+                                                    updatedFinding: { category: editedFinding.category },
+                                                  });
+                                                }
+                                              }}
+                                              className="h-8 text-sm"
+                                              data-testid={`input-type-${index}-${findingIndex}`}
+                                            />
+                                          </div>
+
+                                          {/* Editable Severity/Risk */}
+                                          <div className="space-y-1">
+                                            <Label htmlFor={`severity-${photo.id}-${findingIndex}`} className="text-xs">
+                                              Risk Level
+                                            </Label>
+                                            <Select
+                                              value={editedFinding.severity}
+                                              onValueChange={(value) => {
+                                                const newSeverity = value as "low" | "medium" | "high" | "critical";
+                                                // Update local editing state immediately
+                                                updateEditingState(photo.id, findingIndex, { severity: newSeverity });
+                                                // Save to backend immediately
+                                                updateFindingMutation.mutate({
+                                                  photoId: photo.id,
+                                                  findingIndex,
+                                                  updatedFinding: { severity: newSeverity },
+                                                });
+                                              }}
+                                            >
+                                              <SelectTrigger 
+                                                id={`severity-${photo.id}-${findingIndex}`}
+                                                className="h-8"
+                                                data-testid={`select-severity-${index}-${findingIndex}`}
+                                              >
+                                                <SelectValue />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                <SelectItem value="low">Low</SelectItem>
+                                                <SelectItem value="medium">Medium</SelectItem>
+                                                <SelectItem value="high">High</SelectItem>
+                                                <SelectItem value="critical">Critical</SelectItem>
+                                              </SelectContent>
+                                            </Select>
+                                          </div>
+
+                                          {/* Editable Description/Location */}
+                                          <div className="space-y-1">
+                                            <Label htmlFor={`desc-${photo.id}-${findingIndex}`} className="text-xs">
+                                              Description / Location
+                                            </Label>
+                                            <Textarea
+                                              id={`desc-${photo.id}-${findingIndex}`}
+                                              value={editedFinding.description}
+                                              onChange={(e) => {
+                                                // Update local editing state immediately
+                                                updateEditingState(photo.id, findingIndex, { description: e.target.value });
+                                              }}
+                                              onBlur={() => {
+                                                // Save to backend on blur if changed from original
+                                                if (editedFinding.description !== finding.description) {
+                                                  updateFindingMutation.mutate({
+                                                    photoId: photo.id,
+                                                    findingIndex,
+                                                    updatedFinding: { description: editedFinding.description },
+                                                  });
+                                                }
+                                              }}
+                                              rows={3}
+                                              className="text-sm resize-none"
+                                              data-testid={`textarea-description-${index}-${findingIndex}`}
+                                            />
+                                          </div>
+
+                                          {/* Solution (if available) */}
+                                          {editedFinding.solution && (
+                                            <div className="space-y-1">
+                                              <Label className="text-xs text-muted-foreground">
+                                                Suggested Solution
+                                              </Label>
+                                              <p className="text-xs text-muted-foreground bg-muted/50 rounded p-2">
+                                                {editedFinding.solution}
+                                              </p>
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <div className="bg-muted rounded-md p-3">
+                                      <p className="text-sm text-muted-foreground italic">
+                                        No findings detected in this photo.
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()
                           ) : (
                             <div className="bg-muted rounded-md p-3">
                               <p className="text-sm text-muted-foreground italic">

@@ -127,6 +127,9 @@ export default function ReportDataTemplateBuilder() {
   const { data: blocks = [], isLoading: blocksLoading } = useQuery<Block[]>({
     queryKey: ["/api/report-data-templates", id, "blocks"],
     enabled: !!id,
+    staleTime: 0, // Always refetch to ensure UI stays in sync
+    refetchOnMount: true,
+    refetchOnWindowFocus: false,
   });
 
   // Fetch report types

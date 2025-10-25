@@ -1,15 +1,13 @@
 import OpenAI from "openai";
 import type { IStorage } from "./storage";
 
-// Lazy initialize OpenAI client to avoid crashing on module load
-let openai: OpenAI | null = null;
-
-function getOpenAI(): OpenAI {
-  if (!openai) {
-    openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  }
-  return openai;
-}
+// This is using Replit's AI Integrations service, which provides OpenAI-compatible API access 
+// without requiring your own OpenAI API key. Charges are billed to your Replit credits.
+// The newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+const openai = new OpenAI({
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY
+});
 
 export interface SafetyViolation {
   category: string;
@@ -321,7 +319,7 @@ Use these learned examples as reference points when analyzing the current photo.
       translatedCategories
     );
 
-    const response = await getOpenAI().chat.completions.create({
+    const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
         {
@@ -420,7 +418,7 @@ Return your analysis as a JSON object with this structure:
   "confidence": 0.95
 }`;
 
-    const response = await getOpenAI().chat.completions.create({
+    const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
         {
@@ -489,7 +487,7 @@ Example output:
   "role": null
 }`;
 
-    const response = await getOpenAI().chat.completions.create({
+    const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
         {
@@ -618,7 +616,7 @@ Be concise and use neutral, professional inspection language.`;
       });
     }
 
-    const response = await getOpenAI().chat.completions.create({
+    const response = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
         {

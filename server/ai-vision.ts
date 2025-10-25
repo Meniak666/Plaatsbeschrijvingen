@@ -547,6 +547,103 @@ Example output:
   }
 }
 
+export interface SectionSuggestion {
+  suggestedSection: string;
+  confidence: number;
+  isNewSection: boolean;
+  reasoning: string;
+}
+
+export async function suggestPhotoSection(
+  imageBase64: string,
+  existingSections: string[],
+  reportTypeSlug: string,
+  language: 'nl' | 'fr' = 'nl'
+): Promise<SectionSuggestion> {
+  try {
+    const languageInstructions = language === 'nl' 
+      ? 'All text output must be in Dutch (Nederlands).'
+      : 'All text output must be in French (Français).';
+
+    const existingSectionsList = existingSections.length > 0
+      ? `\n\nEXISTING SECTIONS IN THIS REPORT:\n${existingSections.map((s, i) => `${i + 1}. "${s}"`).join('\n')}\n\nPrefer matching to one of these existing sections when possible.`
+      : '\n\nNo existing sections yet. You can suggest a new section name.';
+
+    const prompt = `You are a construction documentation AI. Analyze this photo and suggest which section/room/area it should be categorized under.
+
+${existingSectionsList}
+
+Your task:
+1. Identify what the photo shows (room type, area, activity, subject matter)
+2. If it matches an EXISTING SECTION, return that exact section name
+3. If it doesn't match any existing section, suggest a NEW descriptive section name
+
+IMPORTANT RULES:
+- ${languageInstructions}
+- Be specific and descriptive (e.g., "Badkamer" not "Room", "Parking Zone A" not "Outside")
+- For safety surveys: focus on location/area (e.g., "Parking", "Kantoor", "Magazijn")
+- For documents/papers: suggest "Documenten" or specific document type
+- Keep section names short (1-3 words maximum)
+- Use consistent naming with existing sections when possible
+- If photo shows multiple areas, pick the most prominent one
+
+Examples of good section names:
+- Rooms: "Badkamer", "Keuken", "Slaapkamer", "Living", "Gang", "Toilet"
+- Work areas: "Parking", "Magazijn", "Kantoor", "Werkplaats", "Ontvangst"
+- Construction: "Zone A", "Zone B", "Ingang", "Dak", "Kelder"
+- Documents: "Documenten", "Plannen", "Certificaten"
+
+Return ONLY a JSON object with this structure:
+{
+  "suggestedSection": "Section name in ${language}",
+  "confidence": 0.85,
+  "isNewSection": false,
+  "reasoning": "Brief explanation why this section fits (in ${language})"
+}`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:image/jpeg;base64,${imageBase64}`,
+              },
+            },
+          ],
+        },
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: 300,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      throw new Error("No response from AI");
+    }
+
+    const result = JSON.parse(content) as SectionSuggestion;
+    
+    // Validate if suggested section matches existing ones
+    const exactMatch = existingSections.find(s => s.toLowerCase() === result.suggestedSection.toLowerCase());
+    if (exactMatch) {
+      result.suggestedSection = exactMatch; // Use exact casing from existing section
+      result.isNewSection = false;
+    } else {
+      result.isNewSection = true;
+    }
+
+    return result;
+  } catch (error) {
+    console.error("[AI VISION] Error suggesting section:", error);
+    throw error;
+  }
+}
+
 export async function analyzeOverviewPhotos(
   globalImageBase64: string,
   contractorImageBase64: string | null,

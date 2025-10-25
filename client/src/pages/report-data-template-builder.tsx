@@ -349,9 +349,10 @@ export default function ReportDataTemplateBuilder() {
   const selectedBlockData = selectedBlock !== null ? blocks.find(b => b.id === selectedBlock) : null;
 
   // Generate live preview data whenever blocks change (like PDF Report Template Builder)
+  // Use JSON.stringify to trigger on deep changes (settings updates)
   const previewBlocks = useMemo(() => {
     return [...blocks].sort((a, b) => a.orderIndex - b.orderIndex);
-  }, [blocks]);
+  }, [JSON.stringify(blocks)]);
 
   if (templateLoading || blocksLoading) {
     return (
@@ -1077,24 +1078,19 @@ const SAMPLE_FINDINGS = [
 
 // Preview Panel - Realistic combined preview like PDF Template Builder
 function PreviewPanel({ blocks }: { blocks: Block[] }) {
-  const sortedBlocks = useMemo(() => 
-    [...blocks].sort((a, b) => a.orderIndex - b.orderIndex),
-    [blocks]
-  );
+  // blocks are already sorted by parent component's useMemo
+  const sortedBlocks = blocks;
 
   // Group findings by category
-  const findingsByCategory = useMemo(() => {
-    const grouped: Record<string, typeof SAMPLE_FINDINGS> = {};
-    SAMPLE_FINDINGS.forEach(finding => {
-      if (!grouped[finding.category]) {
-        grouped[finding.category] = [];
-      }
-      grouped[finding.category].push(finding);
-    });
-    return grouped;
-  }, []);
+  const findingsByCategory: Record<string, typeof SAMPLE_FINDINGS> = {};
+  SAMPLE_FINDINGS.forEach(finding => {
+    if (!findingsByCategory[finding.category]) {
+      findingsByCategory[finding.category] = [];
+    }
+    findingsByCategory[finding.category].push(finding);
+  });
 
-  // Get block settings
+  // Get block settings - these will update when blocks prop changes
   const titleSettings = sortedBlocks.find(b => b.type === "titleStyle")?.settings || {};
   const textBoxSettings = sortedBlocks.find(b => b.type === "textBoxStyle")?.settings || {};
   const photoSettings = sortedBlocks.find(b => b.type === "photoLayout")?.settings || {};

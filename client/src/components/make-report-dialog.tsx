@@ -69,6 +69,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [newItemTitle, setNewItemTitle] = useState<string>("");
   const [dragOverSection, setDragOverSection] = useState<string | null>(null);
   const [draggingPhoto, setDraggingPhoto] = useState<string | null>(null);
+  const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: projectsResponse, isLoading: projectsLoading } = useQuery<{ data: Project[], total: number }>({
@@ -403,6 +404,47 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     },
   });
 
+  // Mutation to move multiple photos at once
+  const moveBulkPhotosMutation = useMutation({
+    mutationFn: async ({ photoIds, targetItemId }: { photoIds: string[]; targetItemId: string }) => {
+      // Move all photos in parallel
+      await Promise.all(
+        photoIds.map(photoId =>
+          apiRequest("PATCH", `/api/report-photos/${photoId}`, {
+            reportItemId: targetItemId,
+          }).then(res => res.json())
+        )
+      );
+      return { photoIds, targetItemId };
+    },
+    onSuccess: ({ photoIds, targetItemId }) => {
+      // Update local state
+      setAnalyzedPhotos((prev) =>
+        prev.map((p) => 
+          photoIds.includes(p.id) ? { ...p, reportItemId: targetItemId } : p
+        )
+      );
+      // Clear selection
+      setSelectedPhotoIds(new Set());
+      // Invalidate queries
+      queryClient.invalidateQueries({ queryKey: [`/api/surveys-v2/${createdSurveyId}/items`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/report-items`] });
+      
+      toast({
+        title: "Photos Moved",
+        description: `Moved ${photoIds.length} photo(s) successfully.`,
+      });
+    },
+    onError: (error) => {
+      console.error("Failed to move photos:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move photos. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const createSurveyMutation = useMutation({
     mutationFn: async () => {
       const selectedProject = projects?.find((p) => p.id === selectedProjectId);
@@ -670,6 +712,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     setReportItems([]);
     setSelectedContacts([]);
     setNewItemTitle("");
+    setSelectedPhotoIds(new Set());
     onOpenChange(false);
   }
 
@@ -1171,9 +1214,35 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
           {currentStep === "grouping" && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">
-                  Organize photos by dragging them between sections
-                </p>
+                <div className="flex items-center gap-3">
+                  <p className="text-sm text-muted-foreground">
+                    {selectedPhotoIds.size > 0 
+                      ? `${selectedPhotoIds.size} photo(s) selected` 
+                      : "Select photos or drag to organize"}
+                  </p>
+                  {/* Bulk Move Dropdown */}
+                  {selectedPhotoIds.size > 0 && (
+                    <Select
+                      onValueChange={(targetItemId) => {
+                        moveBulkPhotosMutation.mutate({
+                          photoIds: Array.from(selectedPhotoIds),
+                          targetItemId,
+                        });
+                      }}
+                    >
+                      <SelectTrigger className="w-48" data-testid="select-bulk-move">
+                        <SelectValue placeholder="Move selected to..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {reportItems.map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
                 {/* Create New Section Form - Compact */}
                 <div className="flex gap-2">
                   <Input
@@ -1227,6 +1296,27 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                         {/* Section Header */}
                         <div className="bg-muted px-4 py-3 flex items-center justify-between border-b">
                           <div className="flex items-center gap-2 min-w-0">
+                            {/* Select All Checkbox */}
+                            {itemPhotos.length > 0 && (
+                              <input
+                                type="checkbox"
+                                checked={itemPhotos.every(p => selectedPhotoIds.has(p.id))}
+                                onChange={(e) => {
+                                  const photoIds = itemPhotos.map(p => p.id);
+                                  setSelectedPhotoIds(prev => {
+                                    const newSet = new Set(prev);
+                                    if (e.target.checked) {
+                                      photoIds.forEach(id => newSet.add(id));
+                                    } else {
+                                      photoIds.forEach(id => newSet.delete(id));
+                                    }
+                                    return newSet;
+                                  });
+                                }}
+                                className="h-4 w-4 rounded"
+                                data-testid={`checkbox-select-all-${item.id}`}
+                              />
+                            )}
                             <h4 className="font-medium truncate">{item.title}</h4>
                             <Badge variant="secondary" className="flex-shrink-0">
                               {itemPhotos.length}
@@ -1287,11 +1377,36 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                                   onDragEnd={() => {
                                     setDraggingPhoto(null);
                                   }}
-                                  className={`relative group cursor-move border rounded-lg overflow-hidden transition-opacity hover:border-primary ${
+                                  className={`relative group cursor-move border rounded-lg overflow-hidden transition-all ${
                                     draggingPhoto === photo.id ? "opacity-50" : ""
+                                  } ${
+                                    selectedPhotoIds.has(photo.id) ? "ring-2 ring-primary" : "hover:border-primary"
                                   }`}
                                   data-testid={`photo-${photo.id}`}
                                 >
+                                  {/* Checkbox */}
+                                  <div className="absolute top-2 left-2 z-10">
+                                    <input
+                                      type="checkbox"
+                                      checked={selectedPhotoIds.has(photo.id)}
+                                      onChange={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedPhotoIds(prev => {
+                                          const newSet = new Set(prev);
+                                          if (e.target.checked) {
+                                            newSet.add(photo.id);
+                                          } else {
+                                            newSet.delete(photo.id);
+                                          }
+                                          return newSet;
+                                        });
+                                      }}
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="h-5 w-5 rounded border-2 border-white shadow-lg cursor-pointer"
+                                      data-testid={`checkbox-photo-${photo.id}`}
+                                    />
+                                  </div>
+                                  
                                   <div className="aspect-video">
                                     <img
                                       src={photo.url}
@@ -1304,7 +1419,7 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                                       {photo.caption}
                                     </div>
                                   )}
-                                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
                                     <GripVertical className="h-8 w-8 text-white" />
                                   </div>
                                 </div>

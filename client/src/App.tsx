@@ -45,6 +45,7 @@ function Router() {
       <Route path="/contacts" component={Contacts} />
       <Route path="/surveys" component={Reports} />
       <Route path="/surveys/mobile" component={ConductSurveyMobileV2} />
+      <Route path="/conduct-survey-mobile-v2" component={ConductSurveyMobileV2} />
       <Route path="/surveys/:surveyId/report/:templateId" component={SurveyReportPreview} />
       <Route path="/schedule/user/:userId" component={UserAgenda} />
       <Route path="/schedule" component={Schedule} />

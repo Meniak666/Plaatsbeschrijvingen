@@ -753,6 +753,33 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteReportItem(id: string): Promise<void> {
+    // First, get the item to find its survey
+    const item = await db.query.reportItems.findFirst({
+      where: eq(reportItems.id, id),
+    });
+    
+    if (!item) {
+      throw new Error("Report item not found");
+    }
+    
+    // Find the "Uncategorized Photos" item for this survey
+    const uncategorizedItem = await db.query.reportItems.findFirst({
+      where: and(
+        eq(reportItems.surveyV2Id, item.surveyV2Id),
+        eq(reportItems.title, "Uncategorized Photos")
+      ),
+    });
+    
+    if (!uncategorizedItem) {
+      throw new Error("Uncategorized Photos item not found for this survey");
+    }
+    
+    // Move all photos from this item to Uncategorized
+    await db.update(reportPhotos)
+      .set({ reportItemId: uncategorizedItem.id })
+      .where(eq(reportPhotos.reportItemId, id));
+    
+    // Now safe to delete the item
     await db.delete(reportItems).where(eq(reportItems.id, id));
   }
 

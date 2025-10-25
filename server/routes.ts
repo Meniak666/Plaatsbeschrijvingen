@@ -2136,6 +2136,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     aiAnalysis: z.any().optional().nullable(),
     caption: z.string().optional().nullable(),
     order: z.number().int().optional(),
+    reportItemId: z.string().optional(), // Allow moving photo to different item
   });
 
   app.patch("/api/report-photos/:id", async (req, res) => {

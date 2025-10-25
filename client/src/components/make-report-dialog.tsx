@@ -8,7 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2, Plus, Trash2, GripVertical } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto } from "@shared/schema";
@@ -67,6 +67,8 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [reportItems, setReportItems] = useState<ReportItem[]>([]);
   const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
   const [newItemTitle, setNewItemTitle] = useState<string>("");
+  const [dragOverSection, setDragOverSection] = useState<string | null>(null);
+  const [draggingPhoto, setDraggingPhoto] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: projectsResponse, isLoading: projectsLoading } = useQuery<{ data: Project[], total: number }>({
@@ -311,6 +313,91 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       toast({
         title: "Update Failed",
         description: "Failed to update finding. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation to create a new report item (section)
+  const createItemMutation = useMutation({
+    mutationFn: async ({ surveyId, title }: { surveyId: string; title: string }) => {
+      const itemData = {
+        surveyV2Id: surveyId,
+        title,
+        type: "custom",
+        order: reportItems.length,
+      };
+      const res = await apiRequest("POST", `/api/surveys-v2/${surveyId}/items`, itemData);
+      const item = await res.json();
+      return item as ReportItem;
+    },
+    onSuccess: (newItem) => {
+      setReportItems((prev) => [...prev, newItem]);
+      setNewItemTitle("");
+      queryClient.invalidateQueries({ queryKey: [`/api/surveys-v2/${createdSurveyId}/items`] });
+      toast({
+        title: "Section Created",
+        description: `Section "${newItem.title}" has been created.`,
+      });
+    },
+    onError: (error) => {
+      console.error("Failed to create item:", error);
+      toast({
+        title: "Error",
+        description: "Failed to create section. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation to delete a report item
+  const deleteItemMutation = useMutation({
+    mutationFn: async (itemId: string) => {
+      await apiRequest("DELETE", `/api/report-items/${itemId}`);
+      return itemId;
+    },
+    onSuccess: (deletedItemId) => {
+      setReportItems((prev) => prev.filter((item) => item.id !== deletedItemId));
+      // Photos are automatically moved back to Uncategorized by backend
+      queryClient.invalidateQueries({ queryKey: [`/api/surveys-v2/${createdSurveyId}/items`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/report-items/${uncategorizedItemId}/photos`] });
+      toast({
+        title: "Section Deleted",
+        description: "Photos have been moved to Uncategorized.",
+      });
+    },
+    onError: (error) => {
+      console.error("Failed to delete item:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete section. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Mutation to move photo between items
+  const movePhotoMutation = useMutation({
+    mutationFn: async ({ photoId, targetItemId }: { photoId: string; targetItemId: string }) => {
+      const res = await apiRequest("PATCH", `/api/report-photos/${photoId}`, {
+        reportItemId: targetItemId,
+      });
+      const updatedPhoto = await res.json();
+      return updatedPhoto as ReportPhoto;
+    },
+    onSuccess: (updatedPhoto) => {
+      setAnalyzedPhotos((prev) =>
+        prev.map((p) => (p.id === updatedPhoto.id ? updatedPhoto : p))
+      );
+      // Invalidate all item queries to refresh photo counts
+      queryClient.invalidateQueries({ queryKey: [`/api/surveys-v2/${createdSurveyId}/items`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/report-items`] });
+    },
+    onError: (error) => {
+      console.error("Failed to move photo:", error);
+      toast({
+        title: "Error",
+        description: "Failed to move photo. Please try again.",
         variant: "destructive",
       });
     },
@@ -1083,23 +1170,150 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
           {currentStep === "grouping" && (
             <div className="space-y-4">
               <p className="text-sm text-muted-foreground mb-4">
-                Organize your photos into groups. You can keep all photos in "Uncategorized" or create custom sections.
+                Organize your photos into sections. Drag photos to move them between sections.
               </p>
               
-              <div className="space-y-2">
-                <Label>Report Sections</Label>
-                {reportItems.map((item) => (
-                  <div key={item.id} className="border rounded-lg p-3">
-                    <h4 className="font-medium">{item.title}</h4>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Photos will be grouped under this section
-                    </p>
-                  </div>
-                ))}
+              {/* Create New Section Form */}
+              <div className="border rounded-lg p-4 bg-muted/30">
+                <Label className="text-sm font-medium mb-2 block">Create New Section</Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={newItemTitle}
+                    onChange={(e) => setNewItemTitle(e.target.value)}
+                    placeholder="e.g., Roof Works, Electrical, Floor Inspection..."
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && newItemTitle.trim()) {
+                        e.preventDefault();
+                        createItemMutation.mutate({
+                          surveyId: createdSurveyId!,
+                          title: newItemTitle.trim(),
+                        });
+                      }
+                    }}
+                    className="flex-1"
+                    data-testid="input-new-section"
+                  />
+                  <Button
+                    onClick={() => {
+                      if (newItemTitle.trim()) {
+                        createItemMutation.mutate({
+                          surveyId: createdSurveyId!,
+                          title: newItemTitle.trim(),
+                        });
+                      }
+                    }}
+                    disabled={!newItemTitle.trim() || createItemMutation.isPending}
+                    data-testid="button-create-section"
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add Section
+                  </Button>
+                </div>
               </div>
-              
-              <div className="pt-2 text-sm text-muted-foreground">
-                ✓ {analyzedPhotos.length} photos ready for report
+
+              {/* Report Sections with Photos */}
+              <div className="space-y-4">
+                {reportItems.map((item) => {
+                  const itemPhotos = analyzedPhotos.filter((p) => p.reportItemId === item.id);
+                  const isUncategorized = item.title === "Uncategorized Photos";
+                  
+                  return (
+                    <div
+                      key={item.id}
+                      className="border rounded-lg overflow-hidden"
+                      data-testid={`section-${item.id}`}
+                    >
+                      {/* Section Header */}
+                      <div className="bg-muted/50 px-4 py-3 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium">{item.title}</h4>
+                          <span className="text-xs text-muted-foreground">
+                            ({itemPhotos.length} photo{itemPhotos.length !== 1 ? "s" : ""})
+                          </span>
+                        </div>
+                        {!isUncategorized && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              if (confirm(`Delete section "${item.title}"? Photos will move to Uncategorized.`)) {
+                                deleteItemMutation.mutate(item.id);
+                              }
+                            }}
+                            data-testid={`button-delete-section-${item.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+
+                      {/* Drop Zone */}
+                      <div
+                        className={`p-4 min-h-24 transition-colors ${
+                          dragOverSection === item.id ? "bg-primary/10" : ""
+                        }`}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setDragOverSection(item.id);
+                        }}
+                        onDragLeave={() => {
+                          setDragOverSection(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const photoId = e.dataTransfer.getData("photoId");
+                          if (photoId) {
+                            movePhotoMutation.mutate({
+                              photoId,
+                              targetItemId: item.id,
+                            });
+                          }
+                          setDragOverSection(null);
+                        }}
+                        data-testid={`dropzone-${item.id}`}
+                      >
+                        {itemPhotos.length > 0 ? (
+                          <div className="grid grid-cols-4 gap-3">
+                            {itemPhotos.map((photo) => (
+                              <div
+                                key={photo.id}
+                                draggable
+                                onDragStart={(e) => {
+                                  e.dataTransfer.setData("photoId", photo.id);
+                                  setDraggingPhoto(photo.id);
+                                }}
+                                onDragEnd={() => {
+                                  setDraggingPhoto(null);
+                                }}
+                                className={`relative group cursor-move border rounded-lg overflow-hidden transition-opacity ${
+                                  draggingPhoto === photo.id ? "opacity-50" : ""
+                                }`}
+                                data-testid={`photo-${photo.id}`}
+                              >
+                                <div className="aspect-square">
+                                  <img
+                                    src={photo.url}
+                                    alt={photo.caption || "Survey photo"}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                  <GripVertical className="h-6 w-6 text-white" />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="text-center py-8 text-sm text-muted-foreground">
+                            {dragOverSection === item.id
+                              ? "Drop photos here"
+                              : "No photos in this section. Drag photos here to organize."}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

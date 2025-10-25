@@ -416,7 +416,7 @@ function generateReportHTML(report: GeneratedReport): string {
     
     return `
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; width: 100%;">
-        ${hasLeft ? `<div style="flex: 1; min-width: 0;">
+        ${hasLeft ? `<div style="flex: 1; min-width: 0; text-align: left;">
           ${leftHTML}
         </div>` : ''}
         ${hasCenter ? `<div style="flex: 1; min-width: 0; text-align: center;">

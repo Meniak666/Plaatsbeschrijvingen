@@ -387,5 +387,40 @@ export function transformSurveyV2DataForReport(surveyData: {
     data.findingsData = [];
   }
   
+  // Add photos array for photoGallery blocks
+  // Combine site photos with findings data to create a comprehensive photo gallery
+  if (survey?.sitePhotoUrls && Array.isArray(survey.sitePhotoUrls) && survey.sitePhotoUrls.length > 0) {
+    data.photos = survey.sitePhotoUrls.map((url: string, index: number) => {
+      // Find any finding that references this photo
+      const relatedFinding = survey.findings?.find((f: any) => f.photoIndex === index);
+      
+      let caption = '';
+      let subsectionName = '';
+      
+      if (relatedFinding) {
+        const category = relatedFinding.category ? getTextValue(relatedFinding.category, survey.aiLanguage || 'nl') : '';
+        const description = relatedFinding.description ? getTextValue(relatedFinding.description, survey.aiLanguage || 'nl') : relatedFinding.text || '';
+        
+        // Create caption from category and description
+        if (category && description) {
+          caption = `${category}: ${description}`;
+        } else if (description) {
+          caption = description;
+        }
+        
+        // Use category as subsection name
+        subsectionName = category;
+      }
+      
+      return {
+        url,
+        caption,
+        subsectionName,
+      };
+    });
+  } else {
+    data.photos = [];
+  }
+  
   return data;
 }

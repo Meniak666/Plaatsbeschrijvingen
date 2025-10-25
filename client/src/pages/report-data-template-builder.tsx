@@ -172,16 +172,36 @@ export default function ReportDataTemplateBuilder() {
       });
       return response.json();
     },
-    onSuccess: async () => {
-      // Clear cache completely and refetch
-      queryClient.removeQueries({ 
-        queryKey: ["/api/report-data-templates", id, "blocks"],
-        exact: true 
+    onMutate: async (data) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+      
+      // Snapshot the previous value
+      const previousBlocks = queryClient.getQueryData(["/api/report-data-templates", id, "blocks"]);
+      
+      // Optimistically update to the new value
+      queryClient.setQueryData(["/api/report-data-templates", id, "blocks"], (old: any) => {
+        if (!old) return old;
+        return old.map((block: any) => 
+          block.id === data.blockId 
+            ? { 
+                ...block, 
+                ...(data.label !== undefined && { label: data.label }),
+                ...(data.settings !== undefined && { settings: data.settings })
+              }
+            : block
+        );
       });
-      await queryClient.refetchQueries({ 
-        queryKey: ["/api/report-data-templates", id, "blocks"],
-        exact: true 
-      });
+      
+      return { previousBlocks };
+    },
+    onError: (err, data, context) => {
+      // Rollback on error
+      if (context?.previousBlocks) {
+        queryClient.setQueryData(["/api/report-data-templates", id, "blocks"], context.previousBlocks);
+      }
+    },
+    onSuccess: () => {
       toast({
         title: "Block Updated",
         description: "Block settings have been saved",
@@ -194,16 +214,28 @@ export default function ReportDataTemplateBuilder() {
     mutationFn: async (blockId: string) => {
       await apiRequest("DELETE", `/api/report-data-template-blocks/${blockId}`, {});
     },
-    onSuccess: async () => {
-      // Clear cache completely and refetch
-      queryClient.removeQueries({ 
-        queryKey: ["/api/report-data-templates", id, "blocks"],
-        exact: true 
+    onMutate: async (blockId) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+      
+      // Snapshot the previous value
+      const previousBlocks = queryClient.getQueryData(["/api/report-data-templates", id, "blocks"]);
+      
+      // Optimistically remove the block
+      queryClient.setQueryData(["/api/report-data-templates", id, "blocks"], (old: any) => {
+        if (!old) return old;
+        return old.filter((block: any) => block.id !== blockId);
       });
-      await queryClient.refetchQueries({ 
-        queryKey: ["/api/report-data-templates", id, "blocks"],
-        exact: true 
-      });
+      
+      return { previousBlocks };
+    },
+    onError: (err, blockId, context) => {
+      // Rollback on error
+      if (context?.previousBlocks) {
+        queryClient.setQueryData(["/api/report-data-templates", id, "blocks"], context.previousBlocks);
+      }
+    },
+    onSuccess: () => {
       toast({
         title: "Block Removed",
         description: "Block has been removed from the template",
@@ -298,16 +330,34 @@ export default function ReportDataTemplateBuilder() {
     });
   };
 
-  // Handle move block up - direct update to avoid API issues
+  // Handle move block up - with optimistic update
   const handleMoveBlockUp = async (blockId: string) => {
     const blockIndex = blocks.findIndex(b => b.id === blockId);
     if (blockIndex <= 0) return;
     
-    // Update orderIndex of the two blocks
     const blockToMoveUp = blocks[blockIndex];
     const blockAbove = blocks[blockIndex - 1];
     
-    // Swap order indices
+    // Cancel outgoing refetches
+    await queryClient.cancelQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+    
+    // Snapshot the previous value
+    const previousBlocks = queryClient.getQueryData(["/api/report-data-templates", id, "blocks"]);
+    
+    // Optimistically swap order indices
+    queryClient.setQueryData(["/api/report-data-templates", id, "blocks"], (old: any) => {
+      if (!old) return old;
+      return old.map((block: any) => {
+        if (block.id === blockToMoveUp.id) {
+          return { ...block, orderIndex: blockAbove.orderIndex };
+        }
+        if (block.id === blockAbove.id) {
+          return { ...block, orderIndex: blockToMoveUp.orderIndex };
+        }
+        return block;
+      });
+    });
+    
     try {
       await Promise.all([
         apiRequest("PATCH", `/api/report-data-template-blocks/${blockToMoveUp.id}`, {
@@ -317,17 +367,9 @@ export default function ReportDataTemplateBuilder() {
           orderIndex: blockToMoveUp.orderIndex,
         }),
       ]);
-      
-      // Clear cache completely and refetch
-      queryClient.removeQueries({ 
-        queryKey: ["/api/report-data-templates", id, "blocks"],
-        exact: true 
-      });
-      await queryClient.refetchQueries({ 
-        queryKey: ["/api/report-data-templates", id, "blocks"],
-        exact: true 
-      });
     } catch (error) {
+      // Rollback on error
+      queryClient.setQueryData(["/api/report-data-templates", id, "blocks"], previousBlocks);
       console.error("Error moving block up:", error);
       toast({
         title: "Error",
@@ -337,16 +379,34 @@ export default function ReportDataTemplateBuilder() {
     }
   };
 
-  // Handle move block down - direct update to avoid API issues
+  // Handle move block down - with optimistic update
   const handleMoveBlockDown = async (blockId: string) => {
     const blockIndex = blocks.findIndex(b => b.id === blockId);
     if (blockIndex >= blocks.length - 1) return;
     
-    // Update orderIndex of the two blocks
     const blockToMoveDown = blocks[blockIndex];
     const blockBelow = blocks[blockIndex + 1];
     
-    // Swap order indices
+    // Cancel outgoing refetches
+    await queryClient.cancelQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+    
+    // Snapshot the previous value
+    const previousBlocks = queryClient.getQueryData(["/api/report-data-templates", id, "blocks"]);
+    
+    // Optimistically swap order indices
+    queryClient.setQueryData(["/api/report-data-templates", id, "blocks"], (old: any) => {
+      if (!old) return old;
+      return old.map((block: any) => {
+        if (block.id === blockToMoveDown.id) {
+          return { ...block, orderIndex: blockBelow.orderIndex };
+        }
+        if (block.id === blockBelow.id) {
+          return { ...block, orderIndex: blockToMoveDown.orderIndex };
+        }
+        return block;
+      });
+    });
+    
     try {
       await Promise.all([
         apiRequest("PATCH", `/api/report-data-template-blocks/${blockToMoveDown.id}`, {
@@ -356,17 +416,9 @@ export default function ReportDataTemplateBuilder() {
           orderIndex: blockToMoveDown.orderIndex,
         }),
       ]);
-      
-      // Clear cache completely and refetch
-      queryClient.removeQueries({ 
-        queryKey: ["/api/report-data-templates", id, "blocks"],
-        exact: true 
-      });
-      await queryClient.refetchQueries({ 
-        queryKey: ["/api/report-data-templates", id, "blocks"],
-        exact: true 
-      });
     } catch (error) {
+      // Rollback on error
+      queryClient.setQueryData(["/api/report-data-templates", id, "blocks"], previousBlocks);
       console.error("Error moving block down:", error);
       toast({
         title: "Error",

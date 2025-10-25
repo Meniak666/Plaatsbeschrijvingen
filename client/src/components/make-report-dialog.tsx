@@ -305,8 +305,12 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
 
       const response = await apiRequest("POST", "/api/surveys-v2", surveyData);
       
+      // Log response for debugging
+      console.log("Survey creation response:", response);
+      
       // Validate response has required fields
       if (!response || typeof response !== 'object' || !('id' in response)) {
+        console.error("Invalid survey response - expected object with 'id' field, got:", response);
         throw new Error("Invalid survey response from server");
       }
       
@@ -354,12 +358,18 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       }
     },
     onError: (error) => {
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      console.error("Failed to create survey:", error);
+      console.error("Error details:", {
+        message: errorMessage,
+        type: typeof error,
+        error: error
+      });
       toast({
         title: "Error",
-        description: "Failed to create survey. Please try again.",
+        description: `Failed to create survey: ${errorMessage}`,
         variant: "destructive",
       });
-      console.error("Failed to create survey:", error);
     },
   });
 

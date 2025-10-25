@@ -2457,8 +2457,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return block;
       });
       
+      // Fetch Report Data Template for customized findings rendering
+      let reportDataTemplate: { template: any; blocks: any[] } | undefined;
+      if (reportTemplate.reportTypeId) {
+        const templates = await storage.getReportDataTemplates(reportTemplate.reportTypeId);
+        const defaultTemplate = templates.find(t => t.isDefault);
+        if (defaultTemplate) {
+          const templateBlocks = await storage.getReportDataTemplateBlocks(defaultTemplate.id);
+          reportDataTemplate = {
+            template: defaultTemplate,
+            blocks: templateBlocks,
+          };
+        }
+      }
+      
       const { generateReport } = await import('./report-generator.js');
-      const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData);
+      const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData, reportDataTemplate);
       
       // Generate PDF
       const { generatePDF } = await import('./pdf-generator.js');

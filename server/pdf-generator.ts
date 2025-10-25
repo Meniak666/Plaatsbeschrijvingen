@@ -49,7 +49,7 @@ function renderFindingsWithTemplate(
   // Build context
   const context: ReportDataContext = {
     findings,
-    categories: [...new Set(findings.map(f => f.category))],
+    categories: Array.from(new Set(findings.map(f => f.category))),
     statistics: {
       totalCount: findings.length,
       bySeverity: findings.reduce((acc, f) => {
@@ -274,9 +274,11 @@ function generateReportHTML(report: GeneratedReport): string {
               photoUrl: f.photoUrl ? makeAbsoluteUrl(f.photoUrl) : null
             }));
             
-            // Use new rendering system (V1-style fallback)
-            // TODO: Pass report data template when available for customized rendering
-            const renderedFindings = renderFindingsWithTemplate(findingsArray);
+            // Use Report Data Template rendering system (falls back to V1 if no template)
+            const renderedFindings = renderFindingsWithTemplate(
+              findingsArray,
+              report.reportDataTemplate
+            );
             
             let html = '<div class="block-report-data">';
             

@@ -524,7 +524,10 @@ export default function ReportDataTemplateBuilder() {
             </div>
             <ScrollArea className="flex-1">
               <div className="p-4">
-                <PreviewPanel blocks={previewBlocks} />
+                <PreviewPanel 
+                  key={blocks.map(b => `${b.id}-${JSON.stringify(b.settings)}`).join(',')} 
+                  blocks={previewBlocks} 
+                />
               </div>
             </ScrollArea>
           </div>

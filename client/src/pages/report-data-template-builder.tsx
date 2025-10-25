@@ -992,113 +992,230 @@ function SignatureBlockEditor({ settings, onChange }: { settings: any; onChange:
   );
 }
 
-// Preview Panel
+// Sample findings data for realistic preview
+const SAMPLE_FINDINGS = [
+  {
+    id: "1",
+    category: "Safety Equipment",
+    description: "Missing safety signage at construction zone entrance. Warning signs are not visible from 50 meters away.",
+    isPositive: false,
+    severity: "high",
+    photoUrl: "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=400",
+    photoCaption: "Construction zone entrance without signage"
+  },
+  {
+    id: "2",
+    category: "Safety Equipment",
+    description: "Proper PPE equipment available and being used by all workers. Hard hats, safety vests, and boots worn correctly.",
+    isPositive: true,
+    severity: "low",
+    photoUrl: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=400",
+    photoCaption: "Workers wearing proper PPE"
+  },
+  {
+    id: "3",
+    category: "Site Cleanliness",
+    description: "Loose materials and debris scattered across walkways creating tripping hazards.",
+    isPositive: false,
+    severity: "medium",
+  },
+  {
+    id: "4",
+    category: "Site Cleanliness",
+    description: "Work area is well-organized with materials properly stored and labeled.",
+    isPositive: true,
+    severity: "low",
+  },
+];
+
+// Preview Panel - Realistic combined preview like PDF Template Builder
 function PreviewPanel({ blocks }: { blocks: Block[] }) {
+  const sortedBlocks = useMemo(() => 
+    [...blocks].sort((a, b) => a.orderIndex - b.orderIndex),
+    [blocks]
+  );
+
+  // Group findings by category
+  const findingsByCategory = useMemo(() => {
+    const grouped: Record<string, typeof SAMPLE_FINDINGS> = {};
+    SAMPLE_FINDINGS.forEach(finding => {
+      if (!grouped[finding.category]) {
+        grouped[finding.category] = [];
+      }
+      grouped[finding.category].push(finding);
+    });
+    return grouped;
+  }, []);
+
+  // Get block settings
+  const titleSettings = sortedBlocks.find(b => b.type === "titleStyle")?.settings || {};
+  const textBoxSettings = sortedBlocks.find(b => b.type === "textBoxStyle")?.settings || {};
+  const photoSettings = sortedBlocks.find(b => b.type === "photoLayout")?.settings || {};
+  const statsSettings = sortedBlocks.find(b => b.type === "statisticalSummary")?.settings || {};
+  const categorySettings = sortedBlocks.find(b => b.type === "categoryLayout")?.settings || {};
+  const signatureSettings = sortedBlocks.find(b => b.type === "signatureBlock")?.settings || {};
+
+  const violationCount = SAMPLE_FINDINGS.filter(f => !f.isPositive).length;
+  const goodPracticeCount = SAMPLE_FINDINGS.filter(f => f.isPositive).length;
+
+  if (blocks.length === 0) {
+    return (
+      <div className="text-center text-muted-foreground py-12 px-4">
+        <BarChart3 className="h-12 w-12 mx-auto mb-3 opacity-50" />
+        <p className="font-medium">No blocks added yet</p>
+        <p className="text-sm mt-1">Add blocks to see how findings will appear</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="text-sm font-medium">Sample Finding</div>
-      {blocks.map((block) => (
-        <div key={block.id} className="border rounded-md p-3 bg-background">
-          <div className="text-xs text-muted-foreground mb-1">{block.label}</div>
-          <div className="text-sm">
-            {block.type === "titleStyle" && (
+    <div className="space-y-4 bg-white p-6 rounded-md border-2 border-primary/20">
+      <div className="text-xs font-medium text-muted-foreground uppercase mb-4">
+        Live Preview
+      </div>
+
+      {/* Statistical Summary */}
+      {sortedBlocks.some(b => b.type === "statisticalSummary") && (
+        <div className={`flex ${statsSettings.layout === "vertical" ? "flex-col" : "flex-row"} gap-3 p-3 bg-muted/50 rounded`}>
+          {statsSettings.showTotalCount !== false && (
+            <div className="flex items-center gap-2">
+              <span className="font-semibold">{SAMPLE_FINDINGS.length}</span>
+              <span className="text-sm text-muted-foreground">Total Findings</span>
+            </div>
+          )}
+          {statsSettings.showBySeverity !== false && (
+            <div className="flex items-center gap-2">
+              <Badge variant="destructive" className="text-xs">{violationCount} Violations</Badge>
+              <Badge variant="default" className="text-xs bg-green-500">{goodPracticeCount} Good Practices</Badge>
+            </div>
+          )}
+          {statsSettings.showByCategory !== false && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground">{Object.keys(findingsByCategory).length} Categories</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Findings by Category */}
+      {Object.entries(findingsByCategory).map(([category, findings]) => (
+        <div key={category}>
+          {/* Category Title */}
+          {categorySettings.showCategoryTitle !== false && (
+            <div
+              style={{
+                fontSize: titleSettings.fontSize || "18px",
+                fontWeight: titleSettings.fontWeight || "bold",
+                textAlign: titleSettings.textAlign || "center",
+                textDecoration: titleSettings.textDecoration || "underline",
+                color: titleSettings.color || "#000000",
+                marginBottom: titleSettings.marginBottom || "12px",
+              }}
+            >
+              {category}
+            </div>
+          )}
+
+          {/* Findings */}
+          {findings.map((finding) => {
+            const bgColor = finding.isPositive 
+              ? (textBoxSettings.goodPracticeBgColor || "#f0fdf4")
+              : (textBoxSettings.violationBgColor || "#fef2f2");
+
+            return (
               <div
+                key={finding.id}
                 style={{
-                  fontSize: block.settings.fontSize,
-                  fontWeight: block.settings.fontWeight,
-                  textAlign: block.settings.textAlign,
-                  textDecoration: block.settings.textDecoration,
-                  color: block.settings.color,
+                  backgroundColor: bgColor,
+                  borderRadius: textBoxSettings.borderRadius || "4px",
+                  padding: textBoxSettings.padding || "12px",
+                  marginBottom: textBoxSettings.marginBottom || "8px",
+                  position: "relative",
+                  overflow: "hidden",
                 }}
+                className="group"
               >
-                Sample Category Title
-              </div>
-            )}
-            {block.type === "textBoxStyle" && (
-              <div>
-                <div
-                  style={{
-                    backgroundColor: block.settings.violationBgColor,
-                    borderRadius: block.settings.borderRadius,
-                    padding: block.settings.padding,
-                    marginBottom: block.settings.marginBottom,
-                  }}
-                  className="mb-2"
-                >
-                  {block.settings.showIcon && <XCircle className="h-4 w-4 inline-block mr-2 text-red-500" />}
-                  Sample violation finding
-                </div>
-                <div
-                  style={{
-                    backgroundColor: block.settings.goodPracticeBgColor,
-                    borderRadius: block.settings.borderRadius,
-                    padding: block.settings.padding,
-                  }}
-                >
-                  {block.settings.showIcon && <CheckCircle2 className="h-4 w-4 inline-block mr-2 text-green-500" />}
-                  Sample good practice
-                </div>
-              </div>
-            )}
-            {block.type === "photoLayout" && (
-              <div className="flex items-start gap-2">
-                <div
-                  style={{
-                    width: block.settings.width,
-                    borderRadius: block.settings.borderRadius,
-                  }}
-                  className="bg-muted aspect-video flex items-center justify-center"
-                >
-                  <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                </div>
-                {block.settings.showCaption && (
-                  <div className="text-xs text-muted-foreground">Sample photo caption</div>
-                )}
-              </div>
-            )}
-            {block.type === "statisticalSummary" && (
-              <div className={`flex ${block.settings.layout === "vertical" ? "flex-col" : "flex-row"} gap-2`}>
-                {block.settings.showTotalCount && <Badge>Total: 12</Badge>}
-                {block.settings.showBySeverity && <Badge variant="destructive">High: 3</Badge>}
-                {block.settings.showByCategory && <Badge variant="outline">Categories: 4</Badge>}
-              </div>
-            )}
-            {block.type === "categoryLayout" && (
-              <div>
-                {block.settings.showCategoryTitle && (
-                  <div className="font-semibold mb-2">Sample Category</div>
-                )}
-                <div className="text-sm text-muted-foreground">
-                  Findings grouped by {block.settings.displayFormat}
-                </div>
-              </div>
-            )}
-            {block.type === "conditionalSection" && (
-              <div className="text-sm text-muted-foreground">
-                Shown when: {block.settings.condition} = {block.settings.value}
-              </div>
-            )}
-            {block.type === "signatureBlock" && (
-              <div className={`flex ${block.settings.layout === "vertical" ? "flex-col" : "flex-row"} gap-4`}>
-                {(block.settings.fields || []).includes("inspector") && (
-                  <div className="flex-1">
-                    <div className="border-b border-dashed pb-1 mb-1">Signature</div>
-                    <div className="text-xs">Inspector</div>
-                    {block.settings.showDate && <div className="text-xs text-muted-foreground">Date: __/__/____</div>}
+                {/* Photo (if available and photoLayout block exists) */}
+                {finding.photoUrl && sortedBlocks.some(b => b.type === "photoLayout") && (
+                  <div
+                    style={{
+                      float: photoSettings.position === "right" ? "right" : photoSettings.position === "left" ? "left" : "none",
+                      width: photoSettings.width || "180px",
+                      marginLeft: photoSettings.position === "right" ? photoSettings.spacing || "12px" : "0",
+                      marginRight: photoSettings.position === "left" ? photoSettings.spacing || "12px" : "0",
+                      marginBottom: photoSettings.position === "inline" ? photoSettings.spacing || "12px" : "0",
+                      borderRadius: photoSettings.borderRadius || "4px",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <img 
+                      src={finding.photoUrl} 
+                      alt={finding.photoCaption || "Finding photo"} 
+                      className="w-full h-auto"
+                    />
+                    {photoSettings.showCaption !== false && finding.photoCaption && (
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {finding.photoCaption}
+                      </div>
+                    )}
                   </div>
                 )}
-                {(block.settings.fields || []).includes("client") && (
-                  <div className="flex-1">
-                    <div className="border-b border-dashed pb-1 mb-1">Signature</div>
-                    <div className="text-xs">Client</div>
-                    {block.settings.showDate && <div className="text-xs text-muted-foreground">Date: __/__/____</div>}
-                  </div>
+
+                {/* Icon */}
+                {textBoxSettings.showIcon !== false && (
+                  <span className="inline-block mr-2">
+                    {finding.isPositive ? (
+                      <CheckCircle2 className="h-4 w-4 inline text-green-600" />
+                    ) : (
+                      <XCircle className="h-4 w-4 inline text-red-600" />
+                    )}
+                  </span>
                 )}
+
+                {/* Description */}
+                <span className="text-sm">{finding.description}</span>
+                
+                <div style={{ clear: "both" }} />
               </div>
-            )}
-          </div>
+            );
+          })}
         </div>
       ))}
+
+      {/* Signature Block */}
+      {sortedBlocks.some(b => b.type === "signatureBlock") && (
+        <div 
+          className="mt-8 pt-6 border-t"
+          style={{
+            display: "flex",
+            flexDirection: signatureSettings.layout === "vertical" ? "column" : "row",
+            gap: signatureSettings.layout === "vertical" ? "24px" : "32px",
+          }}
+        >
+          {(signatureSettings.fields || ["inspector", "client"]).includes("inspector") && (
+            <div className="flex-1">
+              <div className="border-b border-foreground/30 mb-2 pb-1">
+                ___________________________
+              </div>
+              <div className="text-sm font-medium">Inspector Signature</div>
+              {signatureSettings.showDate !== false && (
+                <div className="text-xs text-muted-foreground mt-1">Date: __________</div>
+              )}
+            </div>
+          )}
+          {(signatureSettings.fields || ["inspector", "client"]).includes("client") && (
+            <div className="flex-1">
+              <div className="border-b border-foreground/30 mb-2 pb-1">
+                ___________________________
+              </div>
+              <div className="text-sm font-medium">Client Signature</div>
+              {signatureSettings.showDate !== false && (
+                <div className="text-xs text-muted-foreground mt-1">Date: __________</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

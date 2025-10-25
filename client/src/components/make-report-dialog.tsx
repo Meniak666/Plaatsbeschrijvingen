@@ -303,18 +303,16 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
         status: "draft" as const,
       };
 
-      const response = await apiRequest("POST", "/api/surveys-v2", surveyData);
-      
-      // Log response for debugging
-      console.log("Survey creation response:", response);
+      const res = await apiRequest("POST", "/api/surveys-v2", surveyData);
+      const survey = await res.json();
       
       // Validate response has required fields
-      if (!response || typeof response !== 'object' || !('id' in response)) {
-        console.error("Invalid survey response - expected object with 'id' field, got:", response);
+      if (!survey || typeof survey !== 'object' || !('id' in survey)) {
+        console.error("Invalid survey response - expected object with 'id' field, got:", survey);
         throw new Error("Invalid survey response from server");
       }
       
-      return response as SurveyV2;
+      return survey as SurveyV2;
     },
     onSuccess: async (survey: SurveyV2) => {
       // Defensive check

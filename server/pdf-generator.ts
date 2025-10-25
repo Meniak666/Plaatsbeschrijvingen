@@ -2,6 +2,7 @@ import puppeteer from 'puppeteer';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { GeneratedReport } from './report-generator.js';
+import { renderReportDataTemplate, renderV1StyleFindings, type ViolationFinding, type ReportDataContext } from './report-data-renderer';
 
 const execAsync = promisify(exec);
 
@@ -22,6 +23,57 @@ function makeAbsoluteUrl(url: string): string {
   const absoluteUrl = url.startsWith('/') ? `${baseUrl}${url}` : `${baseUrl}/${url}`;
   
   return absoluteUrl;
+}
+
+/**
+ * Render findings using Report Data Template system
+ * Falls back to V1-style rendering if no template is provided
+ */
+function renderFindingsWithTemplate(
+  findingsData: any[],
+  reportDataTemplate?: { template: any; blocks: any[] }
+): string {
+  // Convert findings to ViolationFinding format
+  const findings: ViolationFinding[] = findingsData.map((f: any) => ({
+    id: f.id || '',
+    category: f.category || 'Uncategorized',
+    text: f.description || '',
+    severity: (f.severity || 'medium') as 'high' | 'medium' | 'low',
+    sentiment: f.isPositive 
+      ? 'good_practice' 
+      : (f.solution ? 'solution' : 'violation') as 'violation' | 'good_practice' | 'solution' | 'observation',
+    photos: f.photoUrl ? [{ url: f.photoUrl, caption: f.photoCaption }] : [],
+    timestamp: f.timestamp ? new Date(f.timestamp) : undefined,
+  }));
+
+  // Build context
+  const context: ReportDataContext = {
+    findings,
+    categories: [...new Set(findings.map(f => f.category))],
+    statistics: {
+      totalCount: findings.length,
+      bySeverity: findings.reduce((acc, f) => {
+        acc[f.severity] = (acc[f.severity] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>),
+      byCategory: findings.reduce((acc, f) => {
+        acc[f.category] = (acc[f.category] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>),
+    },
+  };
+
+  // If template is provided, use it
+  if (reportDataTemplate) {
+    return renderReportDataTemplate(
+      reportDataTemplate.template,
+      reportDataTemplate.blocks,
+      context
+    );
+  }
+
+  // Fallback to V1-style rendering
+  return renderV1StyleFindings(findings);
 }
 
 /**
@@ -194,7 +246,7 @@ function generateReportHTML(report: GeneratedReport): string {
           const displayFormat = settings.displayFormat || 'sections';
           const categoryFilter = settings.categoryFilter || '';
           
-          // Category Layout - colored backgrounds with photos
+          // Category Layout - use new Report Data Template rendering system
           if (displayFormat === 'categoryLayout') {
             // Parse findingsData if it's a string
             let findingsArray: any[] = [];
@@ -216,15 +268,15 @@ function generateReportHTML(report: GeneratedReport): string {
               return '<div class="block-report-data"><p style="font-size: 12px; color: #666;">No findings available for this category</p></div>';
             }
             
-            // Group findings by category
-            const findingsByCategory: Record<string, any[]> = {};
-            findingsArray.forEach((finding: any) => {
-              const category = finding.category || 'Other';
-              if (!findingsByCategory[category]) {
-                findingsByCategory[category] = [];
-              }
-              findingsByCategory[category].push(finding);
-            });
+            // Convert absolute URLs for photos
+            findingsArray = findingsArray.map((f: any) => ({
+              ...f,
+              photoUrl: f.photoUrl ? makeAbsoluteUrl(f.photoUrl) : null
+            }));
+            
+            // Use new rendering system (V1-style fallback)
+            // TODO: Pass report data template when available for customized rendering
+            const renderedFindings = renderFindingsWithTemplate(findingsArray);
             
             let html = '<div class="block-report-data">';
             
@@ -242,45 +294,7 @@ function generateReportHTML(report: GeneratedReport): string {
               `;
             }
             
-            // Render findings grouped by category
-            Object.keys(findingsByCategory).forEach((category) => {
-              // Category header - bold, centered, underlined
-              html += `
-                <div style="text-align: center; margin: 2rem 0 1rem 0;">
-                  <h2 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">
-                    ${category}
-                  </h2>
-                </div>
-              `;
-              
-              // Render findings for this category
-              findingsByCategory[category].forEach((finding: any) => {
-                const isPositive = finding.isPositive === true;
-                const bgColor = isPositive ? '#f0fdf4' : '#fef2f2';
-                const borderColor = isPositive ? '#86efac' : '#fca5a5';
-                
-                html += `
-                  <div style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
-                    <div style="flex: 1;">
-                      <p style="font-size: 12px; line-height: 1.6; margin: 0 0 0.5rem 0;">
-                        ${finding.description || ''}
-                      </p>
-                      ${finding.solution ? `
-                        <p style="font-size: 12px; line-height: 1.6; color: #2563eb; margin: 0;">
-                          <strong>${surveyLanguage === 'nl' ? 'Oplossing:' : 'Solution:'}</strong> ${finding.solution}
-                        </p>
-                      ` : ''}
-                    </div>
-                    ${finding.photoUrl && settings.includePhotos !== false ? `
-                      <div style="flex-shrink: 0; width: 180px;">
-                        <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
-                      </div>
-                    ` : ''}
-                  </div>
-                `;
-              });
-            });
-            
+            html += renderedFindings;
             html += '</div>';
             return html;
           }

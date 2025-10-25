@@ -39,11 +39,11 @@ interface RendererBlock {
 /**
  * Render Report Data Template to HTML
  */
-export async function renderReportDataTemplate(
+export function renderReportDataTemplate(
   template: ReportDataTemplate,
   blocks: RendererBlock[],
   context: ReportDataContext
-): Promise<string> {
+): string {
   // Sort blocks by orderIndex
   const sortedBlocks = [...blocks].sort((a, b) => a.orderIndex - b.orderIndex);
 
@@ -51,7 +51,7 @@ export async function renderReportDataTemplate(
   const htmlParts: string[] = [];
 
   for (const block of sortedBlocks) {
-    const blockHtml = await renderBlock(block, context);
+    const blockHtml = renderBlock(block, context);
     if (blockHtml) {
       htmlParts.push(blockHtml);
     }
@@ -63,7 +63,7 @@ export async function renderReportDataTemplate(
 /**
  * Render an individual block
  */
-async function renderBlock(block: RendererBlock, context: ReportDataContext): Promise<string> {
+function renderBlock(block: RendererBlock, context: ReportDataContext): string {
   switch (block.type) {
     case "titleStyle":
       return renderTitleStyleBlock(block, context);

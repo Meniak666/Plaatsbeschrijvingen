@@ -75,6 +75,12 @@ export interface GeneratedReport {
   blocks: ProcessedBlock[];
   data: ReportData;
   generatedAt: string;
+  // Report Data Template for customized findings rendering
+  // TODO: Populate this by fetching the default Report Data Template for the report type
+  reportDataTemplate?: {
+    template: any;
+    blocks: any[];
+  };
 }
 
 /**

@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChevronLeft, ChevronRight, Check, Upload, X, Image as ImageIcon, AlertTriangle, CheckCircle2, Edit2, Plus, Trash2, GripVertical, Camera, Search, UserPlus } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto, Contact } from "@shared/schema";
+import type { Project, ReportType, SurveyV2, ReportItem, ReportPhoto, Contact, Client, ReportTemplate } from "@shared/schema";
 
 interface MakeReportDialogProps {
   open: boolean;
@@ -74,6 +74,8 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [contactSearchQuery, setContactSearchQuery] = useState<string>("");
   const [extractingContact, setExtractingContact] = useState<boolean>(false);
   const [contactPhotoPreview, setContactPhotoPreview] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const contactPhotoInputRef = useRef<HTMLInputElement>(null);
 
@@ -115,6 +117,22 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   });
   
   const contacts = contactsResponse?.data || [];
+
+  // Fetch client to get default report template
+  const { data: client } = useQuery<Client>({
+    queryKey: [`/api/clients/${selectedProject?.clientId}`],
+    enabled: !!selectedProject?.clientId && currentStep === "preview",
+  });
+
+  // Fetch report templates for fallback
+  const { data: reportTemplates } = useQuery<ReportTemplate[]>({
+    queryKey: ["/api/report-templates"],
+    enabled: currentStep === "preview",
+  });
+
+  // Get the template ID to use for preview (client default or first matching report type)
+  const previewTemplateId = client?.defaultReportTemplateId || 
+    reportTemplates?.find((t: any) => t.reportTypeId === selectedReportTypeId)?.id;
 
   // Update report items when fetched
   useEffect(() => {
@@ -638,6 +656,10 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
     }));
 
     setUploadedPhotos((prev) => [...prev, ...newPhotos]);
+    
+    // Set upload state
+    setIsUploading(true);
+    setUploadProgress({ current: 0, total: newPhotos.length });
 
     // Upload each photo
     for (let i = 0; i < newPhotos.length; i++) {
@@ -662,6 +684,9 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
               : p
           )
         );
+        
+        // Update progress
+        setUploadProgress((prev) => ({ ...prev, current: i + 1 }));
       } catch (error) {
         console.error("Failed to upload photo:", error);
         setUploadedPhotos((prev) =>
@@ -671,7 +696,11 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
         );
       }
     }
-  }, [uncategorizedItemId]);
+    
+    // Upload complete
+    setIsUploading(false);
+    setUploadProgress({ current: 0, total: 0 });
+  }, [uncategorizedItemId, toast]);
 
   const handleDrop = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
@@ -747,8 +776,8 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   }, [uploadedPhotos, uncategorizedItemId, toast]);
 
   const currentStepIndex = STEPS.findIndex((s) => s.id === currentStep);
-  const canGoBack = currentStepIndex > 0;
-  const canGoNext = currentStepIndex < STEPS.length - 1 && isStepComplete(currentStep);
+  const canGoBack = currentStepIndex > 0 && !isUploading;
+  const canGoNext = currentStepIndex < STEPS.length - 1 && isStepComplete(currentStep) && !isUploading;
 
   function isStepComplete(step: Step): boolean {
     switch (step) {
@@ -766,6 +795,9 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
         return reportItems.length > 0;
       case "contacts":
         // Optional - can proceed even without selecting contacts
+        return true;
+      case "preview":
+        // Preview is always complete - allow navigation to generate/submit step
         return true;
       case "generate":
         // Final step, no next button
@@ -937,6 +969,22 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
                   data-testid="input-file"
                 />
               </div>
+
+              {/* Upload Progress Indicator */}
+              {isUploading && (
+                <div className="border rounded-lg p-4 bg-muted/50">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium">Uploading photos...</span>
+                    <span className="text-sm text-muted-foreground">
+                      {uploadProgress.current} / {uploadProgress.total}
+                    </span>
+                  </div>
+                  <Progress value={(uploadProgress.current / uploadProgress.total) * 100} className="h-2" />
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Please wait while photos are being uploaded. You can continue once upload is complete.
+                  </p>
+                </div>
+              )}
 
               {/* Photo Previews */}
               {uploadedPhotos.length > 0 && (
@@ -1697,132 +1745,61 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
           {currentStep === "preview" && (
             <div className="space-y-4">
               <div className="text-center py-3">
-                <h3 className="text-lg font-medium mb-1">Rapport Voorbeeld</h3>
+                <h3 className="text-lg font-medium mb-1">PDF Rapport Voorbeeld</h3>
                 <p className="text-sm text-muted-foreground">
-                  Controleer de inhoud voordat je het rapport verstuurt
+                  Bekijk hoe het rapport eruit zal zien voordat je het verstuurt
                 </p>
               </div>
               
               {/* Report Header Summary */}
-              <div className="border rounded-lg p-4 space-y-3 bg-card">
+              <div className="border rounded-lg p-3 space-y-2 bg-card">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-medium">Rapport Informatie</h4>
-                  <Badge variant="secondary">{selectedReportType?.displayName}</Badge>
+                  <h4 className="text-sm font-medium">Rapport Informatie</h4>
+                  <Badge variant="secondary" className="text-xs">{selectedReportType?.displayName}</Badge>
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="grid grid-cols-4 gap-2 text-xs">
                   <div>
-                    <span className="text-muted-foreground text-xs">Project</span>
-                    <div className="font-medium">{selectedProject?.name}</div>
+                    <span className="text-muted-foreground">Project</span>
+                    <div className="font-medium truncate">{selectedProject?.name}</div>
                   </div>
                   <div>
-                    <span className="text-muted-foreground text-xs">Datum</span>
+                    <span className="text-muted-foreground">Datum</span>
                     <div className="font-medium">{new Date().toLocaleDateString('nl-NL')}</div>
                   </div>
                   <div>
-                    <span className="text-muted-foreground text-xs">Totaal Foto's</span>
+                    <span className="text-muted-foreground">Foto's</span>
                     <div className="font-medium">{analyzedPhotos.length}</div>
                   </div>
                   <div>
-                    <span className="text-muted-foreground text-xs">Ontvangers</span>
-                    <div className="font-medium">{selectedContacts.length} contact(en)</div>
+                    <span className="text-muted-foreground">Ontvangers</span>
+                    <div className="font-medium">{selectedContacts.length}</div>
                   </div>
                 </div>
               </div>
 
-              {/* Report Items Preview */}
-              <div className="border rounded-lg overflow-hidden">
-                <div className="bg-muted px-4 py-2 border-b">
-                  <h4 className="font-medium text-sm">Rapport Inhoud</h4>
-                </div>
-                <div className="max-h-[400px] overflow-y-auto">
-                  {reportItems.map((item, index) => {
-                    const itemPhotos = analyzedPhotos.filter(p => p.reportItemId === item.id);
-                    if (itemPhotos.length === 0) return null;
-                    
-                    return (
-                      <div key={item.id} className="p-4 border-b last:border-b-0">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Badge variant="outline" className="text-xs">Sectie {index + 1}</Badge>
-                          <h5 className="font-medium text-sm">{item.title}</h5>
-                          <span className="text-xs text-muted-foreground ml-auto">
-                            {itemPhotos.length} foto{itemPhotos.length !== 1 ? "'s" : ""}
-                          </span>
-                        </div>
-                        
-                        <div className="grid grid-cols-4 gap-2">
-                          {itemPhotos.slice(0, 8).map((photo) => (
-                            <div key={photo.id} className="relative aspect-square rounded overflow-hidden border group">
-                              <img
-                                src={photo.url}
-                                alt={photo.caption || ""}
-                                className="w-full h-full object-cover"
-                              />
-                              {renderViolationBadge(photo.aiAnalysis)}
-                            </div>
-                          ))}
-                          {itemPhotos.length > 8 && (
-                            <div className="aspect-square rounded border flex items-center justify-center bg-muted text-xs text-muted-foreground">
-                              +{itemPhotos.length - 8} meer
-                            </div>
-                          )}
-                        </div>
-                        
-                        {/* Show first AI finding as example */}
-                        {itemPhotos.length > 0 && (() => {
-                          const firstPhoto = itemPhotos[0];
-                          const analysis = parseAiAnalysis(firstPhoto.aiAnalysis);
-                          const firstFinding = analysis?.violations?.[0];
-                          
-                          return firstFinding && (
-                            <div className="mt-3 p-2 bg-muted/50 rounded text-xs">
-                              <div className="flex items-center gap-2 mb-1">
-                                <Badge variant="outline" className="text-xs">
-                                  {firstFinding.category}
-                                </Badge>
-                                <span className="text-muted-foreground">
-                                  {firstFinding.isPositive ? "✓ Goede praktijk" : "⚠ Bevinding"}
-                                </span>
-                              </div>
-                              <p className="text-muted-foreground line-clamp-2">
-                                {firstFinding.description}
-                              </p>
-                              {analysis.violations.length > 1 && (
-                                <p className="text-muted-foreground mt-1">
-                                  + {analysis.violations.length - 1} meer bevinding(en)
-                                </p>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Recipients Summary */}
-              {selectedContacts.length > 0 && contacts && (
-                <div className="border rounded-lg p-4 bg-card">
-                  <h4 className="font-medium text-sm mb-3">Ontvangers</h4>
-                  <div className="space-y-2">
-                    {contacts
-                      .filter((c: any) => selectedContacts.includes(c.id))
-                      .slice(0, 3)
-                      .map((contact: any) => (
-                        <div key={contact.id} className="flex items-center gap-2 text-sm">
-                          <CheckCircle2 className="h-4 w-4 text-primary" />
-                          <div className="flex-1">
-                            <span className="font-medium">{contact.name}</span>
-                            <span className="text-muted-foreground ml-2">({contact.email})</span>
-                          </div>
-                        </div>
-                      ))}
-                    {selectedContacts.length > 3 && (
-                      <div className="text-xs text-muted-foreground">
-                        + {selectedContacts.length - 3} meer ontvanger(s)
-                      </div>
-                    )}
+              {/* PDF Preview */}
+              {previewTemplateId && createdSurveyId ? (
+                <div className="border rounded-lg overflow-hidden bg-muted/30">
+                  <div className="bg-muted px-4 py-2 border-b">
+                    <h4 className="font-medium text-sm">PDF Voorbeeld</h4>
                   </div>
+                  <div className="relative w-full" style={{ height: "500px" }}>
+                    <iframe
+                      src={`/api/surveys-v2/${createdSurveyId}/preview-pdf?templateId=${previewTemplateId}`}
+                      className="w-full h-full border-0"
+                      title="PDF Preview"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="border rounded-lg p-8 text-center bg-muted/30">
+                  <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">
+                    Geen PDF template beschikbaar voor preview.
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Configureer een default PDF template voor deze client om een voorbeeld te zien.
+                  </p>
                 </div>
               )}
             </div>

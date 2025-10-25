@@ -2481,6 +2481,89 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Preview PDF report from a V2 mobile survey (inline display)  
+  const previewSurveyPDF = async (req: any, res: any) => {
+    try {
+      // Support both GET (query params) and POST (body)
+      const templateId = req.query.templateId || req.body?.templateId;
+      if (!templateId) {
+        return res.status(400).json({ error: "templateId is required" });
+      }
+      
+      // Fetch survey with related data
+      const survey = await storage.getSurveyV2(req.params.surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      // Fetch related entities
+      const [client, project] = await Promise.all([
+        survey.clientId ? storage.getClient(survey.clientId) : null,
+        survey.projectId ? storage.getProject(survey.projectId) : null,
+      ]);
+      
+      // Fetch contacts for the client
+      const contacts = client
+        ? await storage.getContactsByClient(client.id)
+        : [];
+      
+      // Transform survey data to flat object
+      const { transformSurveyV2DataForReport } = await import('./utils.js');
+      const reportData = transformSurveyV2DataForReport({
+        survey,
+        client: client || undefined,
+        project: project || undefined,
+        contacts,
+      });
+      
+      // Get report template and generate report
+      const reportTemplate = await storage.getReportTemplate(templateId);
+      if (!reportTemplate) {
+        return res.status(404).json({ error: "Report template not found" });
+      }
+      
+      const blocks = await storage.getReportTemplateBlocks(templateId);
+      
+      // Update siteImage blocks to use the global photo URL
+      const updatedBlocks = blocks.map(block => {
+        if (block.type === 'siteImage' && survey.globalPhotoUrl) {
+          return {
+            ...block,
+            settings: {
+              ...(block.settings || {}),
+              imageUrl: survey.globalPhotoUrl,
+            },
+          };
+        }
+        return block;
+      });
+      
+      const { generateReport } = await import('./report-generator.js');
+      const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData);
+      
+      // Generate PDF
+      const { generatePDF } = await import('./pdf-generator.js');
+      const pdfBuffer = await generatePDF(generatedReport);
+      
+      // Set headers for PDF preview (inline, not download)
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'inline');
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error generating survey V2 PDF preview:", error);
+      res.status(500).json({ error: "Failed to generate PDF preview" });
+    }
+  };
+
+  // Support both GET and POST for PDF preview
+  app.get("/api/surveys-v2/:surveyId/preview-pdf", previewSurveyPDF);
+  app.post("/api/surveys-v2/:surveyId/preview-pdf", previewSurveyPDF);
+
   // AI Vision Analysis for Overview Photos (Global + Contractor)
   app.post("/api/ai/analyze-overview", async (req, res) => {
     try {

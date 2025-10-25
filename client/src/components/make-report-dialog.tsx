@@ -337,7 +337,14 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
           type: "uncategorized",
           order: 0,
         };
-        const item = await apiRequest("POST", `/api/surveys-v2/${survey.id}/items`, itemData) as any as ReportItem;
+        const res = await apiRequest("POST", `/api/surveys-v2/${survey.id}/items`, itemData);
+        const item = await res.json() as ReportItem;
+        
+        // Validate item has ID
+        if (!item?.id) {
+          throw new Error("Report item created but missing ID");
+        }
+        
         setUncategorizedItemId(item.id);
         
         setCurrentStep("upload");

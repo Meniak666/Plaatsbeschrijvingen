@@ -332,10 +332,10 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       const item = await res.json();
       return item as ReportItem;
     },
-    onSuccess: (newItem) => {
-      setReportItems((prev) => [...prev, newItem]);
+    onSuccess: async (newItem) => {
       setNewItemTitle("");
-      queryClient.invalidateQueries({ queryKey: [`/api/surveys-v2/${createdSurveyId}/items`] });
+      // Only invalidate - don't manually update state to avoid duplicates
+      await queryClient.invalidateQueries({ queryKey: [`/api/surveys-v2/${createdSurveyId}/items`] });
       toast({
         title: "Section Created",
         description: `Section "${newItem.title}" has been created.`,
@@ -357,11 +357,11 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
       await apiRequest("DELETE", `/api/report-items/${itemId}`);
       return itemId;
     },
-    onSuccess: (deletedItemId) => {
-      setReportItems((prev) => prev.filter((item) => item.id !== deletedItemId));
+    onSuccess: async (deletedItemId) => {
+      // Only invalidate - don't manually update state to avoid race conditions
       // Photos are automatically moved back to Uncategorized by backend
-      queryClient.invalidateQueries({ queryKey: [`/api/surveys-v2/${createdSurveyId}/items`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/report-items/${uncategorizedItemId}/photos`] });
+      await queryClient.invalidateQueries({ queryKey: [`/api/surveys-v2/${createdSurveyId}/items`] });
+      await queryClient.invalidateQueries({ queryKey: [`/api/report-items/${uncategorizedItemId}/photos`] });
       toast({
         title: "Section Deleted",
         description: "Photos have been moved to Uncategorized.",

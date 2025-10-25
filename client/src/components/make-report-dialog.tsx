@@ -343,6 +343,7 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
             await movePhotoMutation.mutateAsync({
               photoId: analyzedPhoto.id,
               targetItemId,
+              isAutoMove: true, // Preserve AI metadata for auto-moves
             });
 
             toast({
@@ -528,9 +529,11 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
 
   // Mutation to move photo between items
   const movePhotoMutation = useMutation({
-    mutationFn: async ({ photoId, targetItemId }: { photoId: string; targetItemId: string }) => {
+    mutationFn: async ({ photoId, targetItemId, isAutoMove = false }: { photoId: string; targetItemId: string; isAutoMove?: boolean }) => {
       const res = await apiRequest("PATCH", `/api/report-photos/${photoId}`, {
         reportItemId: targetItemId,
+        // Clear AI suggestion metadata on manual move (but not on auto-move)
+        ...(isAutoMove ? {} : { metadata: {} }),
       });
       const updatedPhoto = await res.json();
       return updatedPhoto as ReportPhoto;
@@ -556,21 +559,22 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
   // Mutation to move multiple photos at once
   const moveBulkPhotosMutation = useMutation({
     mutationFn: async ({ photoIds, targetItemId }: { photoIds: string[]; targetItemId: string }) => {
-      // Move all photos in parallel
+      // Move all photos in parallel and clear AI metadata (manual bulk move)
       await Promise.all(
         photoIds.map(photoId =>
           apiRequest("PATCH", `/api/report-photos/${photoId}`, {
             reportItemId: targetItemId,
+            metadata: {}, // Clear AI suggestions on manual bulk move
           }).then(res => res.json())
         )
       );
       return { photoIds, targetItemId };
     },
     onSuccess: ({ photoIds, targetItemId }) => {
-      // Update local state
+      // Update local state and clear metadata
       setAnalyzedPhotos((prev) =>
         prev.map((p) => 
-          photoIds.includes(p.id) ? { ...p, reportItemId: targetItemId } : p
+          photoIds.includes(p.id) ? { ...p, reportItemId: targetItemId, metadata: null } : p
         )
       );
       // Clear selection
@@ -2034,6 +2038,24 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                       data-testid={`checkbox-photo-${photo.id}`}
                                     />
                                   </div>
+                                  
+                                  {/* AI Auto-Categorization Badge */}
+                                  {photo.metadata && (photo.metadata as any).suggestedSection && (
+                                    <div className="absolute top-2 right-2 z-10">
+                                      <Badge 
+                                        variant="default" 
+                                        className="bg-green-600 hover:bg-green-700 text-white shadow-lg text-xs"
+                                        title={`AI suggested: ${(photo.metadata as any).suggestedSection}${
+                                          (photo.metadata as any).sectionConfidence 
+                                            ? ` (${Math.round((photo.metadata as any).sectionConfidence * 100)}% confidence)` 
+                                            : ''
+                                        }`}
+                                      >
+                                        <CheckCircle2 className="h-3 w-3 mr-1" />
+                                        AI
+                                      </Badge>
+                                    </div>
+                                  )}
                                   
                                   <div className="aspect-video">
                                     <img

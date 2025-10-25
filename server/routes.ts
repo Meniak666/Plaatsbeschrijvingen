@@ -2573,15 +2573,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { globalImageBase64, contractorImageBase64, language, streetAddress } = req.body;
       
-      if (!globalImageBase64 || !contractorImageBase64) {
-        return res.status(400).json({ error: "Both global and contractor images are required" });
+      if (!globalImageBase64) {
+        return res.status(400).json({ error: "Global image is required" });
       }
       
       const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
       
-      console.log("[AI VISION] Analyzing overview photos (language: " + aiLanguage + ", street: " + (streetAddress || "unknown") + ")");
+      console.log("[AI VISION] Analyzing overview photos (language: " + aiLanguage + ", street: " + (streetAddress || "unknown") + ", hasContractor: " + !!contractorImageBase64 + ")");
       
-      const result = await analyzeOverviewPhotos(globalImageBase64, contractorImageBase64, aiLanguage, streetAddress);
+      const result = await analyzeOverviewPhotos(globalImageBase64, contractorImageBase64 || null, aiLanguage, streetAddress);
       
       console.log("[AI VISION] Overview analysis complete");
       

@@ -979,9 +979,22 @@ export default function ConductSurveyMobileV2() {
         const errorData = await response.json().catch(() => ({}));
         const errorMessage = errorData.error || errorData.message || `Server responded with ${response.status}`;
         const hint = errorData.hint || '';
-        const error: any = new Error(hint ? `${errorMessage}. ${hint}` : errorMessage);
+        const clientName = errorData.clientName || '';
+        
+        // Build detailed error message
+        let fullMessage = errorMessage;
+        if (clientName) {
+          fullMessage = `${clientName}: ${errorMessage}`;
+        }
+        if (hint) {
+          fullMessage += `\n\n${hint}`;
+        }
+        
+        const error: any = new Error(fullMessage);
         error.status = response.status;
         error.isValidation = response.status >= 400 && response.status < 500;
+        error.clientName = clientName;
+        error.hint = hint;
         throw error;
       }
       
@@ -1030,10 +1043,14 @@ export default function ConductSurveyMobileV2() {
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       const isValidationError = error.isValidation === true;
       
+      // Show detailed toast for validation errors, generic message for network errors
       toast({
-        title: isValidationError ? "Validation Error" : "Submission Failed",
-        description: isValidationError ? errorMessage : "Survey saved offline. Will sync when online.",
-        variant: "destructive",
+        title: isValidationError ? "Kan niet synchroniseren" : "Opgeslagen offline",
+        description: isValidationError 
+          ? errorMessage 
+          : "Survey opgeslagen. Wordt gesynchroniseerd wanneer het probleem is opgelost.",
+        variant: isValidationError ? "destructive" : "default",
+        duration: isValidationError ? 10000 : 5000, // Longer duration for validation errors
       });
     }
   }
@@ -1044,31 +1061,35 @@ export default function ConductSurveyMobileV2() {
     contractorPhoto: PhotoData | null,
     streetAddress: string | null
   ) {
-    if (!globalPhoto || !contractorPhoto) return;
+    // Require at least global photo
+    if (!globalPhoto) return;
     
     setOverview(prev => ({ ...prev, analyzing: true }));
     
     try {
-      // Convert both photos to base64
+      // Convert global photo to base64
       const reader1 = new FileReader();
-      const reader2 = new FileReader();
-      
       const base64Global = await new Promise<string>((resolve, reject) => {
         reader1.onloadend = () => resolve((reader1.result as string).split(",")[1]);
         reader1.onerror = reject;
         reader1.readAsDataURL(globalPhoto.blob);
       });
       
-      const base64Contractor = await new Promise<string>((resolve, reject) => {
-        reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
-        reader2.onerror = reject;
-        reader2.readAsDataURL(contractorPhoto.blob);
-      });
+      // Convert contractor photo to base64 if available
+      let base64Contractor: string | undefined;
+      if (contractorPhoto) {
+        const reader2 = new FileReader();
+        base64Contractor = await new Promise<string>((resolve, reject) => {
+          reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
+          reader2.onerror = reject;
+          reader2.readAsDataURL(contractorPhoto.blob);
+        });
+      }
       
-      // Analyze both photos with AI to generate intro text
+      // Analyze photos with AI to generate intro text
       const response = await apiRequest("POST", "/api/ai/analyze-overview", {
         globalImageBase64: base64Global,
-        contractorImageBase64: base64Contractor,
+        contractorImageBase64: base64Contractor, // May be undefined
         language: aiLanguage === 'both' ? 'nl' : aiLanguage,
         streetAddress: streetAddress || undefined,
       });

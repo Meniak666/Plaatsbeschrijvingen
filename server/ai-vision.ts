@@ -1,317 +1,289 @@
 import OpenAI from "openai";
-import { storage } from "./storage";
-import { REPORT_TYPE_SLUGS } from "./report-type-registry";
+import type { IStorage } from "./storage";
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY!,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+// Lazy initialize OpenAI client to avoid crashing on module load
+let openai: OpenAI | null = null;
+
+function getOpenAI(): OpenAI {
+  if (!openai) {
+    openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  }
+  return openai;
+}
 
 export interface SafetyViolation {
   category: string;
-  description: string;
-  severity: "low" | "medium" | "high" | "critical";
-  confidence: number;
-  suggestedText?: string;
-  solution?: string;
+  description: string | { nl: string; fr: string };
+  suggestedText?: string | { nl: string; fr: string };
+  severity?: string;
   isPositive?: boolean;
+  confidence?: number;
 }
 
-export interface ViolationAnalysisResult {
+interface ViolationAnalysisResult {
   violations: SafetyViolation[];
-  summary: string;
-  hasViolations: boolean;
 }
 
-/**
- * Get categories for a specific report type in the requested language
- */
-function getCategoriesForReportType(reportTypeSlug: string, language: 'nl' | 'fr'): Record<string, string> {
-  if (reportTypeSlug === REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY) {
-    return language === 'nl' ? {
-      'Roofing': 'Dakbedekking',
-      'Insulation': 'Isolatie',
-      'Floor Materials': 'Vloermaterialen',
-      'Ceiling': 'Plafond',
-      'Cement Products': 'Cementproducten',
-      'Pipes': 'Leidingen',
-      'Other': 'Overige'
-    } : {
-      'Roofing': 'Couverture',
-      'Insulation': 'Isolation',
-      'Floor Materials': 'Matériaux de Sol',
-      'Ceiling': 'Plafond',
-      'Cement Products': 'Produits en Ciment',
-      'Pipes': 'Tuyaux',
-      'Other': 'Autre'
-    };
-  } else if (reportTypeSlug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION) {
-    return language === 'nl' ? {
-      'Building Materials': 'Bouwmaterialen',
-      'Construction Phase': 'Bouwfase',
-      'Site Conditions': 'Terreincondities',
-      'Structural Elements': 'Structurele Elementen',
-      'Architectural Features': 'Architectonische Kenmerken',
-      'Equipment': 'Gereedschap',
-      'Other': 'Overige'
-    } : {
-      'Building Materials': 'Matériaux de Construction',
-      'Construction Phase': 'Phase de Construction',
-      'Site Conditions': 'Conditions du Site',
-      'Structural Elements': 'Éléments Structurels',
-      'Architectural Features': 'Caractéristiques Architecturales',
-      'Equipment': 'Équipement',
-      'Other': 'Autre'
-    };
-  } else {
-    // Safety Survey (default)
-    return language === 'nl' ? {
-      'PPE': 'Persoonlijke Beschermingsmiddelen',
-      'Fall Hazard': 'Valgevaar',
-      'Trench Safety': 'Sleufveiligheid',
-      'Electrical': 'Elektrische Veiligheid',
-      'Housekeeping': 'Orde en Netheid',
-      'Equipment': 'Gereedschap',
-      'Fire Safety': 'Brandveiligheid',
-      'Other': 'Overige'
-    } : {
-      'PPE': 'Équipements de Protection Individuelle',
-      'Fall Hazard': 'Risque de Chute',
-      'Trench Safety': 'Sécurité des Tranchées',
-      'Electrical': 'Sécurité Électrique',
-      'Housekeeping': 'Ordre et Propreté',
-      'Equipment': 'Équipement',
-      'Fire Safety': 'Sécurité Incendie',
-      'Other': 'Autre'
-    };
-  }
+export const REPORT_TYPE_SLUGS = {
+  SAFETY_SURVEY: 'safety_survey',
+  ASBESTOS_INVENTORY: 'asbestos_inventory',
+  SITE_DESCRIPTION: 'site_description'
+};
+
+type ReportTypeSlug = typeof REPORT_TYPE_SLUGS[keyof typeof REPORT_TYPE_SLUGS];
+
+interface CategoryTranslations {
+  [key: string]: string;
 }
 
-/**
- * Build the AI prompt based on report type
- */
+function getCategoriesForReportType(reportTypeSlug: ReportTypeSlug, language: 'nl' | 'fr'): CategoryTranslations {
+  const categories: Record<ReportTypeSlug, Record<'nl' | 'fr', CategoryTranslations>> = {
+    [REPORT_TYPE_SLUGS.SAFETY_SURVEY]: {
+      nl: {
+        ppe: "Persoonlijke Beschermingsmiddelen (PBM)",
+        falling: "Valgevaar",
+        scaffolding: "Steigers",
+        electricity: "Elektriciteit",
+        hazmat: "Gevaarlijke Stoffen",
+        machinery: "Machines en Gereedschap",
+        housekeeping: "Orde en Netheid",
+        signage: "Signalisatie en Markering"
+      },
+      fr: {
+        ppe: "Équipements de Protection Individuelle (EPI)",
+        falling: "Risque de Chute",
+        scaffolding: "Échafaudages",
+        electricity: "Électricité",
+        hazmat: "Substances Dangereuses",
+        machinery: "Machines et Outils",
+        housekeeping: "Ordre et Propreté",
+        signage: "Signalisation et Marquage"
+      }
+    },
+    [REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY]: {
+      nl: {
+        asbestos_confirmed: "Asbest Bevestigd",
+        asbestos_suspected: "Asbest Verdacht",
+        asbestos_free: "Asbestvrij",
+        ceiling: "Plafond",
+        walls: "Muren",
+        floor: "Vloer",
+        pipes: "Leidingen",
+        roof: "Dak"
+      },
+      fr: {
+        asbestos_confirmed: "Amiante Confirmé",
+        asbestos_suspected: "Amiante Suspecté",
+        asbestos_free: "Sans Amiante",
+        ceiling: "Plafond",
+        walls: "Murs",
+        floor: "Sol",
+        pipes: "Tuyaux",
+        roof: "Toit"
+      }
+    },
+    [REPORT_TYPE_SLUGS.SITE_DESCRIPTION]: {
+      nl: {
+        location: "Locatie en Toegang",
+        surroundings: "Omgeving",
+        infrastructure: "Infrastructuur",
+        traffic: "Verkeer",
+        utilities: "Nutsvoorzieningen",
+        terrain: "Terrein",
+        weather: "Weersomstandigheden",
+        nearby_risks: "Nabijgelegen Risico's"
+      },
+      fr: {
+        location: "Localisation et Accès",
+        surroundings: "Environnement",
+        infrastructure: "Infrastructure",
+        traffic: "Circulation",
+        utilities: "Services Publics",
+        terrain: "Terrain",
+        weather: "Conditions Météorologiques",
+        nearby_risks: "Risques à Proximité"
+      }
+    }
+  };
+
+  return categories[reportTypeSlug][language];
+}
+
 function buildPromptForReportType(
-  reportTypeSlug: string,
+  reportTypeSlug: ReportTypeSlug,
   language: 'nl' | 'fr',
-  subsectionName: string | undefined,
+  subsectionName: string,
   learnedExamplesSection: string,
   translatedCategories: string
 ): string {
   const languageInstructions = language === 'nl' 
-    ? 'Provide all text in Dutch (Nederlands). Use clear, professional terminology.'
-    : 'Provide all text in French (Français). Use clear, professional terminology.';
+    ? 'Provide ALL text output in Dutch (Nederlands). Use clear, professional safety terminology.'
+    : 'Provide ALL text output in French (Français). Use clear, professional safety terminology.';
 
   if (reportTypeSlug === REPORT_TYPE_SLUGS.ASBESTOS_INVENTORY) {
-    return `You are an asbestos detection AI specialized in identifying potentially asbestos-containing materials (ACMs).
+    return `You are an asbestos inspection AI analyzing construction site photos. Your task is to identify potential asbestos-containing materials (ACM) and provide factual observations.
 
-${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
 ${learnedExamplesSection}
 
-ASBESTOS DETECTION FOCUS:
-Analyze the photo for materials that may contain asbestos. Look for:
+Analyze this photo for potential asbestos materials. For each observation, provide:
 
-ROOFING MATERIALS:
-- Corrugated cement sheets (golfplaten/eterniet)
-- Flat cement roof panels
-- Ridge tiles and flashing
-- Shingles manufactured before 2000
+1. **category**: Material category where asbestos might be present
+   - Use ONLY these categories (in ${language}): "${translatedCategories}"
 
-INSULATION:
-- Pipe wrap and lagging
-- Boiler insulation
-- Spray-on insulation
-- Loose-fill insulation
+2. **description**: Factual observation of material (in ${language})
+   - Describe what you see: material type, condition, location
+   - Example (NL): "Golfplaten op het dak, grijze kleur, vermoedelijk asbestzement"
+   - Example (FR): "Plaques ondulées sur le toit, couleur grise, probablement amiante-ciment"
 
-FLOOR MATERIALS:
-- Vinyl floor tiles (especially 9x9 inch or 12x12 inch)
-- Sheet vinyl flooring
-- Adhesives and mastics
-- Backing materials
+3. **isPositive**: Classification
+   - true = Material is CONFIRMED asbestos-free or no asbestos visible
+   - false = Material is CONFIRMED asbestos OR SUSPECTED asbestos
 
-CEILING & WALLS:
-- Ceiling tiles and panels
-- Textured coatings ("popcorn" ceilings)
-- Wall panels and boards
+4. **severity**: Risk level (ONLY for confirmed/suspected asbestos, isPositive=false)
+   - "low" = Material intact, well-maintained, minimal risk
+   - "medium" = Material showing wear, requires monitoring
+   - "high" = Material damaged, friable, requires immediate attention
+   - "critical" = Severe damage, active fiber release, emergency action needed
+   - Omit severity for asbestos-free materials (isPositive=true)
 
-CEMENT PRODUCTS:
-- Cement boards and sheets
-- Cement pipes and conduits
-- Cement cladding
+5. **confidence**: How certain you are (0.0 to 1.0)
+   - 0.9-1.0 = Very confident identification
+   - 0.7-0.9 = Likely, based on typical appearance
+   - 0.5-0.7 = Uncertain, requires professional testing
 
-Compare observed materials with learned examples from past laboratory-confirmed asbestos findings. If materials resemble previously confirmed ACMs, mention this in your analysis.
+CRITICAL RULES:
+- Only flag materials with visible asbestos characteristics (fibrous texture, specific era construction)
+- DO NOT flag modern materials or obviously asbestos-free items
+- When uncertain, use lower confidence scores
+- ${languageInstructions}
+- Subsection context: "${subsectionName}" - focus observations relevant to this area
 
-IMPORTANT: ${languageInstructions}
-
-Return your analysis as a JSON object with this structure:
+Return ONLY a JSON object with this structure:
 {
   "violations": [
     {
-      "category": "${translatedCategories}",
-      "description": "Detailed description (2-4 sentences) in ${language === 'nl' ? 'Dutch' : 'French'} of the observed material, its characteristics (color, texture, age indicators), and why it may contain asbestos. Reference similar materials from learned examples if applicable.",
-      "severity": "low" | "medium" | "high" | "critical",
-      "confidence": 0.0-1.0,
-      "suggestedText": "Brief report text in ${language === 'nl' ? 'Dutch' : 'French'}",
-      "solution": "Recommended action: laboratory testing, safe handling procedures, or removal guidelines (1-2 sentences) in ${language === 'nl' ? 'Dutch' : 'French'}",
-      "isPositive": false
+      "category": "Category in ${language}",
+      "description": "Material description in ${language}",
+      "isPositive": false,
+      "severity": "medium",
+      "confidence": 0.75
     }
-  ],
-  "summary": "Overall summary of potential asbestos findings in ${language === 'nl' ? 'Dutch' : 'French'}",
-  "hasViolations": true/false
-}
-
-CONFIDENCE LEVELS:
-- 0.9-1.0: Material closely matches known ACM characteristics and learned examples
-- 0.7-0.9: Material has typical ACM indicators (age, appearance, type)
-- 0.5-0.7: Material is suspicious but requires expert assessment
-- <0.5: Low suspicion, mention only if other factors suggest ACM presence
-
-Be specific about material characteristics. Only flag materials with clear indicators of potential asbestos content.`;
-
-  } else if (reportTypeSlug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION) {
-    return `You are a construction site documentation AI. Provide objective, factual descriptions of what you observe.
-
-${subsectionName ? `Context: This photo is for the "${subsectionName}" documentation section.` : ""}
-${learnedExamplesSection}
-
-SITE DOCUMENTATION FOCUS:
-Analyze the photo objectively and document:
-
-BUILDING MATERIALS:
-- Primary materials used (brick, concrete, wood, steel, glass)
-- Material condition and quality
-- Notable material combinations
-
-CONSTRUCTION PHASE:
-- Current stage (foundation, framing, finishing, completed)
-- Work in progress
-- Installation methods visible
-
-SITE CONDITIONS:
-- Weather impact (wet, dry, seasonal factors)
-- Soil type and ground conditions
-- Access routes and site layout
-- Surrounding environment
-
-STRUCTURAL ELEMENTS:
-- Framing systems
-- Support structures
-- Foundations and footings
-- Load-bearing elements
-
-ARCHITECTURAL FEATURES:
-- Design elements
-- Building systems (HVAC, electrical, plumbing)
-- Finishing details
-- Unique characteristics
-
-IMPORTANT: ${languageInstructions}
-Be purely descriptive - no safety judgments, no violations. Document what you observe objectively.
-
-Return your analysis as a JSON object with this structure:
-{
-  "violations": [
-    {
-      "category": "${translatedCategories}",
-      "description": "Objective description (2-4 sentences) in ${language === 'nl' ? 'Dutch' : 'French'} of what is observed in the photo - materials, phase, conditions, or features",
-      "severity": "low",
-      "confidence": 0.0-1.0,
-      "suggestedText": "Brief documentation text in ${language === 'nl' ? 'Dutch' : 'French'}",
-      "solution": "Context or additional notes about this observation (1-2 sentences) in ${language === 'nl' ? 'Dutch' : 'French'}",
-      "isPositive": true
-    }
-  ],
-  "summary": "Overall site description summary in ${language === 'nl' ? 'Dutch' : 'French'}",
-  "hasViolations": false
-}
-
-All findings should have isPositive: true (these are observations, not violations). Use severity: "low" for all findings.
-
-DESCRIPTION GUIDELINES:
-- Be factual and precise
-- Include measurements or quantities when visible
-- Note material conditions
-- Describe installation methods
-- Reference learned examples for consistency
-
-Provide comprehensive documentation. All findings are positive observations.`;
-
-  } else {
-    // Safety Survey (default)
-    return `You are a construction safety inspector AI. Analyze this photo for BOTH safety violations AND good safety practices.
-
-${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
-${learnedExamplesSection}
-Look for:
-VIOLATIONS (negative findings):
-- Missing or improper Personal Protective Equipment (PPE): hard hats, safety glasses, gloves, safety boots, high-visibility vests
-- Fall hazards: unguarded edges, missing railings, improper scaffolding
-- Trench safety: depth > 1.2m without reinforcement, improper shoring
-- Electrical hazards: exposed wiring, improper grounding
-- Housekeeping: trip hazards, cluttered walkways, debris
-- Equipment issues: damaged tools, improper storage
-- Fire safety: blocked exits, improper storage of flammable materials
-
-GOOD PRACTICES (positive findings):
-- Proper use of PPE: correctly worn hard hats, safety glasses, gloves, high-visibility vests
-- Well-secured fall protection: proper railings, safety harnesses, edge protection
-- Properly reinforced trenches: adequate shoring, safe depth markers
-- Good housekeeping: clean walkways, organized materials, clear access routes
-- Proper equipment use and storage
-- Clear emergency exits and fire safety compliance
-
-IMPORTANT: ${languageInstructions}
-
-Return your analysis as a JSON object with this structure:
-{
-  "violations": [
-    {
-      "category": "${translatedCategories}",
-      "description": "Detailed, comprehensive description (2-4 sentences) in ${language === 'nl' ? 'Dutch' : 'French'} explaining what is observed, why it matters, and potential consequences",
-      "severity": "low" | "medium" | "high" | "critical",
-      "confidence": 0.0-1.0,
-      "suggestedText": "Brief report text in ${language === 'nl' ? 'Dutch' : 'French'}",
-      "solution": "For violations: specific actionable solution (1-2 sentences). For good practices: explanation of why this is beneficial (1-2 sentences). In ${language === 'nl' ? 'Dutch' : 'French'}",
-      "isPositive": true/false (true for good practices, false for violations)
-    }
-  ],
-  "summary": "Overall summary in ${language === 'nl' ? 'Dutch' : 'French'}",
-  "hasViolations": true/false
-}
-
-Include BOTH positive and negative findings. 
-
-DESCRIPTION GUIDELINES:
-- Make descriptions substantial (2-4 sentences) that explain: what you observe, why it matters, and potential consequences
-- For violations: explain the risk, who is affected, and under what conditions the hazard could cause harm
-- For good practices: explain what is being done correctly and the safety benefits
-
-SOLUTION/EXPLANATION GUIDELINES:
-- For VIOLATIONS: provide a specific, actionable solution (1-2 sentences). Example: "Install guardrails at least 1.1m high along the entire edge perimeter. Ensure handrails can support 900N horizontal force per regulations."
-- For GOOD PRACTICES: explain why this practice is beneficial (1-2 sentences). Example: "This prevents debris from falling onto workers below and maintains clear evacuation routes in case of emergency."
-
-IMPORTANT - TEXT VARIATION: Vary your wording each time while keeping the same professional tone. Use different sentence structures, synonyms, and phrasings to make each report unique and dynamic. Keep category titles consistent but vary descriptions and suggested text significantly. Examples:
-- Instead of always saying "Worker is wearing...", alternate with "Individual has on...", "Person is equipped with...", "Operator utilizes..."
-- Vary severity language: "potential hazard", "safety concern", "risk factor", "danger present"
-- Mix description styles: direct observations, contextual descriptions, detailed explanations
-
-Be specific and detailed. Only flag clear findings with high confidence.`;
+  ]
+}`;
   }
+
+  if (reportTypeSlug === REPORT_TYPE_SLUGS.SITE_DESCRIPTION) {
+    return `You are a construction site documentation AI analyzing photos. Your task is to provide factual observations about the site environment, infrastructure, and conditions.
+
+${learnedExamplesSection}
+
+Analyze this photo and document site characteristics. For each observation, provide:
+
+1. **category**: Aspect of the site being documented
+   - Use ONLY these categories (in ${language}): "${translatedCategories}"
+
+2. **description**: Factual observation (in ${language})
+   - Describe what you see: features, conditions, infrastructure
+   - Example (NL): "Toegangsweg is een smalle straat met eenrichtingsverkeer"
+   - Example (FR): "La voie d'accès est une rue étroite à sens unique"
+
+3. **isPositive**: Nature of observation
+   - true = Positive feature or favorable condition
+   - false = Challenge, limitation, or concern to note
+
+4. **confidence**: How certain you are (0.0 to 1.0)
+
+CRITICAL RULES:
+- Focus on objective, observable facts about the site
+- Document both favorable and challenging conditions
+- ${languageInstructions}
+- Subsection context: "${subsectionName}" - focus observations relevant to this area
+
+Return ONLY a JSON object with this structure:
+{
+  "violations": [
+    {
+      "category": "Category in ${language}",
+      "description": "Site description in ${language}",
+      "isPositive": true,
+      "confidence": 0.9
+    }
+  ]
+}`;
+  }
+
+  // Default: Safety Survey
+  return `You are a construction safety inspector AI analyzing site photos. Your task is to identify safety violations and good safety practices.
+
+${learnedExamplesSection}
+
+Analyze this photo for safety observations. For each finding, provide:
+
+1. **category**: Safety domain
+   - Use ONLY these categories (in ${language}): "${translatedCategories}"
+
+2. **description**: What you observe (in ${language})
+   - For violations: Describe the unsafe condition
+   - For good practices: Describe the safe condition
+   - Example violation (NL): "Werknemer draagt geen helm in de bouwzone"
+   - Example good practice (NL): "Werknemer draagt volledige PBM inclusief veiligheidshelm en harnas"
+
+3. **suggestedText**: Recommendation or acknowledgment (in ${language})
+   - For violations: How to fix it
+   - For good practices: Brief acknowledgment
+   - Example violation (NL): "Zorg ervoor dat alle werknemers verplicht een veiligheidshelm dragen"
+   - Example good practice (NL): "Veiligheidsprocedure wordt correct gevolgd"
+
+4. **isPositive**: Type of finding
+   - true = GOOD PRACTICE (safe condition, proper equipment)
+   - false = VIOLATION (unsafe condition, missing protection)
+
+5. **severity**: Danger level (ONLY for violations, isPositive=false)
+   - "low" = Minor issue, low risk
+   - "medium" = Moderate risk, should be addressed soon
+   - "high" = Serious risk, requires immediate attention
+   - "critical" = Life-threatening, stop work immediately
+   - Omit severity for good practices (isPositive=true)
+
+6. **confidence**: How certain you are (0.0 to 1.0)
+
+CRITICAL RULES:
+- Only flag clear safety issues or exemplary practices
+- ${languageInstructions}
+- Avoid generic observations
+- Be specific about what makes something safe or unsafe
+- Subsection context: "${subsectionName}" - focus on relevant safety aspects
+
+IMPORTANT - TEXT VARIATION: Vary your wording while keeping professional tone. Use different sentence structures and synonyms. Do not always use the same phrasing.
+
+Return ONLY a JSON object with this structure:
+{
+  "violations": [
+    {
+      "category": "Category in ${language}",
+      "description": "What you observe in ${language}",
+      "suggestedText": "Recommendation in ${language}",
+      "isPositive": false,
+      "severity": "high",
+      "confidence": 0.85
+    }
+  ]
+}`;
 }
 
 export async function analyzeSafetyPhoto(
   imageBase64: string,
   reportTypeId: string,
-  subsectionName?: string,
-  language: 'nl' | 'fr' = 'nl'
+  subsectionName: string,
+  language: 'nl' | 'fr' = 'nl',
+  storage: IStorage
 ): Promise<ViolationAnalysisResult> {
   try {
-    // Fetch the report type to get its slug
     const reportType = await storage.getReportType(reportTypeId);
     if (!reportType) {
-      throw new Error(`Report type not found: ${reportTypeId}`);
+      throw new Error(`Report type ${reportTypeId} not found`);
     }
 
-    // Fetch AI training examples filtered by report type and language
     const trainingExamples = await storage.getAiTraining({ 
       reportTypeId,
       language, 
@@ -349,7 +321,7 @@ Use these learned examples as reference points when analyzing the current photo.
       translatedCategories
     );
 
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAI().chat.completions.create({
       model: "gpt-4o",
       messages: [
         {
@@ -371,10 +343,26 @@ Use these learned examples as reference points when analyzing the current photo.
 
     const content = response.choices[0]?.message?.content;
     if (!content) {
+      console.error("[AI VISION] No response content from OpenAI");
       throw new Error("No response from AI");
     }
 
-    const result = JSON.parse(content) as ViolationAnalysisResult;
+    // Validate content is not empty/whitespace
+    if (!content.trim()) {
+      console.error("[AI VISION] Empty response content from OpenAI");
+      throw new Error("Empty response from AI");
+    }
+
+    // Try to parse JSON with better error handling
+    let result: ViolationAnalysisResult;
+    try {
+      result = JSON.parse(content) as ViolationAnalysisResult;
+    } catch (parseError) {
+      console.error("[AI VISION] JSON parse error. Raw content:", content);
+      console.error("[AI VISION] Parse error details:", parseError);
+      throw new Error(`Failed to parse AI response: ${parseError instanceof Error ? parseError.message : 'Unknown parse error'}`);
+    }
+
     return result;
   } catch (error) {
     console.error("[AI VISION] Error analyzing photo:", error);
@@ -422,27 +410,26 @@ Keep the same category but completely rewrite the description and suggestedText 
 
 IMPORTANT - TEXT VARIATION: Vary your wording while keeping professional tone. Use different sentence structures and synonyms.
 
-Return your transformed finding as a JSON object:
+Return your analysis as a JSON object with this structure:
 {
   "category": "${category}",
-  "description": "Completely rewritten comprehensive description (2-4 sentences) reflecting opposite condition in ${language === 'nl' ? 'Dutch' : 'French'}",
-  "severity": "low" | "medium" | "high" | "critical",
-  "confidence": 0.8,
-  "suggestedText": "Brief report text in ${language === 'nl' ? 'Dutch' : 'French'}",
-  "solution": "${!currentIsPositive ? 'Explanation of why this good practice is beneficial (1-2 sentences)' : 'Specific actionable solution to fix this violation (1-2 sentences)'}",
-  "isPositive": ${!currentIsPositive}
+  "description": "Inverted description in ${language}",
+  "suggestedText": "Inverted recommendation in ${language}",
+  "severity": "${currentIsPositive ? 'medium' : 'low'}",
+  "isPositive": ${!currentIsPositive},
+  "confidence": 0.95
 }`;
 
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAI().chat.completions.create({
       model: "gpt-4o",
       messages: [
         {
           role: "user",
-          content: [{ type: "text", text: prompt }],
+          content: prompt,
         },
       ],
       response_format: { type: "json_object" },
-      max_tokens: 600,
+      max_tokens: 500,
     });
 
     const content = response.choices[0]?.message?.content;
@@ -453,7 +440,7 @@ Return your transformed finding as a JSON object:
     const result = JSON.parse(content) as SafetyViolation;
     return result;
   } catch (error) {
-    console.error("[AI VISION] Error transforming finding sentiment:", error);
+    console.error("[AI VISION] Error transforming sentiment:", error);
     throw error;
   }
 }
@@ -466,55 +453,34 @@ export interface ExtractedContact {
   role: string | null;
 }
 
-/**
- * Extract contact information from business card or vehicle photo
- */
-export async function extractContactFromPhoto(
-  imageBase64: string
-): Promise<ExtractedContact> {
+export async function extractContactFromPhoto(imageBase64: string): Promise<ExtractedContact> {
   try {
-    const prompt = `You are a contact information extraction AI. Analyze this photo which could be:
-1. A business card (visitekaartje)
-2. A company vehicle with contact information on the side
-3. A company sign or poster with contact details
+    const prompt = `You are an AI that extracts contact information from business cards or vehicle photos.
 
-Extract ALL visible contact information and return it in a structured format.
+Analyze this image and extract ALL visible contact information. Look for:
+- Person name (if visible on a business card)
+- Company/business name (on vehicles, business cards, or signage)
+- Email address
+- Phone number (including country code if visible, otherwise assume +32 for Belgium)
+- Job title/role (if visible)
 
-EXTRACTION RULES:
-- Name: Extract person name from business card, or company representative name if visible
-- Email: Extract email address if present
-- Phone: Extract phone number(s) - include country code if visible, otherwise add +32 (Belgium) or +31 (Netherlands) prefix
-- Company: Extract company/business name
-- Role: Extract job title or role if visible
+IMPORTANT RULES:
+- Extract information EXACTLY as written, preserving formatting and capitalization
+- For phone numbers: include country code if visible, otherwise add +32
+- If a field is not visible or cannot be determined, use null
+- Company name can come from vehicle branding, business card, or signage
+- Be thorough - check all visible text in the image
 
-PHONE NUMBER FORMATTING:
-- Clean up phone numbers: remove spaces, dots, slashes
-- Add country code if missing: +32 for Belgium, +31 for Netherlands
-- Examples: 
-  - "0475 12 34 56" → "+32475123456"
-  - "06 12 34 56 78" → "+31612345678"
-  - "+32 2 123 45 67" → "+3221234567"
-
-IMPORTANT: Be thorough - extract all information you can see clearly. If a field is not visible or unclear, set it to null.
-
-Return your extraction as a JSON object with this structure:
+Return your analysis as a JSON object with this structure:
 {
   "name": "Full Name or null",
   "email": "email@example.com or null",
-  "phone": "+32475123456 or null",
+  "phone": "+32123456789 or null",
   "company": "Company Name or null",
   "role": "Job Title or null"
 }
 
-Examples of good extractions:
-{
-  "name": "Jan Janssens",
-  "email": "jan@company.be",
-  "phone": "+32475123456",
-  "company": "ABC Bouwwerken",
-  "role": "Project Manager"
-}
-
+Example output:
 {
   "name": null,
   "email": "info@transportbv.nl",
@@ -523,7 +489,7 @@ Examples of good extractions:
   "role": null
 }`;
 
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAI().chat.completions.create({
       model: "gpt-4o",
       messages: [
         {
@@ -558,7 +524,7 @@ Examples of good extractions:
 
 export async function analyzeOverviewPhotos(
   globalImageBase64: string,
-  contractorImageBase64: string,
+  contractorImageBase64: string | null,
   language: 'nl' | 'fr' = 'nl',
   streetAddress?: string
 ): Promise<OverviewAnalysisResult> {
@@ -567,7 +533,10 @@ export async function analyzeOverviewPhotos(
       ? `- The street address where photos were taken: ${streetAddress}` 
       : '- The street/location (if visible on signage or in the photos)';
     
-    const prompt = `You are a construction safety inspector AI. Analyze these two photos to generate an introduction for a safety report:
+    const hasContractor = !!contractorImageBase64;
+    
+    const prompt = hasContractor
+      ? `You are a construction safety inspector AI. Analyze these two photos to generate an introduction for a safety report:
 
 1. Global site photo - shows the overall construction site
 2. Contractor name board photo - shows the contractor's identification sign
@@ -578,7 +547,7 @@ Generate a concise, factual introduction text that includes:
 - The type of work being performed (inferred from the site photo)
 ${streetInfo}
 
-IMPORTANT: Be neutral and factual. Simply state who the contractor is and what they do. Do NOT praise, applaud, or compliment the contractor. Keep it professional and straightforward.
+IMPORTANT: Be neutral and factual. Simply state who the contractor is and what they do. DO NOT praise, applaud, or compliment the contractor. Keep it professional and straightforward.
 
 ${streetAddress ? `The street address is: ${streetAddress}. Make sure to include this in the introduction.` : ''}
 
@@ -600,40 +569,73 @@ IMPORTANT - TEXT VARIATION: Vary your sentence structure and phrasing each time 
 - "Contractor X performs work..." OR "X carries out operations..." OR "Company X is conducting work..."
 Keep the facts the same but vary how you present them to make each report feel unique.
 
-Be concise and vary the sentence structure. Use neutral, professional inspection language.`;
+Be concise and vary the sentence structure. Use neutral, professional inspection language.`
+      : `You are a construction safety inspector AI. Analyze this photo to generate an introduction for a safety report:
 
-    const response = await openai.chat.completions.create({
+1. Global site photo - shows the overall construction site
+
+Generate a concise, factual introduction text that describes:
+- The type of construction/work site (e.g., road work, building construction, renovation)
+- The type of work being performed (inferred from the site photo)
+- Notable features or activities visible at the site
+${streetInfo}
+
+IMPORTANT: Be neutral and factual. Describe what you see without embellishment. Keep it professional and straightforward.
+
+${streetAddress ? `The street address is: ${streetAddress}. Make sure to include this in the introduction.` : ''}
+
+Provide the introduction in BOTH Dutch (nl) and French (fr).
+
+Return your analysis as a JSON object with this structure:
+{
+  "introText": {
+    "nl": "Factual site description in Dutch: work type, activities, street location",
+    "fr": "Factual site description in French: work type, activities, street location"
+  }
+}
+
+Example: "Wegenwerken worden uitgevoerd in de Wetstraat 123, Brussel. Het werk omvat straatbekisting en asfaltering."
+
+Be concise and use neutral, professional inspection language.`;
+
+    // Build content array - conditionally include contractor photo
+    const content: any[] = [
+      { type: "text", text: prompt },
+      {
+        type: "image_url",
+        image_url: {
+          url: `data:image/jpeg;base64,${globalImageBase64}`,
+        },
+      },
+    ];
+
+    if (hasContractor) {
+      content.push({
+        type: "image_url",
+        image_url: {
+          url: `data:image/jpeg;base64,${contractorImageBase64}`,
+        },
+      });
+    }
+
+    const response = await getOpenAI().chat.completions.create({
       model: "gpt-4o",
       messages: [
         {
           role: "user",
-          content: [
-            { type: "text", text: prompt },
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:image/jpeg;base64,${globalImageBase64}`,
-              },
-            },
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:image/jpeg;base64,${contractorImageBase64}`,
-              },
-            },
-          ],
+          content: content as any,
         },
       ],
       response_format: { type: "json_object" },
       max_tokens: 500,
     });
 
-    const content = response.choices[0]?.message?.content;
-    if (!content) {
+    const responseContent = response.choices[0]?.message?.content;
+    if (!responseContent) {
       throw new Error("No response from AI");
     }
 
-    const result = JSON.parse(content) as OverviewAnalysisResult;
+    const result = JSON.parse(responseContent) as OverviewAnalysisResult;
     return result;
   } catch (error) {
     console.error("[AI VISION] Error analyzing overview photos:", error);

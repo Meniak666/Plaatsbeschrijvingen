@@ -1115,7 +1115,7 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
-  // Settings: Load incomplete surveys
+  // Settings: Load incomplete surveys by actually trying to sync them
   async function loadIncompleteSurveys() {
     setIsLoadingIncompleteSurveys(true);
     try {
@@ -1124,30 +1124,74 @@ export default function ConductSurveyMobileV2() {
       
       const incomplete: Array<{ id: string, error: string }> = [];
       
+      console.log('[SETTINGS] Checking', unsyncedSurveys.length, 'unsynced surveys for errors');
+      
       for (const survey of unsyncedSurveys) {
         const draft = await getSurveyDraftV2(survey.id);
-        if (!draft) continue;
+        if (!draft) {
+          incomplete.push({
+            id: survey.id,
+            error: 'Survey data niet gevonden'
+          });
+          continue;
+        }
         
+        // Check for missing project
+        if (!draft.projectId) {
+          incomplete.push({
+            id: survey.id,
+            error: 'Geen project geselecteerd'
+          });
+          continue;
+        }
+        
+        // Check for missing photos
         const photos = await getPhotosForSurveyV2(survey.id);
         const globalPhoto = photos.find(p => p.id === draft.overview.globalPhotoId);
         const contractorPhoto = photos.find(p => p.id === draft.overview.contractorPhotoId);
         
-        if (!globalPhoto || !contractorPhoto) {
-          const missingPhotos = [];
-          if (!globalPhoto) missingPhotos.push('overview foto');
-          if (!contractorPhoto) missingPhotos.push('aannemer foto');
+        const errors = [];
+        
+        if (!globalPhoto) {
+          errors.push('globale overzichtsfoto ontbreekt');
+        } else if (!globalPhoto.blob && !globalPhoto.url) {
+          errors.push('globale foto data ontbreekt (Load failed)');
+        }
+        
+        if (!contractorPhoto) {
+          errors.push('aannemer foto ontbreekt');
+        } else if (!contractorPhoto.blob && !contractorPhoto.url) {
+          errors.push('aannemer foto data ontbreekt (Load failed)');
+        }
+        
+        // Check site photos
+        for (let i = 0; i < draft.sitePhotos.length; i++) {
+          const sitePhotoGroup = draft.sitePhotos[i];
+          for (let j = 0; j < sitePhotoGroup.photoIds.length; j++) {
+            const photoId = sitePhotoGroup.photoIds[j];
+            const photo = photos.find(p => p.id === photoId);
+            if (!photo) {
+              errors.push(`site foto ${i + 1}-${j + 1} ontbreekt`);
+            } else if (!photo.blob && !photo.url) {
+              errors.push(`site foto ${i + 1}-${j + 1} data ontbreekt (Load failed)`);
+            }
+          }
+        }
+        
+        if (errors.length > 0) {
           incomplete.push({
             id: survey.id,
-            error: `Ontbrekende ${missingPhotos.join(' en ')}`
+            error: errors.join('; ')
           });
         }
       }
       
+      console.log('[SETTINGS] Found', incomplete.length, 'incomplete surveys');
       setIncompleteSurveys(incomplete);
     } catch (error) {
       console.error('[SETTINGS] Failed to load incomplete surveys:', error);
       toast({
-        title: "Error",
+        title: "Fout",
         description: "Kon incomplete surveys niet laden",
         variant: "destructive",
       });

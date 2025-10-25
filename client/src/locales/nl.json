@@ -19,6 +19,7 @@
     "emailTemplates": "E-mailsjablonen",
     "documentTemplates": "Documentsjablonen",
     "reportTemplates": "PDF-rapportsjablonen",
+    "reportDataTemplates": "Rapportdata-sjablonen",
     "settings": "Instellingen"
   },
   "common": {

@@ -19,6 +19,7 @@
     "emailTemplates": "Modèles d'e-mail",
     "documentTemplates": "Modèles de document",
     "reportTemplates": "Modèles de rapport PDF",
+    "reportDataTemplates": "Modèles de données de rapport",
     "settings": "Paramètres"
   },
   "common": {

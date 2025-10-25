@@ -19,6 +19,7 @@
     "emailTemplates": "Email Templates",
     "documentTemplates": "Document Templates",
     "reportTemplates": "PDF Report Templates",
+    "reportDataTemplates": "Report Data Templates",
     "settings": "Settings"
   },
   "common": {

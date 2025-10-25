@@ -1714,10 +1714,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("[AI VISION] Analyzing photo", subsectionName ? `for ${subsectionName}` : "", `(reportType: ${reportTypeId}, language: ${aiLanguage})`);
       
-      const result = await analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage);
+      const result = await analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage, storage);
       
       console.log("[AI VISION] Analysis complete:", {
-        hasViolations: result.hasViolations,
         violationCount: result.violations.length,
         language: aiLanguage
       });

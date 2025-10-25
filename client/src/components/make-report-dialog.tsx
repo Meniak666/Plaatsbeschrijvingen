@@ -66,10 +66,12 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
   const [editingFindings, setEditingFindings] = useState<Map<string, Map<number, Partial<SafetyFinding>>>>(new Map());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { data: projects, isLoading: projectsLoading } = useQuery<Project[]>({
+  const { data: projectsResponse, isLoading: projectsLoading } = useQuery<{ data: Project[], total: number }>({
     queryKey: ["/api/projects"],
     enabled: open,
   });
+
+  const projects = projectsResponse?.data;
 
   const { data: reportTypes } = useQuery<ReportType[]>({
     queryKey: ["/api/report-types"],

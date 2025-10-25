@@ -380,7 +380,26 @@ export function MakeReportDialog({ open, onOpenChange }: MakeReportDialogProps) 
 
   // Photo upload handlers
   const handleFilesSelected = useCallback(async (files: FileList | null) => {
-    if (!files || !uncategorizedItemId) return;
+    console.log("handleFilesSelected called", { 
+      filesCount: files?.length, 
+      uncategorizedItemId,
+      hasFiles: !!files 
+    });
+    
+    if (!files || files.length === 0) {
+      console.log("No files selected");
+      return;
+    }
+    
+    if (!uncategorizedItemId) {
+      console.error("Cannot upload: uncategorizedItemId is missing!", uncategorizedItemId);
+      toast({
+        title: "Error",
+        description: "Photo container not initialized. Please try creating a new report.",
+        variant: "destructive",
+      });
+      return;
+    }
 
     const newPhotos: UploadedPhoto[] = Array.from(files).map((file) => ({
       file,

@@ -376,7 +376,61 @@ function renderFindingsDisplayBlock(block: RendererBlock, context: ReportDataCon
   const violationBgColor = settings.violationBgColor || "#fee2e2";
   const goodPracticeBgColor = settings.goodPracticeBgColor || "#dcfce7";
 
-  if (displayMode === "photoGallery") {
+  if (displayMode === "stackedPhotos") {
+    // Stacked Photos Mode - Flexible vertical layout with title above photo
+    // Fully configurable: title styling, photo size, spacing, borders, backgrounds
+    const titleFontSize = settings.titleFontSize || "16px";
+    const titleFontWeight = settings.titleFontWeight || "bold";
+    const titleAlign = settings.titleAlign || "center";
+    const titleMarginBottom = settings.titleMarginBottom || "12px";
+    const photoMaxWidth = settings.photoMaxWidth || "400px";
+    const photoAlign = settings.photoAlign || "center";
+    const itemSpacing = settings.itemSpacing || "24px";
+    const showBackground = settings.showBackground !== false;
+    const backgroundColor = settings.backgroundColor || "transparent";
+    const showBorder = settings.showBorder === true;
+    const borderColor = settings.borderColor || "#e5e7eb";
+    const descriptionFontSize = settings.descriptionFontSize || "12px";
+    const showDescription = settings.showDescription !== false;
+    
+    const htmlParts: string[] = [];
+
+    for (const finding of context.findings) {
+      if (!finding.photos || finding.photos.length === 0) continue;
+
+      const containerStyle = `
+        margin-bottom: ${itemSpacing};
+        ${showBackground ? `background-color: ${backgroundColor};` : ''}
+        ${showBorder ? `border: 1px solid ${borderColor};` : ''}
+        ${showBackground || showBorder ? `padding: ${padding}; border-radius: ${borderRadius};` : ''}
+      `.trim();
+
+      for (const photo of finding.photos) {
+        htmlParts.push(`
+          <div style="${containerStyle}">
+            <div style="text-align: ${titleAlign}; font-size: ${titleFontSize}; font-weight: ${titleFontWeight}; margin-bottom: ${titleMarginBottom};">
+              ${finding.category}
+            </div>
+            <div style="text-align: ${photoAlign};">
+              <img src="${photo.url}" alt="${finding.category}" style="max-width: ${photoMaxWidth}; width: 100%; height: auto; display: inline-block; border-radius: ${borderRadius};" />
+            </div>
+            ${showDescription && finding.text ? `
+              <div style="text-align: ${titleAlign}; font-size: ${descriptionFontSize}; margin-top: 8px; color: #6b7280;">
+                ${finding.text}
+              </div>
+            ` : ''}
+            ${showPhotoCaption && photo.caption ? `
+              <div style="text-align: ${titleAlign}; font-size: ${descriptionFontSize}; margin-top: 4px; color: #9ca3af; font-style: italic;">
+                ${photo.caption}
+              </div>
+            ` : ''}
+          </div>
+        `);
+      }
+    }
+
+    return htmlParts.join("\n");
+  } else if (displayMode === "photoGallery") {
     // Photo Gallery Mode - Only show photos in a grid with category titles
     const htmlParts: string[] = [];
 

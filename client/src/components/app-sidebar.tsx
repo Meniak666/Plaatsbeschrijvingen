@@ -97,6 +97,12 @@ const menuItems = [
 
 const templateItems = [
   {
+    titleKey: "nav.surveyTemplates",
+    url: "/survey-templates",
+    icon: ClipboardList,
+    testId: "survey-templates",
+  },
+  {
     titleKey: "nav.emailTemplates",
     url: "/email-templates",
     icon: FileText,

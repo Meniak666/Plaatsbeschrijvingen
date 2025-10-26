@@ -79,6 +79,8 @@ function renderBlock(block: RendererBlock, context: ReportDataContext): string {
       return renderConditionalSectionBlock(block, context);
     case "signatureBlock":
       return renderSignatureBlock(block, context);
+    case "findingsDisplay":
+      return renderFindingsDisplayBlock(block, context);
     default:
       return "";
   }
@@ -356,6 +358,96 @@ function renderSignatureBlock(block: RendererBlock, context: ReportDataContext):
   }
 
   return `<div style="${containerStyle}">${htmlParts.join("\n")}</div>`;
+}
+
+/**
+ * Render Findings Display Block
+ * Unified block for displaying findings in different formats (Photo Gallery / Full Details)
+ */
+function renderFindingsDisplayBlock(block: RendererBlock, context: ReportDataContext): string {
+  const settings = block.settings || {};
+  const displayMode = settings.displayMode || "photoGallery";
+  const photoWidth = settings.photoWidth || "180px";
+  const photoSpacing = settings.photoSpacing || "12px";
+  const borderRadius = settings.borderRadius || "8px";
+  const padding = settings.padding || "16px";
+  const showPhotoCaption = settings.showPhotoCaption !== false;
+  const showIcons = settings.showIcons !== false;
+  const violationBgColor = settings.violationBgColor || "#fee2e2";
+  const goodPracticeBgColor = settings.goodPracticeBgColor || "#dcfce7";
+
+  if (displayMode === "photoGallery") {
+    // Photo Gallery Mode - Only show photos in a grid with category titles
+    const htmlParts: string[] = [];
+
+    for (const finding of context.findings) {
+      if (!finding.photos || finding.photos.length === 0) continue;
+
+      for (const photo of finding.photos) {
+        htmlParts.push(`
+          <div style="display: inline-block; width: ${photoWidth}; margin-right: ${photoSpacing}; margin-bottom: ${photoSpacing}; vertical-align: top;">
+            <div style="border-radius: ${borderRadius}; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
+              <img src="${photo.url}" alt="${finding.category}" style="width: 100%; height: auto; display: block;" />
+            </div>
+            <div style="padding: 8px 4px; text-align: center;">
+              <div style="font-weight: 600; font-size: 13px; color: #1f2937; margin-bottom: 2px;">
+                ${finding.category}
+              </div>
+              ${showPhotoCaption && photo.caption ? `
+                <div style="font-size: 11px; color: #6b7280;">
+                  ${photo.caption}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `);
+      }
+    }
+
+    return `<div style="text-align: left;">${htmlParts.join("\n")}</div>`;
+  } else {
+    // Full Details Mode - Show photos with descriptions and AI analysis
+    const htmlParts: string[] = [];
+
+    for (const finding of context.findings) {
+      let bgColor = violationBgColor;
+      let icon = "✗";
+      let iconColor = "#ef4444";
+
+      if (finding.sentiment === "good_practice") {
+        bgColor = goodPracticeBgColor;
+        icon = "✓";
+        iconColor = "#22c55e";
+      } else if (finding.sentiment === "solution") {
+        bgColor = "#dbeafe";
+        icon = "💡";
+        iconColor = "#2563eb";
+      }
+
+      const iconHtml = showIcons 
+        ? `<span style="color: ${iconColor}; font-weight: bold; margin-right: 8px;">${icon}</span>` 
+        : "";
+
+      let photoHtml = "";
+      if (finding.photos && finding.photos.length > 0) {
+        const photo = finding.photos[0];
+        photoHtml = `
+          <img src="${photo.url}" alt="${photo.caption || finding.category}" 
+               style="float: right; width: ${photoWidth}; margin-left: ${photoSpacing}; border-radius: ${borderRadius};" />
+        `;
+      }
+
+      htmlParts.push(`
+        <div style="background-color: ${bgColor}; border-radius: ${borderRadius}; padding: ${padding}; margin-bottom: ${photoSpacing}; overflow: auto;">
+          ${photoHtml}
+          <div style="font-weight: bold; margin-bottom: 4px;">${finding.category}</div>
+          <div>${iconHtml}${finding.text}</div>
+        </div>
+      `);
+    }
+
+    return htmlParts.join("\n");
+  }
 }
 
 /**

@@ -234,6 +234,8 @@
     "phone": "Phone",
     "company": "Company",
     "role": "Role",
+    "searchContacts": "Search contacts...",
+    "selectContact": "Select a contact",
     "noContacts": "No contacts yet",
     "noContactsDesc": "Get started by adding your first contact or importing from a CSV file.",
     "deleteConfirm": "Are you sure you want to delete",

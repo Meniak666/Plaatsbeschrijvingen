@@ -34,6 +34,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
@@ -830,7 +839,8 @@ function ProjectActionDialogs({
 }) {
   const { toast } = useToast();
   const [addContactOpen, setAddContactOpen] = useState(false);
-  const [selectedContactId, setSelectedContactId] = useState<string>("");
+  const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [requestDocumentOpen, setRequestDocumentOpen] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
 
@@ -839,26 +849,31 @@ function ProjectActionDialogs({
     enabled: projectActionDialog.type === 'contacts' && !!projectActionDialog.projectId,
   });
 
-  const { data: allContacts } = useQuery<any[]>({
+  const { data: allContactsResponse } = useQuery<{ data: any[] }>({
     queryKey: ['/api/contacts'],
     enabled: addContactOpen,
   });
 
+  const allContacts = allContactsResponse?.data || [];
+
   const addContactMutation = useMutation({
-    mutationFn: async ({ contactId, projectId }: { contactId: string; projectId: string }) => {
-      const contact = allContacts?.find(c => c.id === contactId);
-      if (!contact) throw new Error("Contact not found");
-      return apiRequest("PATCH", `/api/contacts/${contactId}`, {
-        ...contact,
-        projectId,
+    mutationFn: async ({ contactIds, projectId }: { contactIds: string[]; projectId: string }) => {
+      const promises = contactIds.map(contactId => {
+        const contact = allContacts.find(c => c.id === contactId);
+        if (!contact) throw new Error("Contact not found");
+        return apiRequest("PATCH", `/api/contacts/${contactId}`, {
+          ...contact,
+          projectId,
+        });
       });
+      return Promise.all(promises);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`] });
       queryClient.invalidateQueries({ queryKey: ['/api/contacts'] });
       toast({ title: t("projects.contactAddedSuccess") });
       setAddContactOpen(false);
-      setSelectedContactId("");
+      setSelectedContactIds([]);
     },
     onError: () => {
       toast({ 
@@ -869,18 +884,18 @@ function ProjectActionDialogs({
   });
 
   const handleAddContact = () => {
-    if (selectedContactId && projectActionDialog.projectId) {
+    if (selectedContactIds.length > 0 && projectActionDialog.projectId) {
       addContactMutation.mutate({
-        contactId: selectedContactId,
+        contactIds: selectedContactIds,
         projectId: projectActionDialog.projectId,
       });
     }
   };
 
   // Filter out contacts already in the project
-  const availableContacts = allContacts?.filter(
+  const availableContacts = allContacts.filter(
     contact => !contacts?.some(pc => pc.id === contact.id)
-  ) || [];
+  );
 
   const { data: reports } = useQuery<any[]>({
     queryKey: [`/api/projects/${projectActionDialog.projectId}/surveys`],
@@ -962,31 +977,59 @@ function ProjectActionDialogs({
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4">
-                    <Select value={selectedContactId} onValueChange={setSelectedContactId}>
-                      <SelectTrigger data-testid="select-contact">
-                        <SelectValue placeholder={t("contacts.selectContact")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableContacts.length === 0 ? (
-                          <div className="p-2 text-sm text-muted-foreground text-center">
-                            {t("projects.noAvailableContacts")}
-                          </div>
-                        ) : (
-                          availableContacts.map((contact: any) => (
-                            <SelectItem key={contact.id} value={contact.id}>
-                              {contact.name} ({contact.email})
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
+                    <Command className="border rounded-md">
+                      <CommandInput 
+                        placeholder={t("contacts.searchContacts")} 
+                        value={searchQuery}
+                        onValueChange={setSearchQuery}
+                        data-testid="input-search-contacts"
+                      />
+                      <CommandList>
+                        <CommandEmpty>{t("projects.noAvailableContacts")}</CommandEmpty>
+                        <CommandGroup>
+                          {availableContacts.map((contact: any) => {
+                            const isSelected = selectedContactIds.includes(contact.id);
+                            return (
+                              <CommandItem
+                                key={contact.id}
+                                value={`${contact.name} ${contact.email}`}
+                                onSelect={() => {
+                                  setSelectedContactIds(prev => 
+                                    isSelected 
+                                      ? prev.filter(id => id !== contact.id)
+                                      : [...prev, contact.id]
+                                  );
+                                }}
+                                data-testid={`contact-item-${contact.id}`}
+                              >
+                                <Checkbox
+                                  checked={isSelected}
+                                  className="mr-2"
+                                  data-testid={`checkbox-contact-${contact.id}`}
+                                />
+                                <div className="flex-1">
+                                  <div className="font-medium">{contact.name}</div>
+                                  <div className="text-sm text-muted-foreground">{contact.email}</div>
+                                </div>
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                    {selectedContactIds.length > 0 && (
+                      <div className="text-sm text-muted-foreground" data-testid="text-selected-count">
+                        {selectedContactIds.length} contact{selectedContactIds.length > 1 ? 's' : ''} selected
+                      </div>
+                    )}
                   </div>
                   <DialogFooter>
                     <Button
                       variant="outline"
                       onClick={() => {
                         setAddContactOpen(false);
-                        setSelectedContactId("");
+                        setSelectedContactIds([]);
+                        setSearchQuery("");
                       }}
                       data-testid="button-cancel-add-contact"
                     >
@@ -994,7 +1037,7 @@ function ProjectActionDialogs({
                     </Button>
                     <Button
                       onClick={handleAddContact}
-                      disabled={!selectedContactId || addContactMutation.isPending}
+                      disabled={selectedContactIds.length === 0 || addContactMutation.isPending}
                       data-testid="button-confirm-add-contact"
                     >
                       {addContactMutation.isPending ? t("common.saving") : t("projects.addContactToProject")}

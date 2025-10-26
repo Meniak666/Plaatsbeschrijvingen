@@ -2,7 +2,6 @@ import puppeteer from 'puppeteer';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { GeneratedReport } from './report-generator.js';
-import { renderReportDataTemplate, type ViolationFinding, type ReportDataContext } from './report-data-renderer';
 
 const execAsync = promisify(exec);
 
@@ -26,56 +25,6 @@ function makeAbsoluteUrl(url: string): string {
 }
 
 /**
- * Render findings using Report Data Template system
- * REQUIRES a Report Data Template - no V1 fallback
- */
-function renderFindingsWithTemplate(
-  findingsData: any[],
-  reportDataTemplate?: { template: any; blocks: any[] }
-): string {
-  // Convert findings to ViolationFinding format
-  const findings: ViolationFinding[] = findingsData.map((f: any) => ({
-    id: f.id || '',
-    category: f.category || 'Uncategorized',
-    text: f.description || '',
-    severity: (f.severity || 'medium') as 'high' | 'medium' | 'low',
-    sentiment: f.isPositive 
-      ? 'good_practice' 
-      : (f.solution ? 'solution' : 'violation') as 'violation' | 'good_practice' | 'solution' | 'observation',
-    photos: f.photoUrl ? [{ url: f.photoUrl, caption: f.photoCaption }] : [],
-    timestamp: f.timestamp ? new Date(f.timestamp) : undefined,
-  }));
-
-  // Build context
-  const context: ReportDataContext = {
-    findings,
-    categories: Array.from(new Set(findings.map(f => f.category))),
-    statistics: {
-      totalCount: findings.length,
-      bySeverity: findings.reduce((acc, f) => {
-        acc[f.severity] = (acc[f.severity] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>),
-      byCategory: findings.reduce((acc, f) => {
-        acc[f.category] = (acc[f.category] || 0) + 1;
-        return acc;
-      }, {} as Record<string, number>),
-    },
-  };
-
-  // Report Data Template is REQUIRED
-  if (!reportDataTemplate) {
-    throw new Error('Report Data Template is required. Please ensure the Client has a Report Type with a defaultReportDataTemplateId configured.');
-  }
-
-  return renderReportDataTemplate(
-    reportDataTemplate.template,
-    reportDataTemplate.blocks,
-    context
-  );
-}
-
-/**
  * Converts report blocks to HTML for PDF rendering
  */
 function generateReportHTML(report: GeneratedReport): string {
@@ -84,29 +33,32 @@ function generateReportHTML(report: GeneratedReport): string {
   // Extract survey language for translations (default to 'nl')
   const surveyLanguage = report.data.aiLanguage || 'nl';
   
-  // Group blocks by zone - support ALL zones, not just header/body/footer
-  const blocksByZone: Record<string, any[]> = {};
+  // Group blocks by zone using new zone keys
+  const blocksByZone: Record<string, any[]> = {
+    header: [],
+    body: [],
+    footer: [],
+  };
   
   blocks.forEach(block => {
-    const zone = block.layoutZone || 'body'; // Default to body if no zone specified
-    if (!blocksByZone[zone]) {
-      blocksByZone[zone] = [];
+    if (blocksByZone[block.layoutZone]) {
+      blocksByZone[block.layoutZone].push(block);
     }
-    blocksByZone[zone].push(block);
   });
   
   // Group blocks by alignment within each zone
   // Check both block.alignment and block.settings.alignment
   const groupByAlignment = (zoneBlocks: any[]) => {
-    if (!zoneBlocks || zoneBlocks.length === 0) {
-      return { left: [], center: [], right: [] };
-    }
     const getAlignment = (b: any) => b.alignment || b.settings?.alignment || "left";
     const left = zoneBlocks.filter(b => getAlignment(b) === "left");
     const center = zoneBlocks.filter(b => getAlignment(b) === "center");
     const right = zoneBlocks.filter(b => getAlignment(b) === "right");
     return { left, center, right };
   };
+  
+  const headerAligned = groupByAlignment(blocksByZone.header);
+  const bodyAligned = groupByAlignment(blocksByZone.body);
+  const footerAligned = groupByAlignment(blocksByZone.footer);
   
   // Generate HTML for each block
   const renderBlock = (block: any): string => {
@@ -119,10 +71,8 @@ function generateReportHTML(report: GeneratedReport): string {
         const logoUrl = settings.logoUrl || content.logoUrl;
         if (logoUrl) {
           const absoluteLogoUrl = makeAbsoluteUrl(logoUrl);
-          // Use settings.maxWidth if specified, otherwise default to 300px (larger than before)
-          const maxWidth = settings.maxWidth || 300;
           return `<div class="block-logo" style="text-align: ${settings.alignment || 'left'};">
-            <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${maxWidth}px; height: auto;" />
+            <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
           </div>`;
         }
         return `<div class="block-logo placeholder">Logo</div>`;
@@ -146,9 +96,7 @@ function generateReportHTML(report: GeneratedReport): string {
         if (content.email && settings.showEmail) lines.push(`<div style="margin-bottom: 4px;">Email: ${content.email}</div>`);
         if (content.website && settings.showWebsite) lines.push(`<div style="margin-bottom: 4px;">Website: ${content.website}</div>`);
         
-        // Support alignment from both block.alignment and settings.alignment
-        const companyAlign = block.alignment || settings.alignment || 'left';
-        return `<div class="block-company-info" style="font-size: 12px; line-height: 1.6; text-align: ${companyAlign};">
+        return `<div class="block-company-info" style="font-size: 12px; line-height: 1.6;">
           ${lines.join('')}
         </div>`;
       
@@ -181,8 +129,7 @@ function generateReportHTML(report: GeneratedReport): string {
           }
           
           return `<div class="block-site-image" style="text-align: center; margin: 1rem 0;">
-            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; width: 100%; height: auto; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);" />
-            ${showCaption ? `<div style="width: 100%; height: 2px; background: linear-gradient(to right, transparent, #cbd5e1, transparent); margin-top: 0.75rem;"></div>` : ''}
+            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; width: 100%; height: auto;" />
             ${showCaption && caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${caption}</p>` : ''}
           </div>`;
         }
@@ -231,9 +178,7 @@ function generateReportHTML(report: GeneratedReport): string {
         // Translate header based on survey language
         const defaultTitle = surveyLanguage === 'nl' ? 'Contacten' : 'Contacts';
         
-        // Support alignment from both block.alignment and settings.alignment
-        const contactAlign = block.alignment || settings.alignment || 'left';
-        return `<div class="block-contacts" style="text-align: ${contactAlign};">
+        return `<div class="block-contacts">
           ${content.title ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${content.title}</h3>` : `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${defaultTitle}</h3>`}
           ${contactsHTML}
         </div>`;
@@ -246,69 +191,10 @@ function generateReportHTML(report: GeneratedReport): string {
           const totalFindings = parseInt(report.data.totalFindings || '0');
           const totalViolations = parseInt(report.data.totalViolations || '0');
           const totalGoodPractices = parseInt(report.data.totalGoodPractices || '0');
-          
-          // NEW SIMPLIFIED LOGIC: Report Data Template is the single source of truth
-          // Each block has its own reportDataTemplate that was fetched based on settings.reportDataTemplateId
-          // This ensures each reportData block can use a different template for maximum flexibility
-          const blockSpecificTemplate = (block as any).reportDataTemplate || report.reportDataTemplate;
-          
-          // If a template is selected, use it (all formatting comes from the template)
-          // Otherwise, fall back to legacy rendering with backward-compatible settings support
-          if (blockSpecificTemplate) {
-            // Parse findingsData if it's a string
-            let findingsArray: any[] = [];
-            try {
-              findingsArray = typeof report.data.findingsData === 'string' 
-                ? JSON.parse(report.data.findingsData) 
-                : (report.data.findingsData || []);
-            } catch (e) {
-              console.error('Failed to parse findingsData in PDF generator:', e);
-              findingsArray = [];
-            }
-            
-            if (findingsArray.length === 0) {
-              return '<div class="block-report-data"><p style="font-size: 12px; color: #666;">No findings available</p></div>';
-            }
-            
-            // Convert absolute URLs for photos
-            findingsArray = findingsArray.map((f: any) => ({
-              ...f,
-              photoUrl: f.photoUrl ? makeAbsoluteUrl(f.photoUrl) : null
-            }));
-            
-            // Use Report Data Template rendering system
-            // The template contains ALL formatting logic (display mode, filters, colors, layout)
-            const renderedFindings = renderFindingsWithTemplate(
-              findingsArray,
-              blockSpecificTemplate
-            );
-            
-            // AI intro text support: templates should handle this themselves via their block configuration
-            // For backward compatibility, we still inject it if showIntroText is not explicitly disabled
-            let html = '<div class="block-report-data">';
-            const showIntroText = settings.showIntroText !== false;
-            const aiIntroText = report.data.aiIntroText || '';
-            
-            if (showIntroText && aiIntroText) {
-              html += `
-                <div style="padding: 1rem; margin-bottom: 1.5rem; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 4px;">
-                  <p style="font-size: 12px; line-height: 1.6; margin: 0;">
-                    ${aiIntroText}
-                  </p>
-                </div>
-              `;
-            }
-            
-            html += renderedFindings;
-            html += '</div>';
-            return html;
-          }
-          
-          // LEGACY FALLBACK: Support old blocks with displayFormat/categoryFilter settings
-          // This ensures backward compatibility for existing PDFs
           const displayFormat = settings.displayFormat || 'sections';
           const categoryFilter = settings.categoryFilter || '';
           
+          // Category Layout - colored backgrounds with photos
           if (displayFormat === 'categoryLayout') {
             // Parse findingsData if it's a string
             let findingsArray: any[] = [];
@@ -330,17 +216,15 @@ function generateReportHTML(report: GeneratedReport): string {
               return '<div class="block-report-data"><p style="font-size: 12px; color: #666;">No findings available for this category</p></div>';
             }
             
-            // Convert absolute URLs for photos
-            findingsArray = findingsArray.map((f: any) => ({
-              ...f,
-              photoUrl: f.photoUrl ? makeAbsoluteUrl(f.photoUrl) : null
-            }));
-            
-            // Use V1 fallback rendering
-            const renderedFindings = renderFindingsWithTemplate(
-              findingsArray,
-              undefined // No template = V1 fallback
-            );
+            // Group findings by category
+            const findingsByCategory: Record<string, any[]> = {};
+            findingsArray.forEach((finding: any) => {
+              const category = finding.category || 'Other';
+              if (!findingsByCategory[category]) {
+                findingsByCategory[category] = [];
+              }
+              findingsByCategory[category].push(finding);
+            });
             
             let html = '<div class="block-report-data">';
             
@@ -358,7 +242,45 @@ function generateReportHTML(report: GeneratedReport): string {
               `;
             }
             
-            html += renderedFindings;
+            // Render findings grouped by category
+            Object.keys(findingsByCategory).forEach((category) => {
+              // Category header - bold, centered, underlined
+              html += `
+                <div style="text-align: center; margin: 2rem 0 1rem 0;">
+                  <h2 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">
+                    ${category}
+                  </h2>
+                </div>
+              `;
+              
+              // Render findings for this category
+              findingsByCategory[category].forEach((finding: any) => {
+                const isPositive = finding.isPositive === true;
+                const bgColor = isPositive ? '#f0fdf4' : '#fef2f2';
+                const borderColor = isPositive ? '#86efac' : '#fca5a5';
+                
+                html += `
+                  <div style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
+                    <div style="flex: 1;">
+                      <p style="font-size: 12px; line-height: 1.6; margin: 0 0 0.5rem 0;">
+                        ${finding.description || ''}
+                      </p>
+                      ${finding.solution ? `
+                        <p style="font-size: 12px; line-height: 1.6; color: #2563eb; margin: 0;">
+                          <strong>${surveyLanguage === 'nl' ? 'Oplossing:' : 'Solution:'}</strong> ${finding.solution}
+                        </p>
+                      ` : ''}
+                    </div>
+                    ${finding.photoUrl && settings.includePhotos !== false ? `
+                      <div style="flex-shrink: 0; width: 180px;">
+                        <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              });
+            });
+            
             html += '</div>';
             return html;
           }
@@ -434,34 +356,6 @@ function generateReportHTML(report: GeneratedReport): string {
           <p style="font-size: 12px;">Survey responses and analysis would appear here</p>
         </div>`;
       
-      case 'photoGallery':
-        if (!Array.isArray(report.data.photos) || report.data.photos.length === 0) {
-          return '<div class="block-photo-gallery"><p style="font-size: 12px; color: #666;">No photos available</p></div>';
-        }
-        
-        const columns = settings.columns || 3;
-        const showCaptions = settings.showCaptions !== false;
-        const showSubsections = settings.showSubsections !== false;
-        const galleryTitle = settings.title || (surveyLanguage === 'nl' ? 'Foto Gallerij' : surveyLanguage === 'fr' ? 'Galerie de photos' : 'Photo Gallery');
-        
-        const photosHTML = report.data.photos.map((photo: any) => {
-          const absolutePhotoUrl = makeAbsoluteUrl(photo.url);
-          return `
-            <div style="break-inside: avoid; margin-bottom: 1rem;">
-              <img src="${absolutePhotoUrl}" alt="${photo.caption || 'Site photo'}" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
-              ${showCaptions && photo.caption ? `<p style="margin-top: 0.5rem; font-size: 11px; color: #666; text-align: center;">${photo.caption}</p>` : ''}
-              ${showSubsections && photo.subsectionName ? `<p style="margin-top: 0.25rem; font-size: 10px; color: #999; text-align: center; font-style: italic;">${photo.subsectionName}</p>` : ''}
-            </div>
-          `;
-        }).join('');
-        
-        return `<div class="block-photo-gallery">
-          ${galleryTitle ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${galleryTitle}</h3>` : ''}
-          <div style="display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 1rem;">
-            ${photosHTML}
-          </div>
-        </div>`;
-      
       default:
         return `<div class="block-unknown">Unknown block type: ${block.type}</div>`;
     }
@@ -494,7 +388,7 @@ function generateReportHTML(report: GeneratedReport): string {
     
     return `
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; width: 100%;">
-        ${hasLeft ? `<div style="flex: 1; min-width: 0; text-align: left;">
+        ${hasLeft ? `<div style="flex: 1; min-width: 0;">
           ${leftHTML}
         </div>` : ''}
         ${hasCenter ? `<div style="flex: 1; min-width: 0; text-align: center;">
@@ -507,41 +401,10 @@ function generateReportHTML(report: GeneratedReport): string {
     `;
   };
   
-  // Render ALL zones in order - not just header/body/footer
-  // Define zone order with special styling for known zones
-  const knownZones = ['header', 'body', 'body-main', 'content', 'footer'];
-  const allZoneNames = Array.from(new Set([...knownZones, ...Object.keys(blocksByZone)]));
-  
-  // Generate HTML for each zone
-  const zonesHTML = allZoneNames
-    .filter(zoneName => blocksByZone[zoneName] && blocksByZone[zoneName].length > 0)
-    .map(zoneName => {
-      const aligned = groupByAlignment(blocksByZone[zoneName]);
-      const zoneContent = renderZone(aligned);
-      
-      if (!zoneContent) return '';
-      
-      // Apply special styling for known zones
-      let zoneClass = 'zone';
-      let zoneStyle = 'margin-bottom: 1rem;';
-      
-      if (zoneName === 'header') {
-        zoneClass = 'header';
-        zoneStyle = 'margin-bottom: 2rem;';
-      } else if (zoneName === 'footer') {
-        zoneClass = 'footer';
-        zoneStyle = 'margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #e0e0e0;';
-      } else if (zoneName === 'body' || zoneName === 'body-main' || zoneName === 'content') {
-        zoneClass = 'body';
-        zoneStyle = 'margin-bottom: 1.5rem;';
-      }
-      
-      return `
-    <div class="${zoneClass}" style="${zoneStyle}">
-      ${zoneContent}
-    </div>`;
-    })
-    .join('\n');
+  // Generate zone HTML with horizontal alignment
+  const headerHTML = renderZone(headerAligned);
+  const bodyHTML = renderZone(bodyAligned);
+  const footerHTML = renderZone(footerAligned);
   
   // Complete HTML document
   return `
@@ -579,11 +442,7 @@ function generateReportHTML(report: GeneratedReport): string {
     }
     
     .body {
-      margin-bottom: 1.5rem;
-    }
-    
-    .zone {
-      margin-bottom: 1rem;
+      margin-bottom: 2rem;
     }
     
     .footer {
@@ -646,7 +505,21 @@ function generateReportHTML(report: GeneratedReport): string {
 </head>
 <body>
   <div class="page">
-${zonesHTML}
+    ${headerHTML ? `
+    <div class="header">
+      ${headerHTML}
+    </div>
+    ` : ''}
+    
+    <div class="body">
+      ${bodyHTML}
+    </div>
+    
+    ${footerHTML ? `
+    <div class="footer">
+      ${footerHTML}
+    </div>
+    ` : ''}
   </div>
 </body>
 </html>

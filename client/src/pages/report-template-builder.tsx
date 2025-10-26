@@ -33,34 +33,25 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
-import type { ReportTemplate, ReportType } from "@shared/schema";
+import type { ReportTemplate } from "@shared/schema";
 import type { LucideIcon } from "lucide-react";
 import { BlockEditorWrapper } from "@/components/block-editors";
 import { BlockPreview } from "@/components/report-preview-blocks";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
-// Block type icons and metadata with report type capabilities
+// Block type icons and metadata
 const BLOCK_TYPES: Array<{
   id: string;
   label: string;
   icon: LucideIcon;
   description: string;
-  requiresCapability?: string; // Report type capability required
 }> = [
   { id: "logo", label: "Logo", icon: Image, description: "Company or site logo" },
   { id: "companyInfo", label: "Company Info", icon: Building2, description: "Company details and contact" },
   { id: "reportHeader", label: "Report Header", icon: FileText, description: "Report title and metadata" },
   { id: "siteImage", label: "Site Image", icon: MapPin, description: "Project site photographs" },
-  { id: "contacts", label: "Contact List", icon: Users, description: "Project contact information", requiresCapability: "requiresContacts" },
+  { id: "contacts", label: "Contact List", icon: Users, description: "Project contact information" },
   { id: "text", label: "Text Block", icon: Type, description: "Custom text content" },
-  { id: "reportData", label: "Report Data", icon: BarChart3, description: "Survey results and scores", requiresCapability: "usesScoring" },
-  { id: "photoGallery", label: "Photo Gallery", icon: Image, description: "Grid of site photos with captions", requiresCapability: "hasPhotoGallery" },
+  { id: "reportData", label: "Report Data", icon: BarChart3, description: "Survey results and scores" },
 ];
 
 const ZONES = [
@@ -102,15 +93,6 @@ export default function ReportTemplateBuilder() {
     enabled: !!id,
   });
 
-  // Note: Report Types are now set at Client level, not PDF template level
-  // PDF templates are agnostic wrappers for layout and contacts only
-  // Report Data Templates are resolved dynamically via Client → Report Type → defaultReportDataTemplateId
-
-  // PDF templates are agnostic - all blocks available (Report Type set at Client level)
-  const availableBlocks = useMemo(() => {
-    return BLOCK_TYPES;
-  }, []);
-
   // Fetch sample data for live preview
   const { data: sampleData } = useQuery({
     queryKey: ["/api/report-templates/sample-data"],
@@ -120,6 +102,13 @@ export default function ReportTemplateBuilder() {
         throw new Error("Failed to load sample data");
       }
       return response.json();
+    },
+    onError: () => {
+      toast({
+        title: "Preview Error",
+        description: "Failed to load sample data for preview",
+        variant: "destructive",
+      });
     },
   });
 
@@ -140,9 +129,6 @@ export default function ReportTemplateBuilder() {
       data: sampleData,
     };
   }, [blocks, sampleData]);
-
-  // Report Data Templates are resolved server-side via Client → Report Type chain
-  // No client-side template selection needed
 
   // Create block mutation
   const createBlockMutation = useMutation({
@@ -200,7 +186,6 @@ export default function ReportTemplateBuilder() {
       setSelectedBlock(null);
     },
   });
-
 
   // Download test PDF with survey data mutation
   const downloadTestPDFMutation = useMutation({
@@ -300,13 +285,6 @@ export default function ReportTemplateBuilder() {
             {template.description && (
               <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
             )}
-            
-            {/* PDF Template is agnostic - Report Type is set at Client level */}
-            <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-md border border-blue-200 dark:border-blue-800">
-              <p className="text-xs text-blue-700 dark:text-blue-300">
-                ℹ️ This PDF template is a wrapper for layout and contacts only. Content formatting is determined by the Report Type selected at the Client level.
-              </p>
-            </div>
           </div>
 
           <Separator />
@@ -318,7 +296,7 @@ export default function ReportTemplateBuilder() {
               Click a block to add it to a zone
             </p>
             <div className="space-y-2">
-              {availableBlocks.map((blockType) => {
+              {BLOCK_TYPES.map((blockType) => {
                 const Icon = blockType.icon;
                 return (
                   <Card 
@@ -351,7 +329,7 @@ export default function ReportTemplateBuilder() {
       {/* Main Content Area - Canvas and/or Preview */}
       <div className="flex-1 flex">
         {/* Main Canvas */}
-        <div className={`overflow-y-auto ${showLivePreview ? 'w-2/5 border-r' : 'flex-1'}`}>
+        <div className={`overflow-y-auto ${showLivePreview ? 'w-1/2 border-r' : 'flex-1'}`}>
           <div className="p-6 max-w-5xl mx-auto space-y-6">
           {/* Canvas Header */}
           <div className="flex items-center justify-between">
@@ -395,7 +373,7 @@ export default function ReportTemplateBuilder() {
                       </CardDescription>
                     </div>
                     <div className="flex gap-2">
-                      {availableBlocks.map((blockType) => {
+                      {BLOCK_TYPES.map((blockType) => {
                         const Icon = blockType.icon;
                         return (
                           <Button
@@ -476,7 +454,7 @@ export default function ReportTemplateBuilder() {
 
         {/* Live Preview Panel */}
         {showLivePreview && (
-          <div className="w-3/5 overflow-y-auto bg-white dark:bg-background" data-testid="live-preview-panel">
+          <div className="w-1/2 overflow-y-auto bg-white dark:bg-background" data-testid="live-preview-panel">
             <div className="p-6">
               <div className="mb-6">
                 <h3 className="text-lg font-semibold">Live Preview</h3>
@@ -512,10 +490,7 @@ export default function ReportTemplateBuilder() {
                             <div className="flex-1 space-y-4">
                               {leftBlocks.map((block: any) => (
                                 <div key={block.id} className="p-4 border rounded-md bg-card">
-                                  <BlockPreview 
-                                    block={block} 
-                                    reportData={livePreviewData.data}
-                                  />
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
                                 </div>
                               ))}
                             </div>
@@ -526,10 +501,7 @@ export default function ReportTemplateBuilder() {
                             <div className="flex-1 space-y-4">
                               {centerBlocks.map((block: any) => (
                                 <div key={block.id} className="p-4 border rounded-md text-center bg-card">
-                                  <BlockPreview 
-                                    block={block} 
-                                    reportData={livePreviewData.data}
-                                  />
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
                                 </div>
                               ))}
                             </div>
@@ -540,10 +512,7 @@ export default function ReportTemplateBuilder() {
                             <div className="flex-1 space-y-4">
                               {rightBlocks.map((block: any) => (
                                 <div key={block.id} className="p-4 border rounded-md text-right bg-card">
-                                  <BlockPreview 
-                                    block={block} 
-                                    reportData={livePreviewData.data}
-                                  />
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
                                 </div>
                               ))}
                             </div>

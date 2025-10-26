@@ -108,12 +108,6 @@ const templateItems = [
     icon: FilePlus2,
     testId: "report-templates",
   },
-  {
-    titleKey: "nav.reportDataTemplates",
-    url: "/report-data-templates",
-    icon: FilePlus2,
-    testId: "report-data-templates",
-  },
 ];
 
 export function AppSidebar() {

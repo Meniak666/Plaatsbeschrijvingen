@@ -19,7 +19,6 @@
     "emailTemplates": "E-mailsjablonen",
     "documentTemplates": "Documentsjablonen",
     "reportTemplates": "PDF-rapportsjablonen",
-    "reportDataTemplates": "Rapportdata-sjablonen",
     "settings": "Instellingen"
   },
   "common": {
@@ -381,8 +380,7 @@
         "siteImage": "Siteafbeelding",
         "contacts": "Contactenlijst",
         "text": "Tekstblok",
-        "reportData": "Rapportgegevens",
-        "photoGallery": "Fotogalerij"
+        "reportData": "Rapportgegevens"
       }
     }
   },

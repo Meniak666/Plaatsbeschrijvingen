@@ -19,7 +19,6 @@
     "emailTemplates": "Email Templates",
     "documentTemplates": "Document Templates",
     "reportTemplates": "PDF Report Templates",
-    "reportDataTemplates": "Report Data Templates",
     "settings": "Settings"
   },
   "common": {
@@ -381,8 +380,7 @@
         "siteImage": "Site Image",
         "contacts": "Contact List",
         "text": "Text Block",
-        "reportData": "Report Data",
-        "photoGallery": "Photo Gallery"
+        "reportData": "Report Data"
       }
     }
   },

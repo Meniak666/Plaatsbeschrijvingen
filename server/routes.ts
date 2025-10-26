@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { calculateSurveyScore } from "./scoring";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail, sendPasswordResetEmail, sendPasswordSetupEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
-import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment, extractContactFromPhoto, suggestPhotoSection } from "./ai-vision";
+import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment } from "./ai-vision";
 import { requireAuth } from "./middleware";
 import passport from "./auth";
 import multer from "multer";
@@ -35,9 +35,6 @@ import {
   insertReportTemplateBlockSchema,
   insertReportAssetSchema,
   insertAiFeedbackSchema,
-  insertReportDataTemplateSchema,
-  insertReportDataTemplateBlockSchema,
-  insertPresetListSchema,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -407,103 +404,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // =====================
   
   // Statistics
-  app.get("/api/stats", requireAuth, async (req, res) => {
+  app.get("/api/stats", requireAuth, async (_req, res) => {
     try {
-      const reportTypeId = req.query.reportTypeId as string | undefined;
-      const stats = await storage.getStats(reportTypeId);
+      const stats = await storage.getStats();
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch statistics" });
-    }
-  });
-
-  // Report Types
-  app.get("/api/report-types", requireAuth, async (_req, res) => {
-    try {
-      const reportTypes = await storage.getReportTypes();
-      res.json(reportTypes);
-    } catch (error) {
-      console.error("Failed to fetch report types:", error);
-      res.status(500).json({ error: "Failed to fetch report types" });
-    }
-  });
-
-  app.get("/api/report-types/:id", requireAuth, async (req, res) => {
-    try {
-      const reportType = await storage.getReportType(req.params.id);
-      if (!reportType) {
-        return res.status(404).json({ error: "Report type not found" });
-      }
-      res.json(reportType);
-    } catch (error) {
-      console.error("Failed to fetch report type:", error);
-      res.status(500).json({ error: "Failed to fetch report type" });
-    }
-  });
-
-  app.get("/api/report-types/slug/:slug", requireAuth, async (req, res) => {
-    try {
-      const reportType = await storage.getReportTypeBySlug(req.params.slug);
-      if (!reportType) {
-        return res.status(404).json({ error: "Report type not found" });
-      }
-      res.json(reportType);
-    } catch (error) {
-      console.error("Failed to fetch report type by slug:", error);
-      res.status(500).json({ error: "Failed to fetch report type" });
-    }
-  });
-
-  // Preset Lists
-  app.get("/api/preset-lists", requireAuth, async (req, res) => {
-    try {
-      const reportTypeId = req.query.reportTypeId as string | undefined;
-      const presetLists = await storage.getPresetLists(reportTypeId);
-      res.json(presetLists);
-    } catch (error) {
-      console.error("Failed to fetch preset lists:", error);
-      res.status(500).json({ error: "Failed to fetch preset lists" });
-    }
-  });
-
-  app.post("/api/preset-lists", requireAuth, async (req, res) => {
-    try {
-      const data = insertPresetListSchema.parse(req.body);
-      const presetList = await storage.createPresetList(data);
-      res.status(201).json(presetList);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Failed to create preset list:", error);
-      res.status(500).json({ error: "Failed to create preset list" });
-    }
-  });
-
-  app.put("/api/preset-lists/:id", requireAuth, async (req, res) => {
-    try {
-      const data = insertPresetListSchema.partial().parse(req.body);
-      const presetList = await storage.updatePresetList(req.params.id, data);
-      if (!presetList) {
-        return res.status(404).json({ error: "Preset list not found" });
-      }
-      res.json(presetList);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Failed to update preset list:", error);
-      res.status(500).json({ error: "Failed to update preset list" });
-    }
-  });
-
-  app.delete("/api/preset-lists/:id", requireAuth, async (req, res) => {
-    try {
-      await storage.deletePresetList(req.params.id);
-      res.status(204).send();
-    } catch (error) {
-      console.error("Failed to delete preset list:", error);
-      res.status(500).json({ error: "Failed to delete preset list" });
     }
   });
 
@@ -829,55 +735,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Failed to check duplicates:", error);
       res.status(500).json({ error: "Failed to check duplicates" });
-    }
-  });
-
-  // Extract contact information from business card or vehicle photo
-  app.post("/api/contacts/extract-from-photo", upload.single("photo"), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ error: "No photo uploaded" });
-      }
-
-      const clientId = req.body.clientId;
-      if (!clientId) {
-        return res.status(400).json({ error: "Client ID is required" });
-      }
-
-      // Convert uploaded file to base64
-      const imageBase64 = req.file.buffer.toString('base64');
-
-      // Extract contact info using AI Vision
-      const extracted = await extractContactFromPhoto(imageBase64);
-
-      // Validate that we got at least some useful information
-      if (!extracted.name && !extracted.email && !extracted.company) {
-        return res.status(400).json({ 
-          error: "Kon geen contact informatie vinden in de foto. Probeer een duidelijkere foto van een visitekaartje of bedrijfswagen." 
-        });
-      }
-
-      // Create contact in database
-      // Use company name as name if no person name was found
-      const contactName = extracted.name || extracted.company || "Onbekend";
-      
-      const contactData = {
-        clientId,
-        name: contactName,
-        email: extracted.email || undefined,
-        phone: extracted.phone || undefined,
-        company: extracted.company || undefined,
-        role: extracted.role || undefined,
-      };
-
-      const contact = await storage.createContact(contactData);
-      
-      res.json(contact);
-    } catch (error) {
-      console.error("Failed to extract contact from photo:", error);
-      res.status(500).json({ 
-        error: "Kon contact niet extraheren. Probeer opnieuw met een duidelijkere foto." 
-      });
     }
   });
 
@@ -1756,23 +1613,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Vision Analysis for Safety Photos
   app.post("/api/ai/analyze-photo", async (req, res) => {
     try {
-      const { imageBase64, reportTypeId, subsectionName, language } = req.body;
+      const { imageBase64, subsectionName, language } = req.body;
       
       if (!imageBase64) {
         return res.status(400).json({ error: "Image data is required" });
       }
-
-      if (!reportTypeId) {
-        return res.status(400).json({ error: "Report type ID is required" });
-      }
       
       const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
       
-      console.log("[AI VISION] Analyzing photo", subsectionName ? `for ${subsectionName}` : "", `(reportType: ${reportTypeId}, language: ${aiLanguage})`);
+      console.log("[AI VISION] Analyzing photo", subsectionName ? `for ${subsectionName}` : "", `(language: ${aiLanguage})`);
       
-      const result = await analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage, storage);
+      const result = await analyzeSafetyPhoto(imageBase64, subsectionName, aiLanguage);
       
       console.log("[AI VISION] Analysis complete:", {
+        hasViolations: result.hasViolations,
         violationCount: result.violations.length,
         language: aiLanguage
       });
@@ -1825,9 +1679,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const createSurveyV2Schema = z.object({
     projectId: z.string(),
     clientId: z.string().optional(),
-    reportTypeId: z.string().optional(), // For Make Report wizard
-    status: z.enum(['draft', 'completed']).optional().default('completed'), // Draft for Make Report wizard
-    conductedBy: z.string().optional(), // Optional - will use current user if not provided
     aiLanguage: z.enum(['nl', 'fr', 'both']).default('nl'),
     globalPhotoUrl: z.string().optional(),
     contractorPhotoUrl: z.string().optional(),
@@ -1875,92 +1726,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
         clientId = surveyData.clientId;
       }
       
-      // Validate that the client has a default report template (only for completed surveys from mobile)
+      // Validate that the client has a default report template
       const client = await storage.getClient(clientId);
       if (!client) {
         return res.status(404).json({ error: "Client not found" });
       }
       
-      // Only validate report template for completed surveys (mobile workflow)
-      // Draft surveys (Make Report wizard) don't need a template yet
-      if (surveyData.status === 'completed' || !surveyData.status) {
-        if (!client.defaultReportTemplateId) {
-          return res.status(400).json({ 
-            error: "Client does not have a default report template configured",
-            clientId: client.id,
-            clientName: client.name,
-            hint: "Please assign a report template to this client before creating surveys"
-          });
-        }
-        
-        // Verify the client's default report template exists
-        const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId);
-        if (!reportTemplate) {
-          return res.status(400).json({ 
-            error: "Client's default report template no longer exists",
-            clientId: client.id,
-            templateId: client.defaultReportTemplateId,
-            hint: "Please assign a valid report template to this client"
-          });
-        }
+      if (!client.defaultReportTemplateId) {
+        return res.status(400).json({ 
+          error: "Client does not have a default report template configured",
+          clientId: client.id,
+          clientName: client.name,
+          hint: "Please assign a report template to this client before creating surveys"
+        });
+      }
+      
+      // Verify the client's default report template exists
+      const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId);
+      if (!reportTemplate) {
+        return res.status(400).json({ 
+          error: "Client's default report template no longer exists",
+          clientId: client.id,
+          templateId: client.defaultReportTemplateId,
+          hint: "Please assign a valid report template to this client"
+        });
       }
       
       // Get current user or default
-      const conductedBy = surveyData.conductedBy || (req as any).user?.username || "Field Worker";
+      const conductedBy = (req as any).user?.username || "Field Worker";
       
-      // Generate sequential report number for this project with retry logic to handle concurrent creation
-      let survey;
-      let retries = 0;
-      const maxRetries = 3;
-      
-      while (retries < maxRetries) {
-        try {
-          // Fetch max report number for this project
-          const existingSurveys = await storage.getSurveysV2ByProject(surveyData.projectId);
-          const maxReportNumber = existingSurveys.reduce((max, s) => {
-            return s.reportNumber ? Math.max(max, s.reportNumber) : max;
-          }, 0);
-          const reportNumber = maxReportNumber + 1;
-          
-          // Try to create the survey record with the new report number
-          survey = await storage.createSurveyV2({
-            projectId: surveyData.projectId,
-            clientId,
-            reportTypeId: surveyData.reportTypeId || null, // From Make Report wizard or project
-            reportNumber,
-            conductedBy,
-            date: new Date(),
-            aiLanguage: surveyData.aiLanguage,
-            globalPhotoUrl: surveyData.globalPhotoUrl || null,
-            contractorPhotoUrl: surveyData.contractorPhotoUrl || null,
-            aiIntroText: surveyData.aiIntroText || null,
-            noActivity: surveyData.noActivity || false,
-            sitePhotoUrls: surveyData.sitePhotoUrls,
-            findings: surveyData.findings,
-            selectedContactIds: surveyData.selectedContactIds || null,
-            notes: surveyData.notes || null,
-            status: surveyData.status || 'completed',
-          });
-          
-          break; // Success - exit retry loop
-        } catch (error: any) {
-          // Check if it's a unique constraint violation
-          if (error.code === '23505' && error.constraint === 'surveys_v2_project_report_number_unique') {
-            retries++;
-            if (retries >= maxRetries) {
-              throw new Error("Failed to generate unique report number after multiple retries");
-            }
-            // Wait a bit before retrying to reduce collision probability
-            await new Promise(resolve => setTimeout(resolve, 50 * retries));
-          } else {
-            throw error; // Re-throw non-constraint errors
-          }
-        }
-      }
-      
-      if (!survey) {
-        throw new Error("Failed to create survey");
-      }
+      // Create the survey record
+      const survey = await storage.createSurveyV2({
+        projectId: surveyData.projectId,
+        clientId,
+        conductedBy,
+        date: new Date(),
+        aiLanguage: surveyData.aiLanguage,
+        globalPhotoUrl: surveyData.globalPhotoUrl || null,
+        contractorPhotoUrl: surveyData.contractorPhotoUrl || null,
+        aiIntroText: surveyData.aiIntroText || null,
+        noActivity: surveyData.noActivity || false,
+        sitePhotoUrls: surveyData.sitePhotoUrls,
+        findings: surveyData.findings,
+        selectedContactIds: surveyData.selectedContactIds || null,
+        notes: surveyData.notes || null,
+        status: 'completed',
+      });
       
       console.log("[SURVEYS V2] Created survey:", survey.id);
       
@@ -2008,91 +1819,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: error.errors });
       }
       res.status(500).json({ error: "Failed to create survey" });
-    }
-  });
-
-  // Update a V2 Survey (PATCH /api/surveys-v2/:id)
-  app.patch("/api/surveys-v2/:id", requireAuth, async (req, res) => {
-    try {
-      const surveyId = req.params.id;
-      
-      // Validate that survey exists
-      const existingSurvey = await storage.getSurveyV2(surveyId);
-      if (!existingSurvey) {
-        return res.status(404).json({ error: "Survey not found" });
-      }
-      
-      // Allow updating specific fields
-      const updateSchema = z.object({
-        status: z.enum(["draft", "completed"]).optional(),
-        selectedContactIds: z.array(z.string()).optional(),
-        notes: z.string().optional(),
-      });
-      
-      const updateData = updateSchema.parse(req.body);
-      
-      // If status is being set to "completed" (and wasn't already completed), build findings from reportItems
-      const isCompletingNow = updateData.status === "completed" && existingSurvey.status !== "completed";
-      if (isCompletingNow) {
-        const reportItems = await storage.getReportItems(surveyId);
-        const findings: any[] = [];
-        
-        // Convert reportItems + photos into findings format
-        for (const item of reportItems) {
-          const photos = await storage.getReportPhotos(item.id);
-          
-          for (const photo of photos) {
-            // Each photo becomes a finding entry
-            const finding: any = {
-              id: photo.id,
-              category: item.title, // Use item title as category (e.g., "Slaapkamer", "Toilet")
-              description: photo.caption || item.title,
-              photoUrl: photo.url,
-              photoCaption: photo.caption,
-              timestamp: photo.createdAt ? photo.createdAt.toISOString() : new Date().toISOString(),
-            };
-            
-            // Include AI analysis if available
-            if (photo.aiAnalysis) {
-              const analysis = photo.aiAnalysis as any;
-              finding.aiAnalysis = analysis;
-              // Extract first finding from AI analysis if available
-              if (Array.isArray(analysis.findings) && analysis.findings.length > 0) {
-                const firstFinding = analysis.findings[0];
-                finding.severity = firstFinding.severity || 'medium';
-                finding.confidence = firstFinding.confidence;
-                finding.isPositive = firstFinding.isPositive || false;
-                if (!finding.description || finding.description === item.title) {
-                  finding.description = firstFinding.description || photo.caption || item.title;
-                }
-                if (firstFinding.solution) {
-                  finding.solution = firstFinding.solution;
-                }
-              }
-            }
-            
-            findings.push(finding);
-          }
-        }
-        
-        // Update findings in the survey
-        (updateData as any).findings = findings;
-      }
-      
-      // Update the survey
-      const updatedSurvey = await storage.updateSurveyV2(surveyId, updateData);
-      
-      if (!updatedSurvey) {
-        return res.status(500).json({ error: "Failed to update survey" });
-      }
-      
-      res.json(updatedSurvey);
-    } catch (error) {
-      console.error("[SURVEYS V2] Failed to update survey:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      res.status(500).json({ error: "Failed to update survey" });
     }
   });
 
@@ -2182,326 +1908,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // ==================== Report Items Endpoints ====================
-  
-  // Get all report items for a survey
-  app.get("/api/surveys-v2/:surveyId/items", async (req, res) => {
-    try {
-      const items = await storage.getReportItems(req.params.surveyId);
-      res.json(items);
-    } catch (error) {
-      console.error("[REPORT ITEMS] Failed to get items:", error);
-      res.status(500).json({ error: "Failed to get report items" });
-    }
-  });
-
-  // Create a new report item
-  const createReportItemSchema = z.object({
-    surveyV2Id: z.string(),
-    title: z.string().min(1, "Title is required"),
-    type: z.string().optional().nullable(),
-    riskScore: z.string().optional().nullable(),
-    location: z.string().optional().nullable(),
-    aiFindings: z.any().optional().nullable(),
-    metadata: z.any().optional().nullable(),
-    order: z.number().int().default(0),
-  });
-
-  app.post("/api/surveys-v2/:surveyId/items", async (req, res) => {
-    try {
-      const itemData = createReportItemSchema.parse({
-        ...req.body,
-        surveyV2Id: req.params.surveyId,
-      });
-      
-      const item = await storage.createReportItem(itemData);
-      res.status(201).json(item);
-    } catch (error) {
-      console.error("[REPORT ITEMS] Failed to create item:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      res.status(500).json({ error: "Failed to create report item" });
-    }
-  });
-
-  // Update a report item
-  const updateReportItemSchema = z.object({
-    title: z.string().min(1).optional(),
-    type: z.string().optional().nullable(),
-    riskScore: z.string().optional().nullable(),
-    location: z.string().optional().nullable(),
-    aiFindings: z.any().optional().nullable(),
-    metadata: z.any().optional().nullable(),
-    order: z.number().int().optional(),
-  });
-
-  app.patch("/api/report-items/:id", async (req, res) => {
-    try {
-      const itemData = updateReportItemSchema.parse(req.body);
-      const item = await storage.updateReportItem(req.params.id, itemData);
-      
-      if (!item) {
-        return res.status(404).json({ error: "Report item not found" });
-      }
-      
-      res.json(item);
-    } catch (error) {
-      console.error("[REPORT ITEMS] Failed to update item:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      res.status(500).json({ error: "Failed to update report item" });
-    }
-  });
-
-  // Delete a report item
-  app.delete("/api/report-items/:id", async (req, res) => {
-    try {
-      await storage.deleteReportItem(req.params.id);
-      res.status(204).send();
-    } catch (error) {
-      console.error("[REPORT ITEMS] Failed to delete item:", error);
-      res.status(500).json({ error: "Failed to delete report item" });
-    }
-  });
-
-  // Reorder report items
-  app.post("/api/report-items/reorder", async (req, res) => {
-    try {
-      const reorderSchema = z.object({
-        items: z.array(z.object({
-          id: z.string(),
-          order: z.number().int(),
-        })),
-      });
-      
-      const { items } = reorderSchema.parse(req.body);
-      await storage.reorderReportItems(items);
-      res.status(204).send();
-    } catch (error) {
-      console.error("[REPORT ITEMS] Failed to reorder items:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      res.status(500).json({ error: "Failed to reorder report items" });
-    }
-  });
-
-  // ==================== Report Photos Endpoints ====================
-  
-  // Upload and create a new report photo (combines upload + create in one endpoint)
-  app.post("/api/report-items/:itemId/photos/upload", upload.single("photo"), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({ error: "No photo uploaded" });
-      }
-      
-      const fileUrl = `/uploads/${req.file.filename}`;
-      
-      // Create the report photo record
-      const photoData = {
-        reportItemId: req.params.itemId,
-        url: fileUrl,
-        caption: req.body.caption || null,
-        order: parseInt(req.body.order || "0", 10),
-        aiAnalysis: req.body.aiAnalysis ? JSON.parse(req.body.aiAnalysis) : null,
-      };
-      
-      const photo = await storage.createReportPhoto(photoData);
-      res.status(201).json(photo);
-    } catch (error) {
-      console.error("[REPORT PHOTOS] Failed to upload photo:", error);
-      res.status(500).json({ error: "Failed to upload photo" });
-    }
-  });
-  
-  // Get all photos for a report item
-  app.get("/api/report-items/:itemId/photos", async (req, res) => {
-    try {
-      const photos = await storage.getReportPhotos(req.params.itemId);
-      res.json(photos);
-    } catch (error) {
-      console.error("[REPORT PHOTOS] Failed to get photos:", error);
-      res.status(500).json({ error: "Failed to get report photos" });
-    }
-  });
-
-  // Create a new report photo
-  const createReportPhotoSchema = z.object({
-    reportItemId: z.string(),
-    url: z.string().min(1, "URL is required"),
-    aiAnalysis: z.any().optional().nullable(),
-    caption: z.string().optional().nullable(),
-    order: z.number().int().default(0),
-  });
-
-  app.post("/api/report-items/:itemId/photos", async (req, res) => {
-    try {
-      const photoData = createReportPhotoSchema.parse({
-        ...req.body,
-        reportItemId: req.params.itemId,
-      });
-      
-      const photo = await storage.createReportPhoto(photoData);
-      res.status(201).json(photo);
-    } catch (error) {
-      console.error("[REPORT PHOTOS] Failed to create photo:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      res.status(500).json({ error: "Failed to create report photo" });
-    }
-  });
-
-  // Update a report photo
-  const updateReportPhotoSchema = z.object({
-    url: z.string().min(1).optional(),
-    aiAnalysis: z.any().optional().nullable(),
-    caption: z.string().optional().nullable(),
-    order: z.number().int().optional(),
-    reportItemId: z.string().optional(), // Allow moving photo to different item
-  });
-
-  app.patch("/api/report-photos/:id", async (req, res) => {
-    try {
-      const photoData = updateReportPhotoSchema.parse(req.body);
-      const photo = await storage.updateReportPhoto(req.params.id, photoData);
-      
-      if (!photo) {
-        return res.status(404).json({ error: "Report photo not found" });
-      }
-      
-      res.json(photo);
-    } catch (error) {
-      console.error("[REPORT PHOTOS] Failed to update photo:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      res.status(500).json({ error: "Failed to update report photo" });
-    }
-  });
-
-  // Delete a report photo
-  app.delete("/api/report-photos/:id", async (req, res) => {
-    try {
-      await storage.deleteReportPhoto(req.params.id);
-      res.status(204).send();
-    } catch (error) {
-      console.error("[REPORT PHOTOS] Failed to delete photo:", error);
-      res.status(500).json({ error: "Failed to delete report photo" });
-    }
-  });
-
-  // Reorder report photos
-  app.post("/api/report-photos/reorder", async (req, res) => {
-    try {
-      const reorderSchema = z.object({
-        photos: z.array(z.object({
-          id: z.string(),
-          order: z.number().int(),
-        })),
-      });
-      
-      const { photos } = reorderSchema.parse(req.body);
-      await storage.reorderReportPhotos(photos);
-      res.status(204).send();
-    } catch (error) {
-      console.error("[REPORT PHOTOS] Failed to reorder photos:", error);
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      res.status(500).json({ error: "Failed to reorder report photos" });
-    }
-  });
-
-  // Analyze a report photo with AI Vision
-  app.post("/api/report-photos/:id/analyze", async (req, res) => {
-    try {
-      const photoId = req.params.id;
-      const { reportTypeId, language, subsectionName, surveyId } = req.body;
-      
-      if (!reportTypeId) {
-        return res.status(400).json({ error: "Report type ID is required" });
-      }
-      
-      // Get the photo from database
-      const photo = await storage.getReportPhoto(photoId);
-      if (!photo) {
-        return res.status(404).json({ error: "Photo not found" });
-      }
-      
-      // Read the image file and convert to base64
-      // photo.url is typically "/uploads/filename.jpg", normalize to filesystem path
-      const normalizedPath = photo.url.startsWith('/') ? photo.url.slice(1) : photo.url;
-      const imagePath = path.join(process.cwd(), normalizedPath);
-      
-      console.log("[REPORT PHOTOS] Reading photo from:", imagePath);
-      
-      const imageBuffer = fs.readFileSync(imagePath);
-      const imageBase64 = imageBuffer.toString('base64');
-      
-      const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
-      
-      console.log("[REPORT PHOTOS] Analyzing photo:", photoId, "(reportType:", reportTypeId, ", language:", aiLanguage, ")");
-      
-      // Get report type to determine slug
-      const reportType = await storage.getReportType(reportTypeId);
-      const reportTypeSlug = reportType?.slug || 'safety-survey';
-      
-      // Get existing sections from survey if surveyId is provided
-      let existingSections: string[] = [];
-      if (surveyId) {
-        const survey = await storage.getSurveyV2(surveyId);
-        if (survey && survey.reportItems) {
-          existingSections = survey.reportItems
-            .filter(item => item.title && item.title !== 'Uncategorized')
-            .map(item => item.title);
-        }
-      }
-      
-      // Analyze the photo with OpenAI Vision (parallel execution)
-      const [safetyResult, sectionSuggestion] = await Promise.all([
-        analyzeSafetyPhoto(imageBase64, reportTypeId, subsectionName, aiLanguage, storage),
-        suggestPhotoSection(imageBase64, existingSections, reportTypeSlug, aiLanguage)
-      ]);
-      
-      // Update the photo with AI analysis results and section suggestion
-      const updatedPhoto = await storage.updateReportPhoto(photoId, {
-        aiAnalysis: safetyResult as any,
-        metadata: {
-          ...(photo.metadata || {}),
-          suggestedSection: sectionSuggestion.suggestedSection,
-          sectionConfidence: sectionSuggestion.confidence,
-          isNewSection: sectionSuggestion.isNewSection,
-          sectionReasoning: sectionSuggestion.reasoning,
-        } as any,
-      });
-      
-      console.log("[REPORT PHOTOS] Analysis complete:", {
-        photoId,
-        violationCount: safetyResult.violations.length,
-        suggestedSection: sectionSuggestion.suggestedSection,
-        isNewSection: sectionSuggestion.isNewSection,
-      });
-      
-      res.json({
-        photo: updatedPhoto,
-        analysis: safetyResult,
-        sectionSuggestion,
-      });
-    } catch (error) {
-      console.error("[REPORT PHOTOS] Failed to analyze photo:", error);
-      if (error instanceof Error && error.message.includes('ENOENT')) {
-        return res.status(404).json({ error: "Photo file not found on disk" });
-      }
-      res.status(500).json({ 
-        error: "Failed to analyze photo",
-        details: error instanceof Error ? error.message : "Unknown error"
-      });
-    }
-  });
-
   // Get AI training accuracy by category and sentiment
   app.get("/api/ai/training-accuracy", async (req, res) => {
     try {
@@ -2588,18 +1994,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         survey.projectId ? storage.getProject(survey.projectId) : null,
       ]);
 
-      // Fetch selected contacts for the survey
-      // Use survey.selectedContactIds if available, otherwise fall back to all client contacts
-      let contacts: any[] = [];
-      if (survey.selectedContactIds && survey.selectedContactIds.length > 0) {
-        // Fetch only the selected contacts (may be from different clients)
-        contacts = await Promise.all(
-          survey.selectedContactIds.map(id => storage.getContact(id))
-        ).then(results => results.filter(Boolean)); // Remove null values
-      } else if (client) {
-        // Fallback: fetch all contacts for the client
-        contacts = await storage.getContactsByClient(client.id);
-      }
+      const contacts = client ? await storage.getContactsByClient(client.id) : [];
 
       // Transform survey data to flat object for template variable substitution
       const { transformSurveyV2DataForReport } = await import('./utils.js');
@@ -2634,18 +2029,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         survey.projectId ? storage.getProject(survey.projectId) : null,
       ]);
       
-      // Fetch selected contacts for the survey
-      // Use survey.selectedContactIds if available, otherwise fall back to all client contacts
-      let contacts: any[] = [];
-      if (survey.selectedContactIds && survey.selectedContactIds.length > 0) {
-        // Fetch only the selected contacts (may be from different clients)
-        contacts = await Promise.all(
-          survey.selectedContactIds.map(id => storage.getContact(id))
-        ).then(results => results.filter(Boolean)); // Remove null values
-      } else if (client) {
-        // Fallback: fetch all contacts for the client
-        contacts = await storage.getContactsByClient(client.id);
-      }
+      // Fetch contacts for the client
+      const contacts = client
+        ? await storage.getContactsByClient(client.id)
+        : [];
       
       // Transform survey data to flat object
       const { transformSurveyV2DataForReport } = await import('./utils.js');
@@ -2664,9 +2051,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const blocks = await storage.getReportTemplateBlocks(templateId);
       
-      // Update blocks: siteImage with globalPhotoUrl, and reportData with their specific templates
-      const updatedBlocks = await Promise.all(blocks.map(async (block) => {
-        // Update siteImage blocks to use the global photo URL
+      // Update siteImage blocks to use the global photo URL
+      const updatedBlocks = blocks.map(block => {
         if (block.type === 'siteImage' && survey.globalPhotoUrl) {
           return {
             ...block,
@@ -2676,55 +2062,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             },
           };
         }
-        
-        // Fetch Report Data Template for reportData blocks (from Client -> Report Type)
-        if (block.type === 'reportData') {
-          console.log(`[DOWNLOAD REPORT] Processing reportData block`);
-          
-          // Get Report Data Template from Client -> Report Type architecture
-          let reportDataTemplateId: string | null = null;
-          
-          if (client?.reportTypeId) {
-            try {
-              const reportType = await storage.getReportType(client.reportTypeId);
-              if (reportType?.defaultReportDataTemplateId) {
-                reportDataTemplateId = reportType.defaultReportDataTemplateId;
-                console.log(`[DOWNLOAD REPORT] Using Report Data Template from Client Report Type: ${reportType.displayName} -> ${reportDataTemplateId}`);
-              } else {
-                console.log(`[DOWNLOAD REPORT] WARNING: Report Type "${reportType?.displayName}" has no default Report Data Template!`);
-              }
-            } catch (error) {
-              console.error(`[DOWNLOAD REPORT] Failed to fetch Report Type:`, error);
-            }
-          } else {
-            console.log(`[DOWNLOAD REPORT] WARNING: Client has no reportTypeId - cannot determine Report Data Template!`);
-          }
-          
-          if (reportDataTemplateId) {
-            try {
-              const template = await storage.getReportDataTemplate(reportDataTemplateId);
-              console.log(`[DOWNLOAD REPORT] Fetched template:`, template ? template.name : 'NOT FOUND');
-              if (template) {
-                const templateBlocks = await storage.getReportDataTemplateBlocks(reportDataTemplateId);
-                console.log(`[DOWNLOAD REPORT] Template blocks count: ${templateBlocks.length}`);
-                return {
-                  ...block,
-                  reportDataTemplate: {
-                    template,
-                    blocks: templateBlocks,
-                  },
-                };
-              }
-            } catch (error) {
-              console.error(`[DOWNLOAD REPORT] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
-            }
-          } else {
-            console.error(`[DOWNLOAD REPORT] ERROR: No Report Data Template found - Client must have a Report Type with defaultReportDataTemplateId configured!`);
-          }
-        }
-        
         return block;
-      }));
+      });
       
       const { generateReport } = await import('./report-generator.js');
       const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData);
@@ -2734,16 +2073,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const pdfBuffer = await generatePDF(generatedReport);
       
       // Set headers for PDF download
-      // Format: clientNumber_projectNumber_reportNumber_clientName (e.g., "3170_11_2356_3 Cabine Kempen")
-      const clientNumber = client?.number || '';
-      const projectNumber = project?.number || '';
-      const reportNumberStr = survey.reportNumber || '';
-      const clientName = client?.name || 'Report';
-      
-      const fileName = clientNumber && projectNumber && reportNumberStr
-        ? `${clientNumber}_${projectNumber}_${reportNumberStr}_${clientName}.pdf`.replace(/[^a-z0-9_.-\s]/gi, '_')
-        : `${reportTemplate.name}_${project?.name || 'Report'}_${new Date().toISOString().split('T')[0]}.pdf`.replace(/[^a-z0-9_.-]/gi, '_');
-      
+      const projectName = project?.name || 'Report';
+      const fileName = `${reportTemplate.name}_${projectName}_${new Date().toISOString().split('T')[0]}.pdf`.replace(/[^a-z0-9_.-]/gi, '_');
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       res.setHeader('Content-Length', pdfBuffer.length);
@@ -2758,319 +2089,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get processed report HTML for browser preview (uses same Report Data Template resolution as PDF)
-  app.get("/api/surveys-v2/:surveyId/report-preview", async (req, res) => {
-    try {
-      const templateId = req.query.templateId as string;
-      if (!templateId) {
-        return res.status(400).json({ error: "templateId query parameter is required" });
-      }
-      
-      // Fetch survey with related data
-      const survey = await storage.getSurveyV2(req.params.surveyId);
-      if (!survey) {
-        return res.status(404).json({ error: "Survey not found" });
-      }
-      
-      // Fetch related entities
-      const [client, project] = await Promise.all([
-        survey.clientId ? storage.getClient(survey.clientId) : null,
-        survey.projectId ? storage.getProject(survey.projectId) : null,
-      ]);
-      
-      // Fetch selected contacts for the survey
-      let contacts: any[] = [];
-      if (survey.selectedContactIds && survey.selectedContactIds.length > 0) {
-        contacts = await Promise.all(
-          survey.selectedContactIds.map(id => storage.getContact(id))
-        ).then(results => results.filter(Boolean));
-      } else if (client) {
-        contacts = await storage.getContactsByClient(client.id);
-      }
-      
-      // Transform survey data to flat object
-      const { transformSurveyV2DataForReport } = await import('./utils.js');
-      const reportData = transformSurveyV2DataForReport({
-        survey,
-        client: client || undefined,
-        project: project || undefined,
-        contacts,
-      });
-      
-      // Get report template
-      const reportTemplate = await storage.getReportTemplate(templateId);
-      if (!reportTemplate) {
-        return res.status(404).json({ error: "Report template not found" });
-      }
-      
-      const blocks = await storage.getReportTemplateBlocks(templateId);
-      
-      // Update blocks: siteImage with globalPhotoUrl, and reportData with their specific templates
-      // This is THE SAME LOGIC as download-report to ensure preview matches PDF
-      const updatedBlocks = await Promise.all(blocks.map(async (block) => {
-        // Update siteImage blocks to use the global photo URL
-        if (block.type === 'siteImage' && survey.globalPhotoUrl) {
-          return {
-            ...block,
-            settings: {
-              ...(block.settings || {}),
-              imageUrl: survey.globalPhotoUrl,
-            },
-          };
-        }
-        
-        // Fetch Report Data Template for reportData blocks (from Client -> Report Type)
-        if (block.type === 'reportData') {
-          console.log(`[REPORT PREVIEW] Processing reportData block`);
-          
-          // Get Report Data Template from Client -> Report Type architecture
-          let reportDataTemplateId: string | null = null;
-          
-          if (client?.reportTypeId) {
-            try {
-              const reportType = await storage.getReportType(client.reportTypeId);
-              if (reportType?.defaultReportDataTemplateId) {
-                reportDataTemplateId = reportType.defaultReportDataTemplateId;
-                console.log(`[REPORT PREVIEW] Using Report Data Template from Client Report Type: ${reportType.displayName} -> ${reportDataTemplateId}`);
-              } else {
-                console.log(`[REPORT PREVIEW] WARNING: Report Type "${reportType?.displayName}" has no default Report Data Template!`);
-              }
-            } catch (error) {
-              console.error(`[REPORT PREVIEW] Failed to fetch Report Type:`, error);
-            }
-          } else {
-            console.log(`[REPORT PREVIEW] WARNING: Client has no reportTypeId - cannot determine Report Data Template!`);
-          }
-          
-          if (reportDataTemplateId) {
-            try {
-              const template = await storage.getReportDataTemplate(reportDataTemplateId);
-              console.log(`[REPORT PREVIEW] Fetched template:`, template ? template.name : 'NOT FOUND');
-              if (template) {
-                const templateBlocks = await storage.getReportDataTemplateBlocks(reportDataTemplateId);
-                console.log(`[REPORT PREVIEW] Template blocks count: ${templateBlocks.length}`);
-                return {
-                  ...block,
-                  reportDataTemplate: {
-                    template,
-                    blocks: templateBlocks,
-                  },
-                };
-              }
-            } catch (error) {
-              console.error(`[REPORT PREVIEW] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
-            }
-          }
-        }
-        
-        return block;
-      }));
-      
-      // Use the Report Data Renderer to generate HTML (same as PDF generation)
-      const { renderReportDataTemplate } = await import('./report-data-renderer.js');
-      
-      // Prepare context for Report Data Template
-      const reportDataContext = {
-        findings: reportData.findingsData || reportData.findings || [],
-        categories: [...new Set((reportData.findingsData || reportData.findings || []).map((f: any) => f.category))],
-        statistics: {
-          totalCount: reportData.totalFindings || 0,
-        }
-      };
-      
-      // Render the Report Data Template blocks to HTML
-      const renderedHtml = renderReportDataTemplate(
-        reportDataTemplate,
-        reportDataTemplateBlocks,
-        reportDataContext
-      );
-      
-      const html = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="UTF-8">
-          <style>
-            body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
-            img { max-width: 100%; height: auto; }
-          </style>
-        </head>
-        <body>
-          ${renderedHtml}
-        </body>
-        </html>
-      `;
-      
-      // Return the generated HTML and metadata for browser preview
-      res.json({
-        html,
-        template: reportTemplate,
-        reportData,
-        contacts,
-      });
-    } catch (error) {
-      console.error("[REPORT PREVIEW] Error generating preview:", error);
-      res.status(500).json({ error: "Failed to generate report preview" });
-    }
-  });
-
-  // Preview PDF report from a V2 mobile survey (inline display)  
-  const previewSurveyPDF = async (req: any, res: any) => {
-    try {
-      // Support both GET (query params) and POST (body)
-      const templateId = req.query.templateId || req.body?.templateId;
-      if (!templateId) {
-        return res.status(400).json({ error: "templateId is required" });
-      }
-      
-      // Fetch survey with related data
-      const survey = await storage.getSurveyV2(req.params.surveyId);
-      if (!survey) {
-        return res.status(404).json({ error: "Survey not found" });
-      }
-      
-      // Fetch related entities
-      const [client, project] = await Promise.all([
-        survey.clientId ? storage.getClient(survey.clientId) : null,
-        survey.projectId ? storage.getProject(survey.projectId) : null,
-      ]);
-      
-      // Fetch selected contacts for the survey
-      // Use survey.selectedContactIds if available, otherwise fall back to all client contacts
-      let contacts: any[] = [];
-      if (survey.selectedContactIds && survey.selectedContactIds.length > 0) {
-        // Fetch only the selected contacts (may be from different clients)
-        contacts = await Promise.all(
-          survey.selectedContactIds.map(id => storage.getContact(id))
-        ).then(results => results.filter(Boolean)); // Remove null values
-      } else if (client) {
-        // Fallback: fetch all contacts for the client
-        contacts = await storage.getContactsByClient(client.id);
-      }
-      
-      // Transform survey data to flat object
-      const { transformSurveyV2DataForReport } = await import('./utils.js');
-      const reportData = transformSurveyV2DataForReport({
-        survey,
-        client: client || undefined,
-        project: project || undefined,
-        contacts,
-      });
-      
-      // Get report template and generate report
-      const reportTemplate = await storage.getReportTemplate(templateId);
-      if (!reportTemplate) {
-        return res.status(404).json({ error: "Report template not found" });
-      }
-      
-      const blocks = await storage.getReportTemplateBlocks(templateId);
-      
-      // Update blocks: siteImage with globalPhotoUrl, and reportData with their specific templates
-      const updatedBlocks = await Promise.all(blocks.map(async (block) => {
-        // Update siteImage blocks to use the global photo URL
-        if (block.type === 'siteImage' && survey.globalPhotoUrl) {
-          return {
-            ...block,
-            settings: {
-              ...(block.settings || {}),
-              imageUrl: survey.globalPhotoUrl,
-            },
-          };
-        }
-        
-        // Fetch Report Data Template for reportData blocks (from Client -> Report Type)
-        if (block.type === 'reportData') {
-          console.log(`[DOWNLOAD REPORT] Processing reportData block`);
-          
-          // Get Report Data Template from Client -> Report Type architecture
-          let reportDataTemplateId: string | null = null;
-          
-          if (client?.reportTypeId) {
-            try {
-              const reportType = await storage.getReportType(client.reportTypeId);
-              if (reportType?.defaultReportDataTemplateId) {
-                reportDataTemplateId = reportType.defaultReportDataTemplateId;
-                console.log(`[DOWNLOAD REPORT] Using Report Data Template from Client Report Type: ${reportType.displayName} -> ${reportDataTemplateId}`);
-              } else {
-                console.log(`[DOWNLOAD REPORT] WARNING: Report Type "${reportType?.displayName}" has no default Report Data Template!`);
-              }
-            } catch (error) {
-              console.error(`[DOWNLOAD REPORT] Failed to fetch Report Type:`, error);
-            }
-          } else {
-            console.log(`[DOWNLOAD REPORT] WARNING: Client has no reportTypeId - cannot determine Report Data Template!`);
-          }
-          
-          if (reportDataTemplateId) {
-            try {
-              const template = await storage.getReportDataTemplate(reportDataTemplateId);
-              console.log(`[DOWNLOAD REPORT] Fetched template:`, template ? template.name : 'NOT FOUND');
-              if (template) {
-                const templateBlocks = await storage.getReportDataTemplateBlocks(reportDataTemplateId);
-                console.log(`[DOWNLOAD REPORT] Template blocks count: ${templateBlocks.length}`);
-                return {
-                  ...block,
-                  reportDataTemplate: {
-                    template,
-                    blocks: templateBlocks,
-                  },
-                };
-              }
-            } catch (error) {
-              console.error(`[DOWNLOAD REPORT] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
-            }
-          } else {
-            console.error(`[DOWNLOAD REPORT] ERROR: No Report Data Template found - Client must have a Report Type with defaultReportDataTemplateId configured!`);
-          }
-        }
-        
-        return block;
-      }));
-      
-      const { generateReport } = await import('./report-generator.js');
-      const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData);
-      
-      // Generate PDF
-      const { generatePDF } = await import('./pdf-generator.js');
-      const pdfBuffer = await generatePDF(generatedReport);
-      
-      // Set headers for PDF preview (inline, not download)
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', 'inline');
-      res.setHeader('Content-Length', pdfBuffer.length);
-      // Allow embedding in same-origin iframes (fixes Chromium blocking)
-      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-      // Modern CSP header to allow iframe embedding
-      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
-      
-      res.send(pdfBuffer);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Error generating survey V2 PDF preview:", error);
-      res.status(500).json({ error: "Failed to generate PDF preview" });
-    }
-  };
-
-  // Support both GET and POST for PDF preview
-  app.get("/api/surveys-v2/:surveyId/preview-pdf", previewSurveyPDF);
-  app.post("/api/surveys-v2/:surveyId/preview-pdf", previewSurveyPDF);
-
   // AI Vision Analysis for Overview Photos (Global + Contractor)
   app.post("/api/ai/analyze-overview", async (req, res) => {
     try {
       const { globalImageBase64, contractorImageBase64, language, streetAddress } = req.body;
       
-      if (!globalImageBase64) {
-        return res.status(400).json({ error: "Global image is required" });
+      if (!globalImageBase64 || !contractorImageBase64) {
+        return res.status(400).json({ error: "Both global and contractor images are required" });
       }
       
       const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
       
-      console.log("[AI VISION] Analyzing overview photos (language: " + aiLanguage + ", street: " + (streetAddress || "unknown") + ", hasContractor: " + !!contractorImageBase64 + ")");
+      console.log("[AI VISION] Analyzing overview photos (language: " + aiLanguage + ", street: " + (streetAddress || "unknown") + ")");
       
-      const result = await analyzeOverviewPhotos(globalImageBase64, contractorImageBase64 || null, aiLanguage, streetAddress);
+      const result = await analyzeOverviewPhotos(globalImageBase64, contractorImageBase64, aiLanguage, streetAddress);
       
       console.log("[AI VISION] Overview analysis complete");
       
@@ -4459,162 +3491,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error generating survey PDF:", error);
       res.status(500).json({ error: "Failed to generate survey PDF" });
-    }
-  });
-
-  // =============================================================================
-  // REPORT DATA TEMPLATES (Modular templates for formatting survey findings)
-  // =============================================================================
-
-  // Get all report data templates (optionally filtered by report type)
-  app.get("/api/report-data-templates", requireAuth, async (req, res) => {
-    try {
-      const reportTypeId = req.query.reportTypeId as string | undefined;
-      const templates = await storage.getReportDataTemplates(reportTypeId);
-      res.json(templates);
-    } catch (error) {
-      console.error("Error fetching report data templates:", error);
-      res.status(500).json({ error: "Failed to fetch report data templates" });
-    }
-  });
-
-  // Get a single report data template
-  app.get("/api/report-data-templates/:id", requireAuth, async (req, res) => {
-    try {
-      const template = await storage.getReportDataTemplate(req.params.id);
-      if (!template) {
-        return res.status(404).json({ error: "Report data template not found" });
-      }
-      res.json(template);
-    } catch (error) {
-      console.error("Error fetching report data template:", error);
-      res.status(500).json({ error: "Failed to fetch report data template" });
-    }
-  });
-
-  // Create a new report data template
-  app.post("/api/report-data-templates", requireAuth, async (req, res) => {
-    try {
-      const validatedData = insertReportDataTemplateSchema.parse(req.body);
-      const template = await storage.createReportDataTemplate(validatedData);
-      res.status(201).json(template);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Error creating report data template:", error);
-      res.status(500).json({ error: "Failed to create report data template" });
-    }
-  });
-
-  // Update a report data template
-  app.patch("/api/report-data-templates/:id", requireAuth, async (req, res) => {
-    try {
-      const validatedData = insertReportDataTemplateSchema.partial().parse(req.body);
-      const template = await storage.updateReportDataTemplate(req.params.id, validatedData);
-      if (!template) {
-        return res.status(404).json({ error: "Report data template not found" });
-      }
-      res.json(template);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Error updating report data template:", error);
-      res.status(500).json({ error: "Failed to update report data template" });
-    }
-  });
-
-  // Delete a report data template
-  app.delete("/api/report-data-templates/:id", requireAuth, async (req, res) => {
-    try {
-      await storage.deleteReportDataTemplate(req.params.id);
-      res.status(204).send();
-    } catch (error) {
-      console.error("Error deleting report data template:", error);
-      res.status(500).json({ error: "Failed to delete report data template" });
-    }
-  });
-
-  // Get blocks for a report data template
-  app.get("/api/report-data-templates/:id/blocks", requireAuth, async (req, res) => {
-    try {
-      const blocks = await storage.getReportDataTemplateBlocks(req.params.id);
-      // Disable HTTP caching to ensure live preview updates immediately
-      res.set('Cache-Control', 'no-store, max-age=0');
-      res.removeHeader('ETag');
-      res.json(blocks);
-    } catch (error) {
-      console.error("Error fetching report data template blocks:", error);
-      res.status(500).json({ error: "Failed to fetch blocks" });
-    }
-  });
-
-  // Create a new block for a report data template
-  app.post("/api/report-data-templates/:id/blocks", requireAuth, async (req, res) => {
-    try {
-      const validatedData = insertReportDataTemplateBlockSchema.parse({
-        ...req.body,
-        templateId: req.params.id,
-      });
-      const block = await storage.createReportDataTemplateBlock(validatedData);
-      res.status(201).json(block);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Error creating report data template block:", error);
-      res.status(500).json({ error: "Failed to create block" });
-    }
-  });
-
-  // Reorder report data template blocks (MUST come before :blockId route!)
-  app.patch("/api/report-data-templates/:id/blocks/reorder", requireAuth, async (req, res) => {
-    try {
-      const { blocks } = z.object({
-        blocks: z.array(z.object({
-          id: z.string(),
-          orderIndex: z.number(),
-        })),
-      }).parse(req.body);
-      
-      await storage.reorderReportDataTemplateBlocks(blocks);
-      res.status(204).send();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Error reordering blocks:", error);
-      res.status(500).json({ error: "Failed to reorder blocks" });
-    }
-  });
-
-  // Update a report data template block
-  app.patch("/api/report-data-templates/:templateId/blocks/:blockId", requireAuth, async (req, res) => {
-    try {
-      const validatedData = insertReportDataTemplateBlockSchema.partial().parse(req.body);
-      const block = await storage.updateReportDataTemplateBlock(req.params.blockId, validatedData);
-      if (!block) {
-        return res.status(404).json({ error: "Block not found" });
-      }
-      res.json(block);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Error updating report data template block:", error);
-      res.status(500).json({ error: "Failed to update block" });
-    }
-  });
-
-  // Delete a report data template block
-  app.delete("/api/report-data-templates/:templateId/blocks/:blockId", requireAuth, async (req, res) => {
-    try {
-      await storage.deleteReportDataTemplateBlock(req.params.blockId);
-      res.status(204).send();
-    } catch (error) {
-      console.error("Error deleting report data template block:", error);
-      res.status(500).json({ error: "Failed to delete block" });
     }
   });
 

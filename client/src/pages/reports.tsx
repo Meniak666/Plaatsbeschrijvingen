@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown, Trash2, Plus } from "lucide-react";
+import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -35,13 +35,11 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { MakeReportDialog } from "@/components/make-report-dialog";
 
 type SurveyWithRelations = Survey & {
   client?: Client;
   template?: SurveyTemplate;
   project?: Project;
-  reportNumber?: number;
 };
 
 export default function Reports() {
@@ -54,7 +52,6 @@ export default function Reports() {
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [surveyToDelete, setSurveyToDelete] = useState<Survey | null>(null);
-  const [makeReportDialogOpen, setMakeReportDialogOpen] = useState(false);
 
   const { data: surveysResponse, isLoading } = useQuery<{ data: SurveyWithRelations[], total: number, page: number, limit: number, totalPages: number }>({
     queryKey: ["/api/surveys-v2/all"],
@@ -149,10 +146,6 @@ export default function Reports() {
               {t("reports.description")}
             </p>
           </div>
-          <Button onClick={() => setMakeReportDialogOpen(true)} data-testid="button-make-report">
-            <Plus className="h-4 w-4 mr-2" />
-            Make Report
-          </Button>
         </div>
 
         <Card>
@@ -230,18 +223,7 @@ export default function Reports() {
                     <div className="flex-1 min-w-0 space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         <CardTitle className="text-xl">
-                          {(() => {
-                            // Format: clientNumber_projectNumber_reportNumber clientName (e.g., "3170_11_2356_3 Cabine Kempen")
-                            const clientNumber = survey.client?.number;
-                            const projectNumber = survey.project?.number;
-                            const reportNumber = survey.reportNumber;
-                            const clientName = survey.client?.name;
-                            
-                            if (clientNumber && projectNumber && reportNumber && clientName) {
-                              return `${clientNumber}_${projectNumber}_${reportNumber} ${clientName}`;
-                            }
-                            return survey.template?.name || "Mobile Survey Report";
-                          })()}
+                          {survey.template?.name || "Mobile Survey Report"}
                         </CardTitle>
                         <Badge className={getStatusColor(survey.status)}>
                           {survey.status}
@@ -367,11 +349,6 @@ export default function Reports() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-
-        <MakeReportDialog
-          open={makeReportDialogOpen}
-          onOpenChange={setMakeReportDialogOpen}
-        />
       </div>
     </div>
   );

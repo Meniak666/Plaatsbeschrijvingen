@@ -75,11 +75,6 @@ export interface GeneratedReport {
   blocks: ProcessedBlock[];
   data: ReportData;
   generatedAt: string;
-  // Report Data Template for customized findings rendering
-  reportDataTemplate?: {
-    template: any;
-    blocks: any[];
-  };
 }
 
 /**
@@ -128,8 +123,7 @@ export function processBlockContent(block: ReportTemplateBlock, data: ReportData
 export function generateReport(
   template: ReportTemplate,
   blocks: ReportTemplateBlock[],
-  data: ReportData,
-  reportDataTemplate?: { template: any; blocks: any[] }
+  data: ReportData
 ): GeneratedReport {
   // Sort blocks by order
   const sortedBlocks = [...blocks].sort((a, b) => a.orderIndex - b.orderIndex);
@@ -145,7 +139,6 @@ export function generateReport(
     blocks: processedBlocks,
     data,
     generatedAt: new Date().toISOString(),
-    reportDataTemplate,
   };
 }
 

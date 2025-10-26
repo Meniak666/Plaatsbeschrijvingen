@@ -1,4 +1,4 @@
-import { Building2, Mail, Phone, Globe, MapPin, Image } from 'lucide-react';
+import { Building2, Mail, Phone, Globe, MapPin } from 'lucide-react';
 import { substituteVariables } from '@shared/variable-substitution';
 import { ReportDataContext } from '@shared/report-variables';
 
@@ -15,11 +15,6 @@ interface ProcessedBlock {
 interface BlockPreviewProps {
   block: ProcessedBlock;
   reportData?: Partial<ReportDataContext>;
-  reportDataTemplate?: {
-    id: number;
-    name: string;
-    blocks: any[];
-  };
 }
 
 export function LogoBlockPreview({ block }: BlockPreviewProps) {
@@ -327,7 +322,7 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
   );
 }
 
-export function ReportDataBlockPreview({ block, reportData, reportDataTemplate }: BlockPreviewProps) {
+export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps) {
   const settings = block.settings || {};
   
   const surveyResponses = reportData?.surveyResponses;
@@ -335,22 +330,11 @@ export function ReportDataBlockPreview({ block, reportData, reportDataTemplate }
   // Check if this is a V2 survey (has findings instead of surveyResponses)
   const isV2Survey = !surveyResponses && (reportData?.totalFindings || reportData?.violations || reportData?.goodPractices);
   
-  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey, 'reportDataTemplate:', reportDataTemplate);
+  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey);
   
   if (!surveyResponses && !isV2Survey) {
     return <div className="text-muted-foreground italic">No survey data available</div>;
   }
-
-  // Extract styling from Report Data Template blocks
-  const getTemplateBlockSettings = (blockType: string) => {
-    if (!reportDataTemplate?.blocks) return null;
-    const templateBlock = reportDataTemplate.blocks.find((b: any) => b.blockType === blockType);
-    return templateBlock?.settings || null;
-  };
-
-  const textBoxSettings = getTemplateBlockSettings('textBoxStyle');
-  const titleSettings = getTemplateBlockSettings('titleStyle');
-  const photoLayoutSettings = getTemplateBlockSettings('photoLayout');
   
   // Handle V2 survey data
   if (isV2Survey) {
@@ -413,85 +397,43 @@ export function ReportDataBlockPreview({ block, reportData, reportDataTemplate }
             </div>
           )}
           
-          {Object.keys(findingsByCategory).map((category) => {
-            // Category header styling from template
-            const titleFontSize = titleSettings?.fontSize || '18px';
-            const titleFontWeight = titleSettings?.fontWeight || 'bold';
-            const titleTextAlign = titleSettings?.textAlign || 'center';
-            const titleTextDecoration = titleSettings?.underline ? 'underline' : 'none';
-            
-            return (
+          {Object.keys(findingsByCategory).map((category) => (
             <div key={category} className="space-y-3">
-              {/* Category header */}
-              <h2 
-                className="my-6"
-                style={{
-                  fontSize: titleFontSize,
-                  fontWeight: titleFontWeight,
-                  textAlign: titleTextAlign as any,
-                  textDecoration: titleTextDecoration
-                }}
-              >
+              {/* Category header - bold, centered, underlined */}
+              <h2 className="text-center text-lg font-bold underline my-6">
                 {category}
               </h2>
               
               {/* Findings for this category */}
               {findingsByCategory[category].map((finding, idx) => {
                 const isPositive = finding.isPositive === true;
-                
-                // Use template settings or fallback to hard-coded defaults
-                const bgColor = textBoxSettings 
-                  ? (isPositive ? textBoxSettings.goodPracticeBgColor : textBoxSettings.violationBgColor)
-                  : (isPositive ? '#dcfce7' : '#fee2e2');
-                
-                const solutionColor = textBoxSettings?.solutionBgColor || '#dbeafe';
-                const showSolution = textBoxSettings?.showSolution !== false;
-                
-                // Photo layout settings
-                const photoPosition = photoLayoutSettings?.photoPosition || 'right';
-                const photoWidth = photoLayoutSettings?.photoWidth || 200;
-                
-                const photoElement = finding.photoUrl && settings.includePhotos !== false && (
-                  <div 
-                    className="flex-shrink-0" 
-                    style={{ width: `${photoWidth}px` }}
-                  >
-                    <img 
-                      src={finding.photoUrl} 
-                      alt="Finding photo"
-                      className="w-full h-auto rounded-md object-cover"
-                    />
-                  </div>
-                );
+                const bgColor = isPositive ? 'bg-green-50 dark:bg-green-950/20' : 'bg-red-50 dark:bg-red-950/20';
+                const borderColor = isPositive ? 'border-green-200 dark:border-green-800' : 'border-red-200 dark:border-red-800';
                 
                 return (
-                  <div 
-                    key={idx} 
-                    className="flex gap-4 p-4 rounded-md border"
-                    style={{ 
-                      backgroundColor: bgColor,
-                      borderColor: bgColor 
-                    }}
-                  >
-                    {photoPosition === 'left' && photoElement}
+                  <div key={idx} className={`flex gap-4 p-4 rounded-md border ${bgColor} ${borderColor}`}>
                     <div className="flex-1 space-y-2">
                       <p className="text-sm leading-relaxed">{finding.description}</p>
-                      {finding.solution && showSolution && (
-                        <div 
-                          className="p-2 rounded-md text-sm leading-relaxed"
-                          style={{ backgroundColor: solutionColor }}
-                        >
+                      {finding.solution && (
+                        <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed">
                           <strong>{surveyLanguage === 'nl' ? 'Oplossing:' : 'Solution:'}</strong> {finding.solution}
-                        </div>
+                        </p>
                       )}
                     </div>
-                    {photoPosition === 'right' && photoElement}
+                    {finding.photoUrl && settings.includePhotos !== false && (
+                      <div className="flex-shrink-0 w-48">
+                        <img 
+                          src={finding.photoUrl} 
+                          alt="Finding photo"
+                          className="w-full h-auto rounded-md object-cover"
+                        />
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
-          );
-          })}
+          ))}
         </div>
       );
     }
@@ -638,65 +580,6 @@ export function ReportDataBlockPreview({ block, reportData, reportDataTemplate }
   );
 }
 
-export function PhotoGalleryBlockPreview({ block, reportData }: BlockPreviewProps) {
-  const settings = block.settings || {};
-  const photos = reportData?.photos || [];
-  
-  if (photos.length === 0) {
-    return (
-      <div className="flex items-center justify-center bg-muted/30 rounded-md h-48">
-        <div className="text-center">
-          <Image className="w-16 h-16 text-muted-foreground mx-auto mb-2" />
-          <p className="text-sm text-muted-foreground">No photos available</p>
-        </div>
-      </div>
-    );
-  }
-  
-  const columns = settings.columns || 3;
-  const showCaptions = settings.showCaptions !== false;
-  const showSubsections = settings.showSubsections !== false;
-  const title = settings.title || 'Photo Gallery';
-  
-  const getGridCols = () => {
-    switch (columns) {
-      case 1: return 'grid-cols-1';
-      case 2: return 'grid-cols-2';
-      case 3: return 'grid-cols-3';
-      case 4: return 'grid-cols-4';
-      default: return 'grid-cols-3';
-    }
-  };
-  
-  return (
-    <div className="space-y-3">
-      {title && <h3 className="font-bold text-lg">{title}</h3>}
-      <div className={`grid ${getGridCols()} gap-4`}>
-        {photos.map((photo: any, idx: number) => (
-          <div key={idx} className="space-y-2">
-            <img 
-              src={photo.url} 
-              alt={photo.caption || 'Site photo'}
-              className="w-full h-auto rounded-md object-cover"
-              style={{ aspectRatio: '4/3' }}
-            />
-            {showCaptions && photo.caption && (
-              <p className="text-xs text-muted-foreground text-center">
-                {photo.caption}
-              </p>
-            )}
-            {showSubsections && photo.subsectionName && (
-              <p className="text-xs text-muted-foreground/70 text-center italic">
-                {photo.subsectionName}
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function BlockPreview({ block, reportData }: BlockPreviewProps) {
   switch (block.type) {
     case 'logo':
@@ -711,8 +594,6 @@ export function BlockPreview({ block, reportData }: BlockPreviewProps) {
       return <SiteImageBlockPreview block={block} reportData={reportData} />;
     case 'contacts':
       return <ContactsBlockPreview block={block} reportData={reportData} />;
-    case 'photoGallery':
-      return <PhotoGalleryBlockPreview block={block} reportData={reportData} />;
     case 'reportData':
       return <ReportDataBlockPreview block={block} reportData={reportData} />;
     default:

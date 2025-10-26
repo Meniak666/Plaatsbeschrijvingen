@@ -127,12 +127,6 @@ export interface ReportDataContext {
   siteImage?: string;
   globalPhotoUrl?: string;
   contractorPhotoUrl?: string;
-  // Photo Gallery
-  photos?: Array<{
-    url: string;
-    caption: string | null;
-    subsectionName: string | null;
-  }>;
   generatedDate: Date;
   generatedBy: string;
 }
@@ -227,12 +221,6 @@ export const reportDataContextSchema = z.object({
   siteImage: z.string().optional(),
   globalPhotoUrl: z.string().optional(),
   contractorPhotoUrl: z.string().optional(),
-  // Photo Gallery
-  photos: z.array(z.object({
-    url: z.string(),
-    caption: z.string().nullable(),
-    subsectionName: z.string().nullable(),
-  })).optional(),
   generatedDate: z.date(),
   generatedBy: z.string(),
 });

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, numeric, jsonb, index, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, numeric, jsonb, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -15,13 +15,9 @@ export const clients = pgTable("clients", {
   notes: text("notes"),
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
   defaultReportTemplateId: varchar("default_report_template_id").references(() => reportTemplates.id, { onDelete: "set null" }),
-  defaultEmailTemplateId: varchar("default_email_template_id").references(() => documentTemplates.id, { onDelete: "set null" }),
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "set null" }), // Default report type for projects under this client
   scoringConfig: jsonb("scoring_config"), // Scoring configuration for safety violation categories, weights, and thresholds
   createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  reportTypeIdIdx: index("clients_report_type_id_idx").on(table.reportTypeId),
-}));
+});
 
 export const clientsRelations = relations(clients, ({ one, many }) => ({
   template: one(surveyTemplates, {
@@ -31,14 +27,6 @@ export const clientsRelations = relations(clients, ({ one, many }) => ({
   defaultReportTemplate: one(reportTemplates, {
     fields: [clients.defaultReportTemplateId],
     references: [reportTemplates.id],
-  }),
-  defaultEmailTemplate: one(documentTemplates, {
-    fields: [clients.defaultEmailTemplateId],
-    references: [documentTemplates.id],
-  }),
-  reportType: one(reportTypes, {
-    fields: [clients.reportTypeId],
-    references: [reportTypes.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -88,7 +76,6 @@ export const projects = pgTable("projects", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   scheduleType: text("schedule_type").default("none"),
   scheduleCount: integer("schedule_count"),
   vgpEnabled: boolean("vgp_enabled").default(false),
@@ -96,7 +83,6 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   clientIdIdx: index("projects_client_id_idx").on(table.clientId),
-  reportTypeIdIdx: index("projects_report_type_id_idx").on(table.reportTypeId),
   startDateIdx: index("projects_start_date_idx").on(table.startDate),
   endDateIdx: index("projects_end_date_idx").on(table.endDate),
 }));
@@ -105,10 +91,6 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
   client: one(clients, {
     fields: [projects.clientId],
     references: [clients.id],
-  }),
-  reportType: one(reportTypes, {
-    fields: [projects.reportTypeId],
-    references: [reportTypes.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -121,17 +103,10 @@ export const surveyTemplates = pgTable("survey_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  reportTypeIdIdx: index("survey_templates_report_type_id_idx").on(table.reportTypeId),
-}));
+});
 
-export const surveyTemplatesRelations = relations(surveyTemplates, ({ one, many }) => ({
-  reportType: one(reportTypes, {
-    fields: [surveyTemplates.reportTypeId],
-    references: [reportTypes.id],
-  }),
+export const surveyTemplatesRelations = relations(surveyTemplates, ({ many }) => ({
   checks: many(templateChecks),
   subjects: many(templateSubjects),
   surveys: many(surveys),
@@ -258,7 +233,6 @@ export const surveys = pgTable("surveys", {
   templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "restrict" }).notNull(),
   projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   conductedBy: text("conducted_by").notNull(),
   date: timestamp("date").defaultNow().notNull(),
   score: numeric("score"),
@@ -270,7 +244,6 @@ export const surveys = pgTable("surveys", {
   clientIdIdx: index("surveys_client_id_idx").on(table.clientId),
   projectIdIdx: index("surveys_project_id_idx").on(table.projectId),
   templateIdIdx: index("surveys_template_id_idx").on(table.templateId),
-  reportTypeIdIdx: index("surveys_report_type_id_idx").on(table.reportTypeId),
   dateIdx: index("surveys_date_idx").on(table.date),
   statusIdx: index("surveys_status_idx").on(table.status),
 }));
@@ -288,10 +261,6 @@ export const surveysRelations = relations(surveys, ({ one, many }) => ({
     fields: [surveys.projectId],
     references: [projects.id],
   }),
-  reportType: one(reportTypes, {
-    fields: [surveys.reportTypeId],
-    references: [reportTypes.id],
-  }),
   responses: many(surveyResponses),
   subsectionResponses: many(surveySubsectionResponses),
   parties: many(surveyParties),
@@ -302,8 +271,6 @@ export const surveysV2 = pgTable("surveys_v2", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
-  reportNumber: integer("report_number"), // Sequential report number per project for naming: clientNumber_projectNumber_reportNumber_clientName
   conductedBy: text("conducted_by").notNull(),
   date: timestamp("date").defaultNow().notNull(),
   aiLanguage: text("ai_language").default("nl").notNull(), // 'nl', 'fr', or 'both'
@@ -330,13 +297,10 @@ export const surveysV2 = pgTable("surveys_v2", {
 }, (table) => ({
   projectIdIdx: index("surveys_v2_project_id_idx").on(table.projectId),
   clientIdIdx: index("surveys_v2_client_id_idx").on(table.clientId),
-  reportTypeIdIdx: index("surveys_v2_report_type_id_idx").on(table.reportTypeId),
   dateIdx: index("surveys_v2_date_idx").on(table.date),
-  reportNumberIdx: index("surveys_v2_report_number_idx").on(table.projectId, table.reportNumber),
-  uniqueProjectReportNumber: unique("surveys_v2_project_report_number_unique").on(table.projectId, table.reportNumber),
 }));
 
-export const surveysV2Relations = relations(surveysV2, ({ one, many }) => ({
+export const surveysV2Relations = relations(surveysV2, ({ one }) => ({
   client: one(clients, {
     fields: [surveysV2.clientId],
     references: [clients.id],
@@ -345,11 +309,6 @@ export const surveysV2Relations = relations(surveysV2, ({ one, many }) => ({
     fields: [surveysV2.projectId],
     references: [projects.id],
   }),
-  reportType: one(reportTypes, {
-    fields: [surveysV2.reportTypeId],
-    references: [reportTypes.id],
-  }),
-  reportItems: many(reportItems),
 }));
 
 // Survey Responses table
@@ -446,7 +405,6 @@ export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
 // AI Training table (manually added examples to teach the AI)
 export const aiTraining = pgTable("ai_training", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "cascade" }).notNull(), // Link to specific report type
   photoUrl: text("photo_url").notNull(),
   title: text("title").notNull(), // Short title like "Proper PPE Usage" or "Missing Safety Railings"
   description: text("description").notNull(), // Detailed description of what's good or bad
@@ -459,17 +417,12 @@ export const aiTraining = pgTable("ai_training", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   createdByIdx: index("ai_training_created_by_idx").on(table.createdBy),
-  reportTypeIdIdx: index("ai_training_report_type_id_idx").on(table.reportTypeId),
 }));
 
 export const aiTrainingRelations = relations(aiTraining, ({ one }) => ({
   creator: one(users, {
     fields: [aiTraining.createdBy],
     references: [users.id],
-  }),
-  reportType: one(reportTypes, {
-    fields: [aiTraining.reportTypeId],
-    references: [reportTypes.id],
   }),
 }));
 
@@ -590,7 +543,7 @@ export const users = pgTable("users", {
   canScheduleSurveys: boolean("can_schedule_surveys").default(false).notNull(),
 });
 
-// Report Templates (Visual PDF report builder - agnostic wrapper for layout and contacts only)
+// Report Templates (Visual PDF report builder)
 export const reportTemplates = pgTable("report_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
@@ -675,143 +628,6 @@ export const reportAssetsRelations = relations(reportAssets, ({ one }) => ({
   }),
 }));
 
-// Report Types table (defines different types of reports: safety-survey, photo-report, site-description)
-export const reportTypes = pgTable("report_types", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  slug: text("slug").notNull().unique(), // e.g., "safety-survey", "photo-report", "site-description"
-  displayName: text("display_name").notNull(), // User-friendly name
-  description: text("description"), // Optional description
-  usesScoring: boolean("uses_scoring").default(false).notNull(), // Does this type use weighted scoring?
-  requiresContacts: boolean("requires_contacts").default(false).notNull(), // Are contacts required?
-  hasPhotoGallery: boolean("has_photo_gallery").default(false).notNull(), // Special photo gallery block in PDF?
-  requiresAIAnalysis: boolean("requires_ai_analysis").default(false).notNull(), // AI hazard detection active?
-  allowsScheduling: boolean("allows_scheduling").default(false).notNull(), // Can this type be scheduled?
-  requiresProject: boolean("requires_project").default(true).notNull(), // Must be associated with a project?
-  defaultReportDataTemplateId: varchar("default_report_data_template_id"), // Default Report Data Template for this report type (FK added via reportDataTemplates relation)
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const reportTypesRelations = relations(reportTypes, ({ one, many }) => ({
-  defaultReportDataTemplate: one(reportDataTemplates, {
-    fields: [reportTypes.defaultReportDataTemplateId],
-    references: [reportDataTemplates.id],
-  }),
-  surveyTemplates: many(surveyTemplates),
-  projects: many(projects),
-  surveys: many(surveys),
-  reportTemplates: many(reportTemplates),
-  reportDataTemplates: many(reportDataTemplates),
-  presetLists: many(presetLists),
-}));
-
-// Preset Lists table (predefined section/room/group names for quick adding in reports)
-export const presetLists = pgTable("preset_lists", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(), // e.g., "Residential Rooms", "Office Zones", "Construction Areas"
-  description: text("description"), // Optional description
-  items: text("items").array().notNull(), // Array of preset names, e.g., ["Badkamer", "Keuken", "Living"]
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "cascade" }), // Optional: limit to specific report type
-  isGlobal: boolean("is_global").default(true).notNull(), // If true, available for all report types (when reportTypeId is null)
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  reportTypeIdIdx: index("preset_lists_report_type_id_idx").on(table.reportTypeId),
-}));
-
-export const presetListsRelations = relations(presetLists, ({ one }) => ({
-  reportType: one(reportTypes, {
-    fields: [presetLists.reportTypeId],
-    references: [reportTypes.id],
-  }),
-}));
-
-// Report Items table (groupings of photos with metadata for domain-specific reports)
-export const reportItems = pgTable("report_items", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  surveyV2Id: varchar("survey_v2_id").references(() => surveysV2.id, { onDelete: "cascade" }).notNull(),
-  title: text("title").notNull(), // e.g., "Asbest Type A - Gang"
-  type: text("type"), // Domain-specific: asbestos type, equipment type, etc.
-  riskScore: text("risk_score"), // Domain-specific: High/Medium/Low, or numeric score
-  location: text("location"), // Specific location description
-  aiFindings: jsonb("ai_findings"), // AI-detected findings for this item
-  metadata: jsonb("metadata"), // Flexible field for domain-specific data
-  order: integer("order").notNull().default(0), // Display order
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  surveyV2IdIdx: index("report_items_survey_v2_id_idx").on(table.surveyV2Id),
-  orderIdx: index("report_items_order_idx").on(table.order),
-}));
-
-export const reportItemsRelations = relations(reportItems, ({ one, many }) => ({
-  survey: one(surveysV2, {
-    fields: [reportItems.surveyV2Id],
-    references: [surveysV2.id],
-  }),
-  photos: many(reportPhotos),
-}));
-
-// Report Photos table (individual photos within report items)
-export const reportPhotos = pgTable("report_photos", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  reportItemId: varchar("report_item_id").references(() => reportItems.id, { onDelete: "cascade" }).notNull(),
-  url: text("url").notNull(), // Photo URL/path
-  aiAnalysis: jsonb("ai_analysis"), // AI analysis results for this specific photo
-  caption: text("caption"), // User-editable caption
-  order: integer("order").notNull().default(0), // Display order within the item
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  reportItemIdIdx: index("report_photos_report_item_id_idx").on(table.reportItemId),
-  orderIdx: index("report_photos_order_idx").on(table.order),
-}));
-
-export const reportPhotosRelations = relations(reportPhotos, ({ one }) => ({
-  item: one(reportItems, {
-    fields: [reportPhotos.reportItemId],
-    references: [reportItems.id],
-  }),
-}));
-
-// Report Data Templates (Modular templates for formatting survey findings/violations within reportData blocks)
-export const reportDataTemplates = pgTable("report_data_templates", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  description: text("description"),
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
-  isDefault: boolean("is_default").default(false).notNull(), // Is this the default template for this report type?
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (table) => ({
-  reportTypeIdIdx: index("report_data_templates_report_type_id_idx").on(table.reportTypeId),
-}));
-
-export const reportDataTemplatesRelations = relations(reportDataTemplates, ({ one, many }) => ({
-  reportType: one(reportTypes, {
-    fields: [reportDataTemplates.reportTypeId],
-    references: [reportTypes.id],
-  }),
-  blocks: many(reportDataTemplateBlocks),
-}));
-
-// Report Data Template Blocks (Individual formatting blocks within a Report Data Template)
-export const reportDataTemplateBlocks = pgTable("report_data_template_blocks", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  templateId: varchar("template_id").references(() => reportDataTemplates.id, { onDelete: "cascade" }).notNull(),
-  type: text("type").notNull(), // titleStyle, textBoxStyle, photoLayout, statisticalSummary, conditionalSection, signatureBlock, spacer, categoryLayout, findingsDisplay
-  label: text("label"), // User-friendly label for the block
-  settings: jsonb("settings").notNull(), // Block-specific configuration (colors, fonts, layout, conditions, etc.)
-  orderIndex: integer("order_index").notNull().default(0),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  templateIdIdx: index("report_data_template_blocks_template_id_idx").on(table.templateId),
-  orderIndexIdx: index("report_data_template_blocks_order_index_idx").on(table.orderIndex),
-}));
-
-export const reportDataTemplateBlocksRelations = relations(reportDataTemplateBlocks, ({ one }) => ({
-  template: one(reportDataTemplates, {
-    fields: [reportDataTemplateBlocks.templateId],
-    references: [reportDataTemplates.id],
-  }),
-}));
-
 // Scoring Configuration Zod Schemas (defined before insert schemas to avoid circular dependency)
 export const scoringSubjectSchema = z.object({
   id: z.string().min(1),
@@ -868,12 +684,6 @@ export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ i
 export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: true, createdAt: true });
 export const insertAiTrainingSchema = createInsertSchema(aiTraining).omit({ id: true, createdAt: true });
 export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
-export const insertReportTypeSchema = createInsertSchema(reportTypes).omit({ id: true, createdAt: true });
-export const insertPresetListSchema = createInsertSchema(presetLists).omit({ id: true, createdAt: true });
-export const insertReportItemSchema = createInsertSchema(reportItems).omit({ id: true, createdAt: true });
-export const insertReportPhotoSchema = createInsertSchema(reportPhotos).omit({ id: true, createdAt: true });
-export const insertReportDataTemplateSchema = createInsertSchema(reportDataTemplates).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertReportDataTemplateBlockSchema = createInsertSchema(reportDataTemplateBlocks).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -924,15 +734,3 @@ export type AiTraining = typeof aiTraining.$inferSelect;
 export type InsertAiTraining = z.infer<typeof insertAiTrainingSchema>;
 export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
-export type ReportType = typeof reportTypes.$inferSelect;
-export type InsertReportType = z.infer<typeof insertReportTypeSchema>;
-export type PresetList = typeof presetLists.$inferSelect;
-export type InsertPresetList = z.infer<typeof insertPresetListSchema>;
-export type ReportItem = typeof reportItems.$inferSelect;
-export type InsertReportItem = z.infer<typeof insertReportItemSchema>;
-export type ReportPhoto = typeof reportPhotos.$inferSelect;
-export type InsertReportPhoto = z.infer<typeof insertReportPhotoSchema>;
-export type ReportDataTemplate = typeof reportDataTemplates.$inferSelect;
-export type InsertReportDataTemplate = z.infer<typeof insertReportDataTemplateSchema>;
-export type ReportDataTemplateBlock = typeof reportDataTemplateBlocks.$inferSelect;
-export type InsertReportDataTemplateBlock = z.infer<typeof insertReportDataTemplateBlockSchema>;

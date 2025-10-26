@@ -318,7 +318,6 @@ export function transformSurveyV2DataForReport(surveyData: {
   }
   
   // Add findings data
-  console.log('[TRANSFORM SURVEY] survey.findings:', survey?.findings, 'isArray:', Array.isArray(survey?.findings));
   if (survey?.findings && Array.isArray(survey.findings)) {
     const violations = survey.findings.filter((f: any) => !f.isPositive);
     const goodPractices = survey.findings.filter((f: any) => f.isPositive);
@@ -344,7 +343,6 @@ export function transformSurveyV2DataForReport(surveyData: {
     data.findings = survey.findings;
     
     // Add detailed findings data for categoryLayout (with photo URLs and solutions)
-    console.log('[TRANSFORM SURVEY] Creating findingsData from', survey.findings.length, 'findings');
     data.findingsData = survey.findings.map((f: any) => {
       const category = f.category ? getTextValue(f.category, survey.aiLanguage || 'nl') : '';
       const description = f.description ? getTextValue(f.description, survey.aiLanguage || 'nl') : f.text || '';
@@ -368,10 +366,9 @@ export function transformSurveyV2DataForReport(surveyData: {
         }
       }
       
-      // Get photo URL for this finding
-      // Support both direct photoUrl (new V2 system) and photoIndex (legacy)
-      let photoUrl = f.photoUrl || '';
-      if (!photoUrl && f.photoIndex !== undefined && survey.sitePhotoUrls && survey.sitePhotoUrls[f.photoIndex]) {
+      // Get photo URL for this finding based on photoIndex
+      let photoUrl = '';
+      if (f.photoIndex !== undefined && survey.sitePhotoUrls && survey.sitePhotoUrls[f.photoIndex]) {
         photoUrl = survey.sitePhotoUrls[f.photoIndex];
       }
       
@@ -383,47 +380,11 @@ export function transformSurveyV2DataForReport(surveyData: {
         photoUrl,
       };
     });
-    console.log('[TRANSFORM SURVEY] Created findingsData with', data.findingsData.length, 'items');
   } else {
     data.totalFindings = '0';
     data.totalViolations = '0';
     data.totalGoodPractices = '0';
     data.findingsData = [];
-  }
-  
-  // Add photos array for photoGallery blocks
-  // Combine site photos with findings data to create a comprehensive photo gallery
-  if (survey?.sitePhotoUrls && Array.isArray(survey.sitePhotoUrls) && survey.sitePhotoUrls.length > 0) {
-    data.photos = survey.sitePhotoUrls.map((url: string, index: number) => {
-      // Find any finding that references this photo
-      const relatedFinding = survey.findings?.find((f: any) => f.photoIndex === index);
-      
-      let caption = '';
-      let subsectionName = '';
-      
-      if (relatedFinding) {
-        const category = relatedFinding.category ? getTextValue(relatedFinding.category, survey.aiLanguage || 'nl') : '';
-        const description = relatedFinding.description ? getTextValue(relatedFinding.description, survey.aiLanguage || 'nl') : relatedFinding.text || '';
-        
-        // Create caption from category and description
-        if (category && description) {
-          caption = `${category}: ${description}`;
-        } else if (description) {
-          caption = description;
-        }
-        
-        // Use category as subsection name
-        subsectionName = category;
-      }
-      
-      return {
-        url,
-        caption,
-        subsectionName,
-      };
-    });
-  } else {
-    data.photos = [];
   }
   
   return data;

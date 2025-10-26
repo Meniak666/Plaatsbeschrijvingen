@@ -19,7 +19,6 @@
     "emailTemplates": "Modèles d'e-mail",
     "documentTemplates": "Modèles de document",
     "reportTemplates": "Modèles de rapport PDF",
-    "reportDataTemplates": "Modèles de données de rapport",
     "settings": "Paramètres"
   },
   "common": {
@@ -381,8 +380,7 @@
         "siteImage": "Image du site",
         "contacts": "Liste des contacts",
         "text": "Bloc de texte",
-        "reportData": "Données du rapport",
-        "photoGallery": "Galerie de photos"
+        "reportData": "Données du rapport"
       }
     }
   },

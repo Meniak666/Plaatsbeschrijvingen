@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, ChevronsUpDown, Settings, Trash2, AlertCircle } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,11 +9,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
@@ -219,12 +214,6 @@ export default function ConductSurveyMobileV2() {
     const urlParams = new URLSearchParams(window.location.search);
     return urlParams.get('surveyId') || `survey-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
   });
-  
-  // Settings sheet state
-  const [showSettings, setShowSettings] = useState(false);
-  const [incompleteSurveys, setIncompleteSurveys] = useState<Array<{ id: string, error: string }>>([]);
-  const [isLoadingIncompleteSurveys, setIsLoadingIncompleteSurveys] = useState(false);
-  const [showDeleteAllConfirm, setShowDeleteAllConfirm] = useState(false);
   
   // Camera state
   const [showCamera, setShowCamera] = useState(false);
@@ -528,50 +517,16 @@ export default function ConductSurveyMobileV2() {
     const contractorPhoto = photos.find(p => p.id === draft.overview.contractorPhotoId);
     const sitePhotos = photos.filter(p => draft.sitePhotoIds.includes(p.id));
     
-    // Check for missing photos
     if (!globalPhoto || !contractorPhoto) {
       console.warn('[SYNC] Missing overview photos for:', surveyId);
-      const missingPhotos = [];
-      if (!globalPhoto) missingPhotos.push('overview foto');
-      if (!contractorPhoto) missingPhotos.push('aannemer foto');
-      return { 
-        success: false, 
-        error: `Incomplete survey - missing ${missingPhotos.join(' en ')}`,
-        isIncomplete: true
-      };
+      return { success: false, error: 'Missing photos' };
     }
     
     try {
-      // Convert data URLs to blobs - robust version that handles both data URLs and blob URLs
+      // Convert data URLs to blobs
       const dataURLToBlob = async (dataUrl: string): Promise<Blob> => {
-        // If it's already a blob URL, fetch it directly
-        if (dataUrl.startsWith('blob:')) {
-          const response = await fetch(dataUrl);
-          return await response.blob();
-        }
-        
-        // For data URLs, parse directly without fetch (more reliable)
-        if (dataUrl.startsWith('data:')) {
-          const parts = dataUrl.split(',');
-          if (parts.length !== 2) {
-            throw new Error('Invalid data URL format');
-          }
-          
-          const [header, base64Data] = parts;
-          const mimeMatch = header.match(/:(.*?);/);
-          const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-          
-          // Decode base64 to binary
-          const binaryString = atob(base64Data);
-          const bytes = new Uint8Array(binaryString.length);
-          for (let i = 0; i < binaryString.length; i++) {
-            bytes[i] = binaryString.charCodeAt(i);
-          }
-          
-          return new Blob([bytes], { type: mime });
-        }
-        
-        throw new Error(`Unsupported URL format: ${dataUrl.substring(0, 20)}...`);
+        const response = await fetch(dataUrl);
+        return await response.blob();
       };
       
       // Upload global photo
@@ -579,13 +534,6 @@ export default function ConductSurveyMobileV2() {
       const globalFormData = new FormData();
       globalFormData.append('file', globalBlob, `global-${Date.now()}.jpg`);
       const globalResponse = await apiRequest('POST', '/api/upload', globalFormData);
-      
-      if (!globalResponse.ok) {
-        const errorText = await globalResponse.text();
-        console.error('[SYNC] Global photo upload failed:', errorText);
-        throw new Error(`Failed to upload global photo: ${globalResponse.status} - ${errorText}`);
-      }
-      
       const globalResult = await globalResponse.json();
       const globalPhotoUrl = globalResult.url;
       
@@ -594,13 +542,6 @@ export default function ConductSurveyMobileV2() {
       const contractorFormData = new FormData();
       contractorFormData.append('file', contractorBlob, `contractor-${Date.now()}.jpg`);
       const contractorResponse = await apiRequest('POST', '/api/upload', contractorFormData);
-      
-      if (!contractorResponse.ok) {
-        const errorText = await contractorResponse.text();
-        console.error('[SYNC] Contractor photo upload failed:', errorText);
-        throw new Error(`Failed to upload contractor photo: ${contractorResponse.status} - ${errorText}`);
-      }
-      
       const contractorResult = await contractorResponse.json();
       const contractorPhotoUrl = contractorResult.url;
       
@@ -612,13 +553,6 @@ export default function ConductSurveyMobileV2() {
         const formData = new FormData();
         formData.append('file', blob, `site-${i + 1}-${Date.now()}.jpg`);
         const response = await apiRequest('POST', '/api/upload', formData);
-        
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error(`[SYNC] Site photo ${i + 1} upload failed:`, errorText);
-          throw new Error(`Failed to upload site photo ${i + 1}: ${response.status} - ${errorText}`);
-        }
-        
         const result = await response.json();
         sitePhotoUrls.push(result.url);
       }
@@ -724,12 +658,6 @@ export default function ConductSurveyMobileV2() {
       
     } catch (error: any) {
       console.error('[SYNC] Failed to sync survey:', surveyId, error);
-      console.error('[SYNC] Error details:', {
-        message: error?.message,
-        stack: error?.stack,
-        status: error?.status,
-        isValidation: error?.isValidation,
-      });
       return { success: false, error: error.message };
     }
   }
@@ -753,15 +681,12 @@ export default function ConductSurveyMobileV2() {
         // Attempt to sync each survey
         let successCount = 0;
         let validationErrorCount = 0;
-        let incompleteErrorCount = 0;
         let networkErrorCount = 0;
         
         for (const survey of unsyncedSurveys) {
           const result = await retrySingleSurvey(survey.id);
           if (result.success) {
             successCount++;
-          } else if ((result as any).isIncomplete) {
-            incompleteErrorCount++;
           } else if ((result as any).skipRetry) {
             validationErrorCount++;
           } else {
@@ -775,35 +700,21 @@ export default function ConductSurveyMobileV2() {
         
         // Notify user of results
         if (successCount > 0) {
-          let description = `${successCount} survey(s) gesynced.`;
-          if (validationErrorCount > 0) description += ` ${validationErrorCount} vereisen handmatige controle.`;
-          if (incompleteErrorCount > 0) description += ` ${incompleteErrorCount} incomplete survey(s) kunnen niet gesynced worden.`;
-          
           toast({
-            title: "Surveys Gesynchroniseerd",
-            description,
-            duration: 5000,
-          });
-        } else if (incompleteErrorCount > 0) {
-          toast({
-            title: "Incomplete Surveys",
-            description: `${incompleteErrorCount} survey(s) zijn incompleet (ontbrekende foto's) en kunnen niet gesynced worden. Verwijder deze via de instellingen.`,
-            variant: "destructive",
-            duration: 10000,
+            title: "Surveys Synced",
+            description: `Successfully synced ${successCount} survey(s).${validationErrorCount > 0 ? ` ${validationErrorCount} require manual review.` : ''}`,
           });
         } else if (validationErrorCount > 0) {
           toast({
-            title: "Validatie Fouten",
-            description: `${validationErrorCount} survey(s) hebben validatie fouten en vereisen handmatige controle.`,
+            title: "Validation Errors",
+            description: `${validationErrorCount} survey(s) have validation errors and need manual review.`,
             variant: "destructive",
-            duration: 10000,
           });
         } else if (networkErrorCount > 0) {
           toast({
-            title: "Sync Mislukt",
-            description: `${networkErrorCount} survey(s) konden niet gesynchroniseerd worden. Probeer het later opnieuw.`,
+            title: "Sync Failed",
+            description: `${networkErrorCount} survey(s) failed to sync. Will retry next time.`,
             variant: "destructive",
-            duration: 5000,
           });
         }
       } catch (error) {
@@ -903,12 +814,6 @@ export default function ConductSurveyMobileV2() {
         console.log('[UPLOAD] Uploading global photo, blob size:', blob.size, 'filename:', filename);
         const response = await apiRequest('POST', '/api/upload', formData);
         console.log('[UPLOAD] Global photo response status:', response.status);
-        
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`Failed to upload global photo: ${response.status} - ${errorText}`);
-        }
-        
         const result = await response.json();
         globalPhotoUrl = result.url;
         console.log('[UPLOAD] Global photo URL:', globalPhotoUrl);
@@ -922,12 +827,6 @@ export default function ConductSurveyMobileV2() {
         console.log('[UPLOAD] Uploading contractor photo, blob size:', blob.size, 'filename:', filename);
         const response = await apiRequest('POST', '/api/upload', formData);
         console.log('[UPLOAD] Contractor photo response status:', response.status);
-        
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`Failed to upload contractor photo: ${response.status} - ${errorText}`);
-        }
-        
         const result = await response.json();
         contractorPhotoUrl = result.url;
         console.log('[UPLOAD] Contractor photo URL:', contractorPhotoUrl);
@@ -945,12 +844,6 @@ export default function ConductSurveyMobileV2() {
         const formData = new FormData();
         formData.append('file', blob, `site-${i + 1}-${Date.now()}.jpg`);
         const response = await apiRequest('POST', '/api/upload', formData);
-        
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`Failed to upload site photo ${i + 1}: ${response.status} - ${errorText}`);
-        }
-        
         const result = await response.json();
         sitePhotoUrls.push(result.url);
       }
@@ -1039,22 +932,9 @@ export default function ConductSurveyMobileV2() {
         const errorData = await response.json().catch(() => ({}));
         const errorMessage = errorData.error || errorData.message || `Server responded with ${response.status}`;
         const hint = errorData.hint || '';
-        const clientName = errorData.clientName || '';
-        
-        // Build detailed error message
-        let fullMessage = errorMessage;
-        if (clientName) {
-          fullMessage = `${clientName}: ${errorMessage}`;
-        }
-        if (hint) {
-          fullMessage += `\n\n${hint}`;
-        }
-        
-        const error: any = new Error(fullMessage);
+        const error: any = new Error(hint ? `${errorMessage}. ${hint}` : errorMessage);
         error.status = response.status;
         error.isValidation = response.status >= 400 && response.status < 500;
-        error.clientName = clientName;
-        error.hint = hint;
         throw error;
       }
       
@@ -1080,12 +960,6 @@ export default function ConductSurveyMobileV2() {
       }, 1500);
     } catch (error: any) {
       console.error("Survey submission error:", error);
-      console.error("Error details:", {
-        message: error?.message,
-        stack: error?.stack,
-        status: error?.status,
-        isValidation: error?.isValidation,
-      });
       
       // Save offline for later sync
       const currentDraft = await getSurveyDraftV2(surveyId);
@@ -1103,136 +977,10 @@ export default function ConductSurveyMobileV2() {
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
       const isValidationError = error.isValidation === true;
       
-      // Show detailed toast for validation errors, generic message for network errors
       toast({
-        title: isValidationError ? "Kan niet synchroniseren" : "Opgeslagen offline",
-        description: isValidationError 
-          ? errorMessage 
-          : "Survey opgeslagen. Wordt gesynchroniseerd wanneer het probleem is opgelost.",
-        variant: isValidationError ? "destructive" : "default",
-        duration: isValidationError ? 10000 : 5000, // Longer duration for validation errors
-      });
-    }
-  }
-
-  // Settings: Load ALL unsynced surveys (simplified version)
-  async function loadIncompleteSurveys() {
-    setIsLoadingIncompleteSurveys(true);
-    try {
-      const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
-      const unsyncedSurveys = await getUnsyncedSurveysV2();
-      
-      console.log('[SETTINGS] Found', unsyncedSurveys.length, 'unsynced surveys');
-      
-      // Show ALL unsynced surveys with a generic message
-      // These are surveys that failed to sync due to "Load failed" or missing data
-      const allUnsynced = unsyncedSurveys.map(survey => ({
-        id: survey.id,
-        error: 'Kan niet synchroniseren - foto data beschadigd of ontbreekt'
-      }));
-      
-      setIncompleteSurveys(allUnsynced);
-    } catch (error) {
-      console.error('[SETTINGS] Failed to load incomplete surveys:', error);
-      toast({
-        title: "Fout",
-        description: "Kon incomplete surveys niet laden",
+        title: isValidationError ? "Validation Error" : "Submission Failed",
+        description: isValidationError ? errorMessage : "Survey saved offline. Will sync when online.",
         variant: "destructive",
-        duration: 5000,
-      });
-    } finally {
-      setIsLoadingIncompleteSurveys(false);
-    }
-  }
-
-  // Settings: Delete a single incomplete survey
-  async function deleteIncompleteSurvey(surveyId: string) {
-    try {
-      // Get photos before deleting draft
-      const { getPhotosForSurveyV2, deletePhotoV2 } = await import('@/lib/offline-storage');
-      const photos = await getPhotosForSurveyV2(surveyId);
-      
-      // Delete all associated photos first
-      for (const photo of photos) {
-        try {
-          await deletePhotoV2(photo.id);
-        } catch (photoError) {
-          console.warn('[SETTINGS] Failed to delete photo:', photo.id, photoError);
-        }
-      }
-      
-      // Then delete the draft
-      await deleteSurveyDraftV2(surveyId);
-      
-      // Reload incomplete surveys
-      await loadIncompleteSurveys();
-      
-      // Update pending count
-      const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
-      const unsyncedSurveys = await getUnsyncedSurveysV2();
-      setPendingOfflineSurveys(unsyncedSurveys.length);
-      
-      toast({
-        title: "Verwijderd",
-        description: "Incomplete survey en bijbehorende foto's zijn verwijderd",
-        duration: 3000,
-      });
-    } catch (error) {
-      console.error('[SETTINGS] Failed to delete survey:', error);
-      toast({
-        title: "Fout",
-        description: "Kon survey niet verwijderen",
-        variant: "destructive",
-        duration: 5000,
-      });
-    }
-  }
-
-  // Settings: Delete all incomplete surveys
-  async function deleteAllIncompleteSurveys() {
-    const count = incompleteSurveys.length;
-    
-    try {
-      const { getPhotosForSurveyV2, deletePhotoV2 } = await import('@/lib/offline-storage');
-      
-      for (const survey of incompleteSurveys) {
-        // Delete photos first
-        try {
-          const photos = await getPhotosForSurveyV2(survey.id);
-          for (const photo of photos) {
-            try {
-              await deletePhotoV2(photo.id);
-            } catch (photoError) {
-              console.warn('[SETTINGS] Failed to delete photo:', photo.id, photoError);
-            }
-          }
-        } catch (photoFetchError) {
-          console.warn('[SETTINGS] Failed to fetch photos for survey:', survey.id, photoFetchError);
-        }
-        
-        // Then delete the draft
-        await deleteSurveyDraftV2(survey.id);
-      }
-      
-      setIncompleteSurveys([]);
-      
-      // Update pending count
-      const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
-      const unsyncedSurveys = await getUnsyncedSurveysV2();
-      setPendingOfflineSurveys(unsyncedSurveys.length);
-      
-      toast({
-        title: "Verwijderd",
-        description: `${count} incomplete survey(s) en bijbehorende foto's verwijderd`,
-        duration: 3000,
-      });
-    } catch (error) {
-      console.error('[SETTINGS] Failed to delete all incomplete surveys:', error);
-      toast({
-        title: "Fout",
-        description: "Kon niet alle surveys verwijderen",
-        variant: "destructive",
-        duration: 5000,
       });
     }
   }
@@ -1243,35 +991,31 @@ export default function ConductSurveyMobileV2() {
     contractorPhoto: PhotoData | null,
     streetAddress: string | null
   ) {
-    // Require at least global photo
-    if (!globalPhoto) return;
+    if (!globalPhoto || !contractorPhoto) return;
     
     setOverview(prev => ({ ...prev, analyzing: true }));
     
     try {
-      // Convert global photo to base64
+      // Convert both photos to base64
       const reader1 = new FileReader();
+      const reader2 = new FileReader();
+      
       const base64Global = await new Promise<string>((resolve, reject) => {
         reader1.onloadend = () => resolve((reader1.result as string).split(",")[1]);
         reader1.onerror = reject;
         reader1.readAsDataURL(globalPhoto.blob);
       });
       
-      // Convert contractor photo to base64 if available
-      let base64Contractor: string | undefined;
-      if (contractorPhoto) {
-        const reader2 = new FileReader();
-        base64Contractor = await new Promise<string>((resolve, reject) => {
-          reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
-          reader2.onerror = reject;
-          reader2.readAsDataURL(contractorPhoto.blob);
-        });
-      }
+      const base64Contractor = await new Promise<string>((resolve, reject) => {
+        reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
+        reader2.onerror = reject;
+        reader2.readAsDataURL(contractorPhoto.blob);
+      });
       
-      // Analyze photos with AI to generate intro text
+      // Analyze both photos with AI to generate intro text
       const response = await apiRequest("POST", "/api/ai/analyze-overview", {
         globalImageBase64: base64Global,
-        contractorImageBase64: base64Contractor, // May be undefined
+        contractorImageBase64: base64Contractor,
         language: aiLanguage === 'both' ? 'nl' : aiLanguage,
         streetAddress: streetAddress || undefined,
       });
@@ -1318,17 +1062,9 @@ export default function ConductSurveyMobileV2() {
         }
       }
       
-      // Get report type ID from project
-      const selectedProjectData = projects?.find(p => p.id === selectedProject);
-      const projectReportTypeId = (selectedProjectData as any)?.reportTypeId;
-      if (!projectReportTypeId) {
-        throw new Error("Project must have a report type assigned");
-      }
-
       // Analyze with AI
       const response = await apiRequest("POST", "/api/ai/analyze-photo", {
         imageBase64: base64,
-        reportTypeId: projectReportTypeId,
         subsectionName: `Site Photo ${photoIndex + 1}`,
         language: lang,
       });
@@ -1915,111 +1651,6 @@ export default function ConductSurveyMobileV2() {
                 </Badge>
               )}
             </div>
-            
-            <Sheet open={showSettings} onOpenChange={(open) => {
-              setShowSettings(open);
-              if (open) loadIncompleteSurveys();
-            }}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" data-testid="button-settings">
-                  <Settings className="h-4 w-4" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="bottom" className="h-[80vh]">
-                <SheetHeader>
-                  <SheetTitle>Offline Survey Beheer</SheetTitle>
-                  <SheetDescription>
-                    Beheer incomplete surveys die niet gesynchroniseerd kunnen worden
-                  </SheetDescription>
-                </SheetHeader>
-                
-                <div className="mt-6 space-y-4">
-                  {isLoadingIncompleteSurveys ? (
-                    <div className="flex items-center justify-center p-8">
-                      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                      <span className="ml-2 text-sm text-muted-foreground">Laden...</span>
-                    </div>
-                  ) : incompleteSurveys.length === 0 ? (
-                    <Alert>
-                      <Check className="h-4 w-4" />
-                      <AlertDescription>
-                        Geen incomplete surveys gevonden. Alle surveys kunnen gesynchroniseerd worden.
-                      </AlertDescription>
-                    </Alert>
-                  ) : (
-                    <>
-                      <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>
-                          {incompleteSurveys.length} incomplete survey(s) gevonden. Deze kunnen niet gesynchroniseerd worden omdat er foto's ontbreken.
-                        </AlertDescription>
-                      </Alert>
-                      
-                      <div className="space-y-2">
-                        {incompleteSurveys.map((survey) => (
-                          <Card key={survey.id}>
-                            <CardContent className="p-4">
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="flex-1 space-y-1">
-                                  <p className="text-sm font-medium font-mono">{survey.id}</p>
-                                  <p className="text-sm text-muted-foreground">{survey.error}</p>
-                                </div>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => deleteIncompleteSurvey(survey.id)}
-                                  data-testid={`button-delete-${survey.id}`}
-                                  title="Verwijder survey"
-                                >
-                                  <Trash2 className="h-4 w-4 text-destructive" />
-                                </Button>
-                              </div>
-                            </CardContent>
-                          </Card>
-                        ))}
-                      </div>
-                      
-                      <Button
-                        variant="destructive"
-                        className="w-full"
-                        onClick={() => setShowDeleteAllConfirm(true)}
-                        data-testid="button-delete-all-incomplete"
-                      >
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Verwijder alle incomplete surveys ({incompleteSurveys.length})
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </SheetContent>
-            </Sheet>
-            
-            {/* Delete All Confirmation Dialog */}
-            <AlertDialog open={showDeleteAllConfirm} onOpenChange={setShowDeleteAllConfirm}>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Weet je het zeker?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Je staat op het punt om {incompleteSurveys.length} incomplete survey(s) en alle bijbehorende foto's permanent te verwijderen. 
-                    Deze actie kan niet ongedaan gemaakt worden.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel data-testid="button-cancel-delete-all">Annuleren</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => {
-                      deleteAllIncompleteSurveys();
-                      setShowDeleteAllConfirm(false);
-                    }}
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    data-testid="button-confirm-delete-all"
-                  >
-                    Verwijder Alles
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-            
             <Select value={aiLanguage} onValueChange={(val) => setAiLanguage(val as 'nl' | 'fr' | 'both')}>
               <SelectTrigger className="w-24">
                 <SelectValue />
@@ -2295,14 +1926,10 @@ export default function ConductSurveyMobileV2() {
                                     <Button
                                       size="icon"
                                       variant="ghost"
-                                      className={`h-8 w-8 border-2 ${
-                                        isPositive 
-                                          ? 'border-green-500 hover:border-green-600' 
-                                          : 'border-red-500 hover:border-red-600'
-                                      }`}
+                                      className="h-8 w-8"
                                       onClick={() => toggleFindingType(photoIndex, violationIndex)}
                                       data-testid={`button-flip-${photoIndex}-${violationIndex}`}
-                                      title={isPositive ? "Omzetten naar schending" : "Omzetten naar goede praktijk"}
+                                      title="I'm not OK with this"
                                     >
                                       <RefreshCw className={`h-4 w-4 ${isPositive ? 'text-green-600' : 'text-red-600'}`} />
                                     </Button>
@@ -2392,94 +2019,79 @@ export default function ConductSurveyMobileV2() {
               <CardTitle>Add Contacts to Report</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Contact Autocomplete */}
+              {/* Search Bar */}
+              <div>
+                <Input
+                  placeholder="Search contacts by name, role, or email..."
+                  value={contactSearchQuery}
+                  onChange={(e) => setContactSearchQuery(e.target.value)}
+                  data-testid="input-contact-search"
+                />
+              </div>
+
+              {/* Contacts List */}
               {contacts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <p>No contacts available for this project.</p>
                   <p className="text-sm mt-2">Contacts can be added from the desktop version.</p>
                 </div>
               ) : (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      role="combobox"
-                      className="w-full justify-between"
-                      data-testid="button-add-contact"
-                    >
-                      <span className="text-muted-foreground">Typ om een contact toe te voegen...</span>
-                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[calc(100vw-2rem)] p-0" align="start">
-                    <Command>
-                      <CommandInput placeholder="Zoek op naam, functie of email..." />
-                      <CommandList>
-                        <CommandEmpty>Geen contacten gevonden.</CommandEmpty>
-                        <CommandGroup>
-                          {contacts
-                            .filter(contact => !selectedContactIds.includes(contact.id))
-                            .map((contact) => (
-                              <CommandItem
-                                key={contact.id}
-                                value={`${contact.name} ${contact.role} ${contact.email || ''} ${contact.phone || ''}`}
-                                onSelect={() => {
-                                  setSelectedContactIds(prev => [...prev, contact.id]);
-                                }}
-                                data-testid={`contact-item-${contact.id}`}
-                              >
-                                <div className="flex-1">
-                                  <p className="font-medium">{contact.name}</p>
-                                  <p className="text-sm text-muted-foreground">{contact.role}</p>
-                                  {contact.email && (
-                                    <p className="text-xs text-muted-foreground">{contact.email}</p>
-                                  )}
-                                </div>
-                              </CommandItem>
-                            ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
+                <div className="space-y-2 max-h-[500px] overflow-y-auto">
+                  {contacts
+                    .filter(contact => {
+                      if (!contactSearchQuery) return true;
+                      const query = contactSearchQuery.toLowerCase();
+                      return (
+                        contact.name.toLowerCase().includes(query) ||
+                        contact.role.toLowerCase().includes(query) ||
+                        contact.email?.toLowerCase().includes(query) ||
+                        contact.phone?.toLowerCase().includes(query)
+                      );
+                    })
+                    .map((contact) => {
+                      const isSelected = selectedContactIds.includes(contact.id);
+                      return (
+                        <div
+                          key={contact.id}
+                          onClick={() => {
+                            setSelectedContactIds(prev =>
+                              isSelected
+                                ? prev.filter(id => id !== contact.id)
+                                : [...prev, contact.id]
+                            );
+                          }}
+                          className="p-3 border rounded-lg cursor-pointer hover-elevate active-elevate-2"
+                          data-testid={`contact-${contact.id}`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <Checkbox
+                              checked={isSelected}
+                              className="mt-1"
+                              data-testid={`checkbox-contact-${contact.id}`}
+                            />
+                            <div className="flex-1">
+                              <p className="font-medium">{contact.name}</p>
+                              <p className="text-sm text-muted-foreground">{contact.role}</p>
+                              {contact.email && (
+                                <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
+                              )}
+                              {contact.phone && (
+                                <p className="text-xs text-muted-foreground">{contact.phone}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
               )}
 
-              {/* Selected Contacts */}
+              {/* Selected Count */}
               {selectedContactIds.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Geselecteerde contacten ({selectedContactIds.length})</p>
-                  {selectedContactIds.map(contactId => {
-                    const contact = contacts.find(c => c.id === contactId);
-                    if (!contact) return null;
-                    return (
-                      <div
-                        key={contact.id}
-                        className="p-3 border rounded-lg bg-muted/50"
-                        data-testid={`selected-contact-${contact.id}`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="flex-1">
-                            <p className="font-medium">{contact.name}</p>
-                            <p className="text-sm text-muted-foreground">{contact.role}</p>
-                            {contact.email && (
-                              <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
-                            )}
-                          </div>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8"
-                            onClick={() => {
-                              setSelectedContactIds(prev => prev.filter(id => id !== contact.id));
-                            }}
-                            data-testid={`button-remove-contact-${contact.id}`}
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
+                  <p className="text-sm font-medium">
+                    {selectedContactIds.length} contact{selectedContactIds.length !== 1 ? 's' : ''} selected
+                  </p>
                 </div>
               )}
             </CardContent>

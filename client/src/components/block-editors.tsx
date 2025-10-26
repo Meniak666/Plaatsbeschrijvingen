@@ -1,15 +1,13 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -1045,17 +1043,40 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
   );
 }
 
-// Report Data Block Editor - Agnostic wrapper (no template selection)
-// Report Data Template is automatically resolved via Client → Report Type → defaultReportDataTemplateId
+// Report Data Block Editor
 const reportDataSettingsSchema = z.object({
-  // No settings needed - this block is purely a placeholder for where report data appears
+  dataType: z.enum(["scores", "responses", "summary", "all"]).default("all"),
+  includePhotos: z.boolean().default(true),
+  showIntroText: z.boolean().default(true),
+  displayFormat: z.enum(["table", "sections", "detailed", "categoryLayout"]).default("sections"),
+  categoryFilter: z.string().optional(),
+  categoryDisplayMode: z.enum(["auto", "custom"]).default("auto"),
+  customCategoryOrder: z.array(z.string()).optional(),
 });
 
 export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const [categories, setCategories] = useState<string[]>([]);
+
   const form = useForm({
     resolver: zodResolver(reportDataSettingsSchema),
-    defaultValues: {},
+    defaultValues: {
+      dataType: block.settings?.dataType || "all",
+      includePhotos: block.settings?.includePhotos ?? true,
+      showIntroText: block.settings?.showIntroText ?? true,
+      displayFormat: block.settings?.displayFormat || "sections",
+      categoryFilter: block.settings?.categoryFilter || "__all__",
+      categoryDisplayMode: block.settings?.categoryDisplayMode || "auto",
+      customCategoryOrder: block.settings?.customCategoryOrder || [],
+    },
   });
+
+  // Fetch categories
+  useEffect(() => {
+    fetch('/api/surveys-v2/categories')
+      .then(res => res.json())
+      .then(data => setCategories(data))
+      .catch(err => console.error('Failed to fetch categories:', err));
+  }, []);
 
   const onSubmit = (data: z.infer<typeof reportDataSettingsSchema>) => {
     onUpdate(block.id, data, block.content || {});
@@ -1064,168 +1085,151 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950 dark:border-blue-800 p-4">
-          <p className="text-sm font-medium text-blue-900 dark:text-blue-100 mb-2">
-            📋 Report Data Block (Agnostic Wrapper)
-          </p>
-          <p className="text-sm text-blue-700 dark:text-blue-300 mb-2">
-            This block is a placeholder for survey findings. The actual formatting is controlled by the <strong>Report Data Template</strong>, which is automatically selected based on the client's Report Type.
-          </p>
-          <p className="text-sm text-blue-700 dark:text-blue-300">
-            <strong>Architecture:</strong> Client → Report Type → Report Data Template → Findings Display
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Configure how survey results and data are displayed in the report
+        </p>
 
-        <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950 dark:border-amber-800 p-4">
-          <p className="text-sm font-medium text-amber-900 dark:text-amber-100 mb-1">
-            💡 How to customize formatting:
-          </p>
-          <ol className="text-sm text-amber-700 dark:text-amber-300 list-decimal list-inside space-y-1">
-            <li>Go to <strong>Report Data Templates</strong> in the sidebar</li>
-            <li>Edit the template linked to your Report Type</li>
-            <li>Configure display mode, colors, photo sizing, etc.</li>
-          </ol>
-        </div>
+        <FormField
+          control={form.control}
+          name="dataType"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Data to Include</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-reportdata-datatype">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="scores">Scores Only</SelectItem>
+                  <SelectItem value="responses">Responses Only</SelectItem>
+                  <SelectItem value="summary">Summary</SelectItem>
+                  <SelectItem value="all">All Data</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="displayFormat"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Display Format</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-reportdata-format">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="table">Table View</SelectItem>
+                  <SelectItem value="sections">Sections</SelectItem>
+                  <SelectItem value="detailed">Detailed</SelectItem>
+                  <SelectItem value="categoryLayout">Category Layout (with colored backgrounds)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="categoryFilter"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Filter by Category (Optional)</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-category-filter">
+                    <SelectValue placeholder="Show all categories" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="__all__">All Categories</SelectItem>
+                  {categories.map(cat => (
+                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                Leave empty to show all findings, or select a specific category
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="categoryDisplayMode"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Category Ordering Mode</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-category-display-mode">
+                    <SelectValue placeholder="Choose ordering mode" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="auto">Auto (Use client scoring weights)</SelectItem>
+                  <SelectItem value="custom">Custom (Manual category ordering)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                Auto mode orders categories by client scoring configuration. Custom mode lets you manually order and add categories.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="includePhotos"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-reportdata-photos"
+                />
+              </FormControl>
+              <FormLabel className="!mt-0">Include Photos from Survey</FormLabel>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="showIntroText"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-reportdata-introtext"
+                />
+              </FormControl>
+              <FormLabel className="!mt-0">Show AI Introduction Text</FormLabel>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <Separator />
 
         <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
 
         <Button type="submit" disabled={isPending} data-testid="button-save-reportdata">
-          Save Changes
-        </Button>
-      </form>
-    </Form>
-  );
-}
-
-// Photo Gallery Block Editor
-const photoGallerySettingsSchema = z.object({
-  title: z.string().optional(),
-  columns: z.number().min(1).max(4).default(3),
-  showCaptions: z.boolean().default(true),
-  showSubsections: z.boolean().default(true),
-});
-
-export function PhotoGalleryBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
-  const form = useForm({
-    resolver: zodResolver(photoGallerySettingsSchema),
-    defaultValues: {
-      title: block.settings?.title || "Photo Gallery",
-      columns: block.settings?.columns || 3,
-      showCaptions: block.settings?.showCaptions !== false,
-      showSubsections: block.settings?.showSubsections !== false,
-    },
-  });
-
-  const onSubmit = (data: z.infer<typeof photoGallerySettingsSchema>) => {
-    onUpdate(block.id, data, {});
-  };
-
-  return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Configure how the photo gallery appears in the report. Photos are automatically pulled from survey data.
-        </p>
-
-        <FormField
-          control={form.control}
-          name="title"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Gallery Title</FormLabel>
-              <FormControl>
-                <Input {...field} placeholder="Photo Gallery" data-testid="input-gallery-title" />
-              </FormControl>
-              <FormDescription>
-                Leave empty to hide the title
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="columns"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Number of Columns</FormLabel>
-              <Select onValueChange={(value) => field.onChange(parseInt(value))} defaultValue={field.value?.toString()}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-gallery-columns">
-                    <SelectValue placeholder="Select columns" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="1">1 Column</SelectItem>
-                  <SelectItem value="2">2 Columns</SelectItem>
-                  <SelectItem value="3">3 Columns</SelectItem>
-                  <SelectItem value="4">4 Columns</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                How many photos to display per row
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="showCaptions"
-          render={({ field }) => (
-            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-              <div className="space-y-0.5">
-                <FormLabel>Show Photo Captions</FormLabel>
-                <FormDescription>
-                  Display caption text below each photo
-                </FormDescription>
-              </div>
-              <FormControl>
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  data-testid="switch-show-captions"
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="showSubsections"
-          render={({ field }) => (
-            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-              <div className="space-y-0.5">
-                <FormLabel>Show Subsection Names</FormLabel>
-                <FormDescription>
-                  Display the subsection/category for each photo
-                </FormDescription>
-              </div>
-              <FormControl>
-                <Switch
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  data-testid="switch-show-subsections"
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-
-        <Separator />
-
-        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
-
-        <Button 
-          type="submit" 
-          disabled={isPending} 
-          data-testid="button-save-photo-gallery"
-        >
           Save Changes
         </Button>
       </form>
@@ -1270,8 +1274,6 @@ export function BlockEditorWrapper({ block, onUpdate, isPending, allowedVariable
       return <SiteImageBlockEditor {...editorProps} />;
     case "contacts":
       return <ContactsBlockEditor {...editorProps} />;
-    case "photoGallery":
-      return <PhotoGalleryBlockEditor {...editorProps} />;
     case "reportData":
       return <ReportDataBlockEditor {...editorProps} />;
     default:

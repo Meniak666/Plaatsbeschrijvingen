@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronUp,
   Smartphone,
-  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +30,6 @@ import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import RouteMapView from "@/components/RouteMapView";
-import { MakeReportDialog } from "@/components/make-report-dialog";
 import type { ScheduledSurvey, Client, SurveyTemplate } from "@shared/schema";
 
 type Project = {
@@ -68,7 +66,6 @@ export default function UserAgenda() {
   const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set()); // Track expanded date sections
   const [showMobileSurveyDialog, setShowMobileSurveyDialog] = useState(false);
   const [selectedSurvey, setSelectedSurvey] = useState<ScheduledSurveyWithRelations | null>(null);
-  const [showWebSurveyDialog, setShowWebSurveyDialog] = useState(false);
 
   const unassignSurveyMutation = useMutation({
     mutationFn: (id: string) =>
@@ -294,13 +291,6 @@ export default function UserAgenda() {
     }
   };
 
-  const handleOpenWebSurvey = () => {
-    // Close the mobile survey dialog
-    setShowMobileSurveyDialog(false);
-    // Open the web survey dialog with preselected project
-    setShowWebSurveyDialog(true);
-  };
-
   if (!userId) {
     return <div className="p-6">Invalid user ID</div>;
   }
@@ -504,12 +494,12 @@ export default function UserAgenda() {
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2">
                 <Smartphone className="h-5 w-5 text-primary" />
-                Open Survey
+                Conduct Survey on Mobile?
               </AlertDialogTitle>
               <AlertDialogDescription asChild>
                 <div className="space-y-2">
                   <p>
-                    Choose how you want to conduct this survey.
+                    Open the mobile survey app for this project?
                   </p>
                   {selectedSurvey && (
                     <div className="mt-1 p-3 bg-muted rounded-md space-y-1 text-sm">
@@ -530,33 +520,17 @@ export default function UserAgenda() {
                 </div>
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogFooter>
               <AlertDialogCancel data-testid="button-cancel-mobile-survey">Cancel</AlertDialogCancel>
-              <Button
-                onClick={handleOpenWebSurvey}
-                variant="outline"
-                data-testid="button-open-web-survey"
-              >
-                <Camera className="h-4 w-4 mr-2" />
-                Open Web Survey
-              </Button>
               <AlertDialogAction 
                 onClick={handleOpenMobileSurvey}
                 data-testid="button-open-mobile-survey"
               >
-                <Smartphone className="h-4 w-4 mr-2" />
                 Open Mobile Survey
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-
-        {/* Web Survey Dialog */}
-        <MakeReportDialog
-          open={showWebSurveyDialog}
-          onOpenChange={setShowWebSurveyDialog}
-          preselectedProjectId={selectedSurvey?.project?.id}
-        />
       </div>
     </div>
   );

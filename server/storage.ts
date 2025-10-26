@@ -1,7 +1,6 @@
 // Reference: javascript_database blueprint - adapted for comprehensive storage interface
 import { db } from "./db";
 import { eq, desc, inArray, and, sql } from "drizzle-orm";
-import { ReportTypeRegistry } from "./report-type-registry";
 import {
   clients,
   contacts,
@@ -25,12 +24,6 @@ import {
   reportTemplateZones,
   reportTemplateBlocks,
   reportAssets,
-  reportTypes,
-  reportItems,
-  reportPhotos,
-  reportDataTemplates,
-  reportDataTemplateBlocks,
-  presetLists,
   type Client,
   type InsertClient,
   type Contact,
@@ -75,18 +68,6 @@ import {
   type InsertReportTemplateBlock,
   type ReportAsset,
   type InsertReportAsset,
-  type ReportType,
-  type InsertReportType,
-  type ReportItem,
-  type InsertReportItem,
-  type ReportPhoto,
-  type InsertReportPhoto,
-  type ReportDataTemplate,
-  type InsertReportDataTemplate,
-  type ReportDataTemplateBlock,
-  type InsertReportDataTemplateBlock,
-  type PresetList,
-  type InsertPresetList,
   aiFeedback,
   type AiFeedback,
   type InsertAiFeedback,
@@ -113,7 +94,7 @@ export interface IStorage {
   importContacts(contacts: InsertContact[]): Promise<{ imported: number; failed: number; errors: string[] }>;
 
   // Projects
-  getProjects(page?: number, limit?: number, options?: { reportTypeId?: string }): Promise<{ data: Project[], total: number, page: number, totalPages: number }>;
+  getProjects(page?: number, limit?: number): Promise<{ data: Project[], total: number, page: number, totalPages: number }>;
   getProject(id: string): Promise<Project | undefined>;
   getProjectsByClient(clientId: string): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
@@ -121,7 +102,7 @@ export interface IStorage {
   deleteProject(id: string): Promise<void>;
 
   // Survey Templates
-  getTemplates(options?: { reportTypeId?: string }): Promise<SurveyTemplate[]>;
+  getTemplates(): Promise<SurveyTemplate[]>;
   getTemplate(id: string): Promise<SurveyTemplate | undefined>;
   createTemplate(template: InsertSurveyTemplate): Promise<SurveyTemplate>;
   updateTemplate(id: string, template: InsertSurveyTemplate): Promise<SurveyTemplate | undefined>;
@@ -151,7 +132,7 @@ export interface IStorage {
   deleteTemplateText(id: string): Promise<void>;
 
   // Surveys
-  getSurveys(page?: number, limit?: number, options?: { reportTypeId?: string }): Promise<{ data: Survey[], total: number, page: number, totalPages: number }>;
+  getSurveys(page?: number, limit?: number): Promise<{ data: Survey[], total: number, page: number, totalPages: number }>;
   getSurvey(id: string): Promise<Survey | undefined>;
   getSurveyReportContext(id: string): Promise<any>; // Returns complete survey context with all relations
   createSurvey(survey: InsertSurvey): Promise<Survey>;
@@ -232,23 +213,8 @@ export interface IStorage {
   createReportAsset(asset: InsertReportAsset): Promise<ReportAsset>;
   deleteReportAsset(id: string): Promise<void>;
 
-  // Report Data Templates (Modular templates for formatting survey findings/violations)
-  getReportDataTemplates(reportTypeId?: string): Promise<ReportDataTemplate[]>;
-  getReportDataTemplate(id: string): Promise<ReportDataTemplate | undefined>;
-  createReportDataTemplate(template: InsertReportDataTemplate): Promise<ReportDataTemplate>;
-  updateReportDataTemplate(id: string, template: Partial<InsertReportDataTemplate>): Promise<ReportDataTemplate | undefined>;
-  deleteReportDataTemplate(id: string): Promise<void>;
-
-  // Report Data Template Blocks
-  getReportDataTemplateBlocks(templateId: string): Promise<ReportDataTemplateBlock[]>;
-  getReportDataTemplateBlock(id: string): Promise<ReportDataTemplateBlock | undefined>;
-  createReportDataTemplateBlock(block: InsertReportDataTemplateBlock): Promise<ReportDataTemplateBlock>;
-  updateReportDataTemplateBlock(id: string, block: Partial<InsertReportDataTemplateBlock>): Promise<ReportDataTemplateBlock | undefined>;
-  deleteReportDataTemplateBlock(id: string): Promise<void>;
-  reorderReportDataTemplateBlocks(blocks: { id: string; orderIndex: number }[]): Promise<void>;
-
   // Statistics
-  getStats(reportTypeId?: string): Promise<{
+  getStats(): Promise<{
     totalClients: number;
     totalTemplates: number;
     totalSurveys: number;
@@ -265,43 +231,8 @@ export interface IStorage {
   
   // AI Training - Manually added examples to teach the AI
   createAiTraining(training: InsertAiTraining): Promise<AiTraining>;
-  getAiTraining(filters?: { reportTypeId?: string; category?: string; isGoodPractice?: boolean; language?: string; limit?: number }): Promise<AiTraining[]>;
+  getAiTraining(filters?: { category?: string; isGoodPractice?: boolean; language?: string; limit?: number }): Promise<AiTraining[]>;
   deleteAiTraining(id: string): Promise<void>;
-  
-  // Report Types
-  getReportTypes(): Promise<ReportType[]>;
-  getReportType(id: string): Promise<ReportType | undefined>;
-  getReportTypeBySlug(slug: string): Promise<ReportType | undefined>;
-  
-  // Preset Lists
-  getPresetLists(reportTypeId?: string): Promise<PresetList[]>;
-  createPresetList(presetList: InsertPresetList): Promise<PresetList>;
-  updatePresetList(id: string, presetList: Partial<InsertPresetList>): Promise<PresetList | undefined>;
-  deletePresetList(id: string): Promise<void>;
-  
-  // Surveys V2 (Mobile Simplified Surveys)
-  createSurveyV2(survey: InsertSurveyV2): Promise<SurveyV2>;
-  getSurveyV2(id: string): Promise<SurveyV2 | undefined>;
-  getAllSurveysV2(page?: number, limit?: number): Promise<{ data: SurveyV2[], total: number, page: number, totalPages: number }>;
-  getSurveysV2ByProject(projectId: string): Promise<SurveyV2[]>;
-  updateSurveyV2(id: string, survey: Partial<SurveyV2>): Promise<SurveyV2 | undefined>;
-  deleteSurveyV2(id: string): Promise<void>;
-  
-  // Report Items (groupings of photos with metadata for domain-specific reports)
-  getReportItems(surveyV2Id: string): Promise<ReportItem[]>;
-  getReportItem(id: string): Promise<ReportItem | undefined>;
-  createReportItem(item: InsertReportItem): Promise<ReportItem>;
-  updateReportItem(id: string, item: Partial<InsertReportItem>): Promise<ReportItem | undefined>;
-  deleteReportItem(id: string): Promise<void>;
-  reorderReportItems(items: { id: string; order: number }[]): Promise<void>;
-  
-  // Report Photos (individual photos within report items)
-  getReportPhotos(reportItemId: string): Promise<ReportPhoto[]>;
-  getReportPhoto(id: string): Promise<ReportPhoto | undefined>;
-  createReportPhoto(photo: InsertReportPhoto): Promise<ReportPhoto>;
-  updateReportPhoto(id: string, photo: Partial<InsertReportPhoto>): Promise<ReportPhoto | undefined>;
-  deleteReportPhoto(id: string): Promise<void>;
-  reorderReportPhotos(photos: { id: string; order: number }[]): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -442,33 +373,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Projects
-  async getProjects(page: number = 1, limit: number = 50, options?: { reportTypeId?: string }): Promise<{ data: Project[], total: number, page: number, totalPages: number }> {
+  async getProjects(page: number = 1, limit: number = 50): Promise<{ data: Project[], total: number, page: number, totalPages: number }> {
     const offset = (page - 1) * limit;
     
-    // Get total count with optional filter
-    const [{ count }] = options?.reportTypeId
-      ? await db.select({ count: sql<number>`count(*)::int` })
-          .from(projects)
-          .where(eq(projects.reportTypeId, options.reportTypeId))
-      : await db.select({ count: sql<number>`count(*)::int` })
-          .from(projects);
-    
+    // Get total count
+    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(projects);
     const total = count || 0;
     const totalPages = Math.ceil(total / limit);
     
-    // Get paginated data with optional filter
-    const data = options?.reportTypeId
-      ? await db.select()
-          .from(projects)
-          .where(eq(projects.reportTypeId, options.reportTypeId))
-          .orderBy(desc(projects.createdAt))
-          .limit(limit)
-          .offset(offset)
-      : await db.select()
-          .from(projects)
-          .orderBy(desc(projects.createdAt))
-          .limit(limit)
-          .offset(offset);
+    // Get paginated data
+    const data = await db
+      .select()
+      .from(projects)
+      .orderBy(desc(projects.createdAt))
+      .limit(limit)
+      .offset(offset);
     
     return { data, total, page, totalPages };
   }
@@ -497,16 +416,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Survey Templates
-  async getTemplates(options?: { reportTypeId?: string }): Promise<SurveyTemplate[]> {
-    const query = db.select().from(surveyTemplates);
-    
-    if (options?.reportTypeId) {
-      return await query
-        .where(eq(surveyTemplates.reportTypeId, options.reportTypeId))
-        .orderBy(desc(surveyTemplates.createdAt));
-    }
-    
-    return await query.orderBy(desc(surveyTemplates.createdAt));
+  async getTemplates(): Promise<SurveyTemplate[]> {
+    return await db.select().from(surveyTemplates).orderBy(desc(surveyTemplates.createdAt));
   }
 
   async getTemplate(id: string): Promise<SurveyTemplate | undefined> {
@@ -540,33 +451,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Surveys
-  async getSurveys(page: number = 1, limit: number = 50, options?: { reportTypeId?: string }): Promise<{ data: Survey[], total: number, page: number, totalPages: number }> {
+  async getSurveys(page: number = 1, limit: number = 50): Promise<{ data: Survey[], total: number, page: number, totalPages: number }> {
     const offset = (page - 1) * limit;
     
-    // Get total count with optional filter
-    const [{ count }] = options?.reportTypeId
-      ? await db.select({ count: sql<number>`count(*)::int` })
-          .from(surveys)
-          .where(eq(surveys.reportTypeId, options.reportTypeId))
-      : await db.select({ count: sql<number>`count(*)::int` })
-          .from(surveys);
-    
+    // Get total count
+    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(surveys);
     const total = count || 0;
     const totalPages = Math.ceil(total / limit);
     
-    // Get paginated data with optional filter
-    const data = options?.reportTypeId
-      ? await db.select()
-          .from(surveys)
-          .where(eq(surveys.reportTypeId, options.reportTypeId))
-          .orderBy(desc(surveys.date))
-          .limit(limit)
-          .offset(offset)
-      : await db.select()
-          .from(surveys)
-          .orderBy(desc(surveys.date))
-          .limit(limit)
-          .offset(offset);
+    // Get paginated data
+    const data = await db
+      .select()
+      .from(surveys)
+      .orderBy(desc(surveys.date))
+      .limit(limit)
+      .offset(offset);
     
     return { data, total, page, totalPages };
   }
@@ -756,101 +655,6 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSurveyV2(id: string): Promise<void> {
     await db.delete(surveysV2).where(eq(surveysV2.id, id));
-  }
-
-  // Report Items
-  async getReportItems(surveyV2Id: string): Promise<ReportItem[]> {
-    return await db
-      .select()
-      .from(reportItems)
-      .where(eq(reportItems.surveyV2Id, surveyV2Id))
-      .orderBy(reportItems.order);
-  }
-
-  async getReportItem(id: string): Promise<ReportItem | undefined> {
-    const [item] = await db.select().from(reportItems).where(eq(reportItems.id, id));
-    return item || undefined;
-  }
-
-  async createReportItem(insertItem: InsertReportItem): Promise<ReportItem> {
-    const [item] = await db.insert(reportItems).values(insertItem).returning();
-    return item;
-  }
-
-  async updateReportItem(id: string, updateData: Partial<InsertReportItem>): Promise<ReportItem | undefined> {
-    const [item] = await db.update(reportItems).set(updateData).where(eq(reportItems.id, id)).returning();
-    return item || undefined;
-  }
-
-  async deleteReportItem(id: string): Promise<void> {
-    // First, get the item to find its survey
-    const item = await db.query.reportItems.findFirst({
-      where: eq(reportItems.id, id),
-    });
-    
-    if (!item) {
-      throw new Error("Report item not found");
-    }
-    
-    // Find the "Uncategorized Photos" item for this survey
-    const uncategorizedItem = await db.query.reportItems.findFirst({
-      where: and(
-        eq(reportItems.surveyV2Id, item.surveyV2Id),
-        eq(reportItems.title, "Uncategorized Photos")
-      ),
-    });
-    
-    if (!uncategorizedItem) {
-      throw new Error("Uncategorized Photos item not found for this survey");
-    }
-    
-    // Move all photos from this item to Uncategorized
-    await db.update(reportPhotos)
-      .set({ reportItemId: uncategorizedItem.id })
-      .where(eq(reportPhotos.reportItemId, id));
-    
-    // Now safe to delete the item
-    await db.delete(reportItems).where(eq(reportItems.id, id));
-  }
-
-  async reorderReportItems(items: { id: string; order: number }[]): Promise<void> {
-    for (const item of items) {
-      await db.update(reportItems).set({ order: item.order }).where(eq(reportItems.id, item.id));
-    }
-  }
-
-  // Report Photos
-  async getReportPhotos(reportItemId: string): Promise<ReportPhoto[]> {
-    return await db
-      .select()
-      .from(reportPhotos)
-      .where(eq(reportPhotos.reportItemId, reportItemId))
-      .orderBy(reportPhotos.order);
-  }
-
-  async getReportPhoto(id: string): Promise<ReportPhoto | undefined> {
-    const [photo] = await db.select().from(reportPhotos).where(eq(reportPhotos.id, id));
-    return photo || undefined;
-  }
-
-  async createReportPhoto(insertPhoto: InsertReportPhoto): Promise<ReportPhoto> {
-    const [photo] = await db.insert(reportPhotos).values(insertPhoto).returning();
-    return photo;
-  }
-
-  async updateReportPhoto(id: string, updateData: Partial<InsertReportPhoto>): Promise<ReportPhoto | undefined> {
-    const [photo] = await db.update(reportPhotos).set(updateData).where(eq(reportPhotos.id, id)).returning();
-    return photo || undefined;
-  }
-
-  async deleteReportPhoto(id: string): Promise<void> {
-    await db.delete(reportPhotos).where(eq(reportPhotos.id, id));
-  }
-
-  async reorderReportPhotos(photos: { id: string; order: number }[]): Promise<void> {
-    for (const photo of photos) {
-      await db.update(reportPhotos).set({ order: photo.order }).where(eq(reportPhotos.id, photo.id));
-    }
   }
 
   // Survey Responses
@@ -1157,116 +961,18 @@ export class DatabaseStorage implements IStorage {
     await db.delete(reportAssets).where(eq(reportAssets.id, id));
   }
 
-  // Report Data Templates (Modular templates for formatting survey findings/violations)
-  async getReportDataTemplates(reportTypeId?: string): Promise<ReportDataTemplate[]> {
-    if (reportTypeId) {
-      return await db.select().from(reportDataTemplates)
-        .where(eq(reportDataTemplates.reportTypeId, reportTypeId))
-        .orderBy(desc(reportDataTemplates.createdAt));
-    }
-    return await db.select().from(reportDataTemplates).orderBy(desc(reportDataTemplates.createdAt));
-  }
-
-  async getReportDataTemplate(id: string): Promise<ReportDataTemplate | undefined> {
-    const [template] = await db.select().from(reportDataTemplates).where(eq(reportDataTemplates.id, id));
-    return template || undefined;
-  }
-
-  async createReportDataTemplate(insertTemplate: InsertReportDataTemplate): Promise<ReportDataTemplate> {
-    const [template] = await db.insert(reportDataTemplates).values(insertTemplate).returning();
-    return template;
-  }
-
-  async updateReportDataTemplate(id: string, updateData: Partial<InsertReportDataTemplate>): Promise<ReportDataTemplate | undefined> {
-    const [template] = await db.update(reportDataTemplates).set({ ...updateData, updatedAt: new Date() }).where(eq(reportDataTemplates.id, id)).returning();
-    return template || undefined;
-  }
-
-  async deleteReportDataTemplate(id: string): Promise<void> {
-    await db.delete(reportDataTemplates).where(eq(reportDataTemplates.id, id));
-  }
-
-  // Report Data Template Blocks
-  async getReportDataTemplateBlocks(templateId: string): Promise<ReportDataTemplateBlock[]> {
-    return await db.select().from(reportDataTemplateBlocks).where(eq(reportDataTemplateBlocks.templateId, templateId)).orderBy(reportDataTemplateBlocks.orderIndex);
-  }
-
-  async getReportDataTemplateBlock(id: string): Promise<ReportDataTemplateBlock | undefined> {
-    const [block] = await db.select().from(reportDataTemplateBlocks).where(eq(reportDataTemplateBlocks.id, id));
-    return block || undefined;
-  }
-
-  async createReportDataTemplateBlock(insertBlock: InsertReportDataTemplateBlock): Promise<ReportDataTemplateBlock> {
-    const [block] = await db.insert(reportDataTemplateBlocks).values(insertBlock).returning();
-    return block;
-  }
-
-  async updateReportDataTemplateBlock(id: string, updateData: Partial<InsertReportDataTemplateBlock>): Promise<ReportDataTemplateBlock | undefined> {
-    const [block] = await db.update(reportDataTemplateBlocks).set(updateData).where(eq(reportDataTemplateBlocks.id, id)).returning();
-    return block || undefined;
-  }
-
-  async deleteReportDataTemplateBlock(id: string): Promise<void> {
-    await db.delete(reportDataTemplateBlocks).where(eq(reportDataTemplateBlocks.id, id));
-  }
-
-  async reorderReportDataTemplateBlocks(blocks: { id: string; orderIndex: number }[]): Promise<void> {
-    for (const block of blocks) {
-      await db.update(reportDataTemplateBlocks).set({ orderIndex: block.orderIndex }).where(eq(reportDataTemplateBlocks.id, block.id));
-    }
-  }
-
   // Statistics
-  async getStats(reportTypeId?: string): Promise<{
+  async getStats(): Promise<{
     totalClients: number;
     totalTemplates: number;
     totalSurveys: number;
     scheduledSurveys: number;
     averageScore: number;
   }> {
-    // If reportTypeId is provided, filter stats by report type
-    if (reportTypeId) {
-      // Use SQL queries with joins for efficient filtering
-      const [clientsResult, templatesResult, allSurveys] = await Promise.all([
-        db.select().from(clients).where(eq(clients.reportTypeId, reportTypeId)),
-        db.select().from(surveyTemplates).where(eq(surveyTemplates.reportTypeId, reportTypeId)),
-        db.select().from(surveys).where(eq(surveys.reportTypeId, reportTypeId))
-      ]);
-      
-      // Filter scheduled surveys via join with projects
-      // Use leftJoin to handle edge cases where project might be NULL
-      const scheduledResult = await db
-        .select({ id: scheduledSurveys.id })
-        .from(scheduledSurveys)
-        .leftJoin(projects, eq(scheduledSurveys.projectId, projects.id))
-        .where(
-          and(
-            eq(scheduledSurveys.status, "pending"),
-            eq(projects.reportTypeId, reportTypeId)
-          )
-        );
-      
-      const completedSurveys = allSurveys.filter(s => s.status === "completed" && s.score !== null);
-      const avgScore = completedSurveys.length > 0
-        ? completedSurveys.reduce((sum, s) => sum + Number(s.score), 0) / completedSurveys.length
-        : 0;
-
-      return {
-        totalClients: clientsResult.length,
-        totalTemplates: templatesResult.length,
-        totalSurveys: allSurveys.filter(s => s.status === "completed").length,
-        scheduledSurveys: scheduledResult.length,
-        averageScore: avgScore,
-      };
-    }
-    
-    // No filter - return all stats (existing logic)
-    const [allClients, allTemplates, allSurveys, scheduled] = await Promise.all([
-      db.select().from(clients),
-      db.select().from(surveyTemplates),
-      db.select().from(surveys),
-      db.select().from(scheduledSurveys).where(eq(scheduledSurveys.status, "pending"))
-    ]);
+    const [clientCount] = await db.select().from(clients);
+    const [templateCount] = await db.select().from(surveyTemplates);
+    const allSurveys = await db.select().from(surveys);
+    const scheduled = await db.select().from(scheduledSurveys).where(eq(scheduledSurveys.status, "pending"));
 
     const completedSurveys = allSurveys.filter(s => s.status === "completed" && s.score !== null);
     const avgScore = completedSurveys.length > 0
@@ -1274,8 +980,8 @@ export class DatabaseStorage implements IStorage {
       : 0;
 
     return {
-      totalClients: allClients.length,
-      totalTemplates: allTemplates.length,
+      totalClients: await db.select().from(clients).then(r => r.length),
+      totalTemplates: await db.select().from(surveyTemplates).then(r => r.length),
       totalSurveys: allSurveys.filter(s => s.status === "completed").length,
       scheduledSurveys: scheduled.length,
       averageScore: avgScore,
@@ -1410,7 +1116,6 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAiTraining(filters?: { 
-    reportTypeId?: string;
     category?: string; 
     isGoodPractice?: boolean; 
     language?: string; 
@@ -1425,9 +1130,6 @@ export class DatabaseStorage implements IStorage {
     }
     
     const conditions = [];
-    if (filters.reportTypeId) {
-      conditions.push(eq(aiTraining.reportTypeId, filters.reportTypeId));
-    }
     if (filters.category) {
       conditions.push(eq(aiTraining.category, filters.category));
     }
@@ -1454,47 +1156,6 @@ export class DatabaseStorage implements IStorage {
   async deleteAiTraining(id: string): Promise<void> {
     const { aiTraining } = await import("@shared/schema");
     await db.delete(aiTraining).where(eq(aiTraining.id, id));
-  }
-  
-  // Report Types
-  async getReportTypes(): Promise<ReportType[]> {
-    return await db.select().from(reportTypes).orderBy(reportTypes.slug);
-  }
-
-  async getReportType(id: string): Promise<ReportType | undefined> {
-    const [reportType] = await db.select().from(reportTypes).where(eq(reportTypes.id, id));
-    return reportType || undefined;
-  }
-
-  async getReportTypeBySlug(slug: string): Promise<ReportType | undefined> {
-    const [reportType] = await db.select().from(reportTypes).where(eq(reportTypes.slug, slug));
-    return reportType || undefined;
-  }
-  
-  // Preset Lists
-  async getPresetLists(reportTypeId?: string): Promise<PresetList[]> {
-    if (reportTypeId) {
-      // Get lists for specific report type + global lists
-      return await db.select().from(presetLists).where(
-        sql`${presetLists.reportTypeId} = ${reportTypeId} OR ${presetLists.isGlobal} = true`
-      ).orderBy(presetLists.name);
-    }
-    // Get all global lists
-    return await db.select().from(presetLists).where(eq(presetLists.isGlobal, true)).orderBy(presetLists.name);
-  }
-
-  async createPresetList(presetList: InsertPresetList): Promise<PresetList> {
-    const [created] = await db.insert(presetLists).values(presetList).returning();
-    return created;
-  }
-
-  async updatePresetList(id: string, presetList: Partial<InsertPresetList>): Promise<PresetList | undefined> {
-    const [updated] = await db.update(presetLists).set(presetList).where(eq(presetLists.id, id)).returning();
-    return updated || undefined;
-  }
-
-  async deletePresetList(id: string): Promise<void> {
-    await db.delete(presetLists).where(eq(presetLists.id, id));
   }
 }
 

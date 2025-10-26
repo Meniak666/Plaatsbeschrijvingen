@@ -221,8 +221,8 @@ export default function ReportDataTemplateBuilder() {
   // Delete block handler - server first, then store
   const handleDeleteBlock = async (blockId: string) => {
     try {
-      // Call server first
-      await apiRequest("DELETE", `/api/report-data-template-blocks/${blockId}`, {});
+      // Call server first with correct endpoint
+      await apiRequest("DELETE", `/api/report-data-templates/${id}/blocks/${blockId}`, {});
       
       // Then update store
       deleteBlock(blockId);
@@ -241,20 +241,23 @@ export default function ReportDataTemplateBuilder() {
     }
   };
 
-  // Reorder blocks handler - server first, then refetch
+  // Reorder blocks handler - optimistically update store, then sync to server
   const handleReorderBlocks = async (reorderedBlocks: Array<{ id: string; orderIndex: number }>) => {
     try {
-      // Call server first
+      // Update store first (optimistic)
+      reorderBlocks(reorderedBlocks);
+      
+      // Then sync to server
       await apiRequest("PATCH", `/api/report-data-templates/${id}/blocks/reorder`, {
         blocks: reorderedBlocks,
       });
       
-      // Refetch fresh data from server
+    } catch (error) {
+      // On error, refetch from server to restore correct state
       const response = await fetch(`/api/report-data-templates/${id}/blocks`);
       const freshBlocks = await response.json();
       initializeBlocks(freshBlocks);
       
-    } catch (error) {
       toast({
         title: "Error",
         description: "Failed to reorder blocks",

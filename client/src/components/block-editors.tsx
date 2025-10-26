@@ -1045,21 +1045,13 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
   );
 }
 
-// Report Data Block Editor
+// Report Data Block Editor - Simplified (Report Data Template is the single source of truth)
 const reportDataSettingsSchema = z.object({
-  reportDataTemplateId: z.string().optional(),
-  dataType: z.enum(["scores", "responses", "summary", "all"]).default("all"),
-  includePhotos: z.boolean().default(true),
-  showIntroText: z.boolean().default(true),
-  displayFormat: z.enum(["table", "sections", "detailed", "categoryLayout"]).default("sections"),
-  categoryFilter: z.string().optional(),
-  categoryDisplayMode: z.enum(["auto", "custom"]).default("auto"),
-  customCategoryOrder: z.array(z.string()).optional(),
+  reportDataTemplateId: z.string().optional(), // Only setting: which template to use
 });
 
 export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
   const { id: templateId } = useParams<{ id: string }>();
-  const [categories, setCategories] = useState<string[]>([]);
 
   // Fetch the report template to get the report type
   const { data: reportTemplate } = useQuery({
@@ -1084,23 +1076,8 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
     resolver: zodResolver(reportDataSettingsSchema),
     defaultValues: {
       reportDataTemplateId: block.settings?.reportDataTemplateId,
-      dataType: block.settings?.dataType || "all",
-      includePhotos: block.settings?.includePhotos ?? true,
-      showIntroText: block.settings?.showIntroText ?? true,
-      displayFormat: block.settings?.displayFormat || "sections",
-      categoryFilter: block.settings?.categoryFilter || "__all__",
-      categoryDisplayMode: block.settings?.categoryDisplayMode || "auto",
-      customCategoryOrder: block.settings?.customCategoryOrder || [],
     },
   });
-
-  // Fetch categories
-  useEffect(() => {
-    fetch('/api/surveys-v2/categories')
-      .then(res => res.json())
-      .then(data => setCategories(data))
-      .catch(err => console.error('Failed to fetch categories:', err));
-  }, []);
 
   // Auto-select default template if no template is selected
   const hasAutoSelectedRef = useRef(false);
@@ -1111,7 +1088,7 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
         hasAutoSelectedRef.current = true;
         form.setValue('reportDataTemplateId', defaultTemplate.id);
         // Persist the default selection immediately
-        const updatedSettings = { ...(block.settings || {}), reportDataTemplateId: defaultTemplate.id };
+        const updatedSettings = { reportDataTemplateId: defaultTemplate.id };
         onUpdate(block.id, updatedSettings, block.content || {});
       }
     }
@@ -1124,27 +1101,33 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Configure how survey results and data are displayed in the report
-        </p>
+        <div className="rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950 dark:border-blue-800 p-4">
+          <p className="text-sm font-medium text-blue-900 dark:text-blue-100 mb-2">
+            Report Data Template is the single source of truth
+          </p>
+          <p className="text-sm text-blue-700 dark:text-blue-300">
+            All formatting (colors, layout, filters, display mode) is configured in the Report Data Template itself. 
+            Simply select which template to use, and it will be rendered exactly as you designed it.
+          </p>
+        </div>
 
         <FormField
           control={form.control}
           name="reportDataTemplateId"
-          render={({ field }) => (
+          render={({ field}) => (
             <FormItem>
-              <FormLabel>Report Data Template</FormLabel>
+              <FormLabel>Select Report Data Template</FormLabel>
               <Select 
                 onValueChange={(value) => field.onChange(value === "none" ? undefined : value)} 
                 value={field.value || "none"}
               >
                 <FormControl>
                   <SelectTrigger data-testid="select-report-data-template">
-                    <SelectValue placeholder="Use default styling (hard-coded)" />
+                    <SelectValue placeholder="Select a template" />
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value="none">Default (hard-coded styling)</SelectItem>
+                  <SelectItem value="none">Default (V1 fallback styling)</SelectItem>
                   {reportDataTemplates.map((template: any) => (
                     <SelectItem key={template.id} value={template.id}>
                       {template.name}
@@ -1154,146 +1137,8 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
                 </SelectContent>
               </Select>
               <FormDescription>
-                Select a Report Data Template to control colors, fonts, and layout. Leave empty to use default hard-coded styling.
+                The selected template controls all formatting. Edit the template to change colors, layout, filters, etc.
               </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <Separator />
-
-        <FormField
-          control={form.control}
-          name="dataType"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Data to Include</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-reportdata-datatype">
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="scores">Scores Only</SelectItem>
-                  <SelectItem value="responses">Responses Only</SelectItem>
-                  <SelectItem value="summary">Summary</SelectItem>
-                  <SelectItem value="all">All Data</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="displayFormat"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Display Format</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-reportdata-format">
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="table">Table View</SelectItem>
-                  <SelectItem value="sections">Sections</SelectItem>
-                  <SelectItem value="detailed">Detailed</SelectItem>
-                  <SelectItem value="categoryLayout">Category Layout (with colored backgrounds)</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="categoryFilter"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Filter by Category (Optional)</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-category-filter">
-                    <SelectValue placeholder="Show all categories" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="__all__">All Categories</SelectItem>
-                  {categories.map(cat => (
-                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                Leave empty to show all findings, or select a specific category
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="categoryDisplayMode"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Category Ordering Mode</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-category-display-mode">
-                    <SelectValue placeholder="Choose ordering mode" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="auto">Auto (Use client scoring weights)</SelectItem>
-                  <SelectItem value="custom">Custom (Manual category ordering)</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                Auto mode orders categories by client scoring configuration. Custom mode lets you manually order and add categories.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="includePhotos"
-          render={({ field }) => (
-            <FormItem className="flex items-center gap-2">
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  data-testid="checkbox-reportdata-photos"
-                />
-              </FormControl>
-              <FormLabel className="!mt-0">Include Photos from Survey</FormLabel>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="showIntroText"
-          render={({ field }) => (
-            <FormItem className="flex items-center gap-2">
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  data-testid="checkbox-reportdata-introtext"
-                />
-              </FormControl>
-              <FormLabel className="!mt-0">Show AI Introduction Text</FormLabel>
               <FormMessage />
             </FormItem>
           )}

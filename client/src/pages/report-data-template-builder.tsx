@@ -313,7 +313,6 @@ export default function ReportDataTemplateBuilder() {
         };
       case "categoryLayout":
         return {
-          displayFormat: "grouped",
           showCategoryTitle: true,
           groupByCategory: true,
         };
@@ -969,22 +968,6 @@ function StatisticalSummaryEditor({ settings, onChange }: { settings: any; onCha
 function CategoryLayoutEditor({ settings, onChange }: { settings: any; onChange: (key: string, value: any) => void }) {
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <Label>Display Format</Label>
-        <Select
-          value={settings.displayFormat || "grouped"}
-          onValueChange={(value) => onChange("displayFormat", value)}
-        >
-          <SelectTrigger data-testid="select-display-format">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="grouped">Grouped by Category</SelectItem>
-            <SelectItem value="flat">Flat List</SelectItem>
-            <SelectItem value="timeline">Timeline</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
       <div className="flex items-center justify-between">
         <Label>Show Category Title</Label>
         <Switch

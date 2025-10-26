@@ -4255,6 +4255,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Reorder report data template blocks (MUST come before :blockId route!)
+  app.patch("/api/report-data-templates/:id/blocks/reorder", requireAuth, async (req, res) => {
+    try {
+      const { blocks } = z.object({
+        blocks: z.array(z.object({
+          id: z.string(),
+          orderIndex: z.number(),
+        })),
+      }).parse(req.body);
+      
+      await storage.reorderReportDataTemplateBlocks(blocks);
+      res.status(204).send();
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error reordering blocks:", error);
+      res.status(500).json({ error: "Failed to reorder blocks" });
+    }
+  });
+
   // Update a report data template block
   app.patch("/api/report-data-templates/:templateId/blocks/:blockId", requireAuth, async (req, res) => {
     try {
@@ -4281,27 +4302,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting report data template block:", error);
       res.status(500).json({ error: "Failed to delete block" });
-    }
-  });
-
-  // Reorder report data template blocks
-  app.patch("/api/report-data-templates/:id/blocks/reorder", requireAuth, async (req, res) => {
-    try {
-      const { blocks } = z.object({
-        blocks: z.array(z.object({
-          id: z.string(),
-          orderIndex: z.number(),
-        })),
-      }).parse(req.body);
-      
-      await storage.reorderReportDataTemplateBlocks(blocks);
-      res.status(204).send();
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: error.errors });
-      }
-      console.error("Error reordering blocks:", error);
-      res.status(500).json({ error: "Failed to reorder blocks" });
     }
   });
 

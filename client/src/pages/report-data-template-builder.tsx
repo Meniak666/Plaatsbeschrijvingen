@@ -99,14 +99,8 @@ const BLOCK_TYPES: Array<{
   },
 ];
 
-interface Block {
-  id: string;
-  reportDataTemplateId: string;
-  type: string;
-  label: string;
-  orderIndex: number;
-  settings: any;
-}
+// Use the shared type directly
+type Block = ReportDataTemplateBlock;
 
 export default function ReportDataTemplateBuilder() {
   const { id } = useParams();
@@ -224,15 +218,14 @@ export default function ReportDataTemplateBuilder() {
     }
   };
 
-  // Delete block handler using store
+  // Delete block handler - server first, then store
   const handleDeleteBlock = async (blockId: string) => {
-    // Server sync function
-    const serverSync = async () => {
-      await apiRequest("DELETE", `/api/report-data-template-blocks/${blockId}`, {});
-    };
-
     try {
-      await deleteBlock(blockId, serverSync);
+      // Call server first
+      await apiRequest("DELETE", `/api/report-data-template-blocks/${blockId}`, {});
+      
+      // Then update store
+      deleteBlock(blockId);
       
       toast({
         title: "Block Removed",
@@ -248,18 +241,19 @@ export default function ReportDataTemplateBuilder() {
     }
   };
 
-  // Reorder blocks handler using store
+  // Reorder blocks handler - server first, then refetch
   const handleReorderBlocks = async (reorderedBlocks: Array<{ id: string; orderIndex: number }>) => {
-    // Server sync function
-    const serverSync = async () => {
-      const response = await apiRequest("PATCH", `/api/report-data-templates/${id}/blocks/reorder`, {
+    try {
+      // Call server first
+      await apiRequest("PATCH", `/api/report-data-templates/${id}/blocks/reorder`, {
         blocks: reorderedBlocks,
       });
-      return response.json();
-    };
-
-    try {
-      await reorderBlocks(reorderedBlocks, serverSync);
+      
+      // Refetch fresh data from server
+      const response = await fetch(`/api/report-data-templates/${id}/blocks`);
+      const freshBlocks = await response.json();
+      initializeBlocks(freshBlocks);
+      
     } catch (error) {
       toast({
         title: "Error",
@@ -290,6 +284,7 @@ export default function ReportDataTemplateBuilder() {
           padding: "12px",
           marginBottom: "8px",
           showIcon: true,
+          showSolution: true, // Show solution/oplossing by default
         };
       case "photoLayout":
         return {
@@ -640,6 +635,11 @@ function BlockEditor({
 }) {
   const [settings, setSettings] = useState(block.settings || {});
   
+  // Sync local state when block.settings changes (e.g., after refresh)
+  useEffect(() => {
+    setSettings(block.settings || {});
+  }, [block.settings, block.id]);
+  
   const handleSettingChange = (key: string, value: any) => {
     const newSettings = { ...settings, [key]: value };
     setSettings(newSettings);
@@ -827,6 +827,14 @@ function TextBoxStyleEditor({ settings, onChange }: { settings: any; onChange: (
           checked={settings.showIcon !== false}
           onCheckedChange={(checked) => onChange("showIcon", checked)}
           data-testid="switch-show-icon"
+        />
+      </div>
+      <div className="flex items-center justify-between">
+        <Label>Show Solution/Oplossing</Label>
+        <Switch
+          checked={settings.showSolution !== false}
+          onCheckedChange={(checked) => onChange("showSolution", checked)}
+          data-testid="switch-show-solution"
         />
       </div>
     </div>

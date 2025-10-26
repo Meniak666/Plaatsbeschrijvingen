@@ -1,0 +1,92 @@
+import { create } from 'zustand';
+import { immer } from 'zustand/middleware/immer';
+import type { ReportDataTemplateBlock } from '@shared/schema';
+
+interface BuilderState {
+  blocks: ReportDataTemplateBlock[];
+  selectedBlockId: string | null;
+  isInitialized: boolean;
+  
+  // Actions
+  initializeBlocks: (blocks: ReportDataTemplateBlock[]) => void;
+  updateBlockSettings: (blockId: string, settings: any) => void;
+  deleteBlock: (blockId: string) => void;
+  reorderBlocks: (blockId: string, direction: 'up' | 'down') => void;
+  setSelectedBlock: (blockId: string | null) => void;
+  addBlock: (block: ReportDataTemplateBlock) => void;
+  
+  // Selectors
+  getSortedBlocks: () => ReportDataTemplateBlock[];
+  getSelectedBlock: () => ReportDataTemplateBlock | null;
+}
+
+export const useReportDataTemplateBuilderStore = create<BuilderState>()(
+  immer((set, get) => ({
+    blocks: [],
+    selectedBlockId: null,
+    isInitialized: false,
+
+    // Initialize with deep clone to break React Query references
+    initializeBlocks: (blocks) => set((state) => {
+      state.blocks = structuredClone(blocks);
+      state.isInitialized = true;
+    }),
+
+    // Update block settings (instant preview update)
+    updateBlockSettings: (blockId, settings) => set((state) => {
+      const block = state.blocks.find(b => b.id === blockId);
+      if (block) {
+        block.settings = settings;
+      }
+    }),
+
+    // Delete block (instant UI update)
+    deleteBlock: (blockId) => set((state) => {
+      state.blocks = state.blocks.filter(b => b.id !== blockId);
+      if (state.selectedBlockId === blockId) {
+        state.selectedBlockId = null;
+      }
+    }),
+
+    // Reorder blocks (instant list update)
+    reorderBlocks: (blockId, direction) => set((state) => {
+      const index = state.blocks.findIndex(b => b.id === blockId);
+      if (index === -1) return;
+      
+      if (direction === 'up' && index > 0) {
+        const temp = state.blocks[index].orderIndex;
+        state.blocks[index].orderIndex = state.blocks[index - 1].orderIndex;
+        state.blocks[index - 1].orderIndex = temp;
+        
+        // Swap in array
+        [state.blocks[index], state.blocks[index - 1]] = [state.blocks[index - 1], state.blocks[index]];
+      } else if (direction === 'down' && index < state.blocks.length - 1) {
+        const temp = state.blocks[index].orderIndex;
+        state.blocks[index].orderIndex = state.blocks[index + 1].orderIndex;
+        state.blocks[index + 1].orderIndex = temp;
+        
+        // Swap in array
+        [state.blocks[index], state.blocks[index + 1]] = [state.blocks[index + 1], state.blocks[index]];
+      }
+    }),
+
+    setSelectedBlock: (blockId) => set((state) => {
+      state.selectedBlockId = blockId;
+    }),
+
+    addBlock: (block) => set((state) => {
+      state.blocks.push(structuredClone(block));
+    }),
+
+    // Selectors
+    getSortedBlocks: () => {
+      return [...get().blocks].sort((a, b) => a.orderIndex - b.orderIndex);
+    },
+
+    getSelectedBlock: () => {
+      const { blocks, selectedBlockId } = get();
+      if (!selectedBlockId) return null;
+      return blocks.find(b => b.id === selectedBlockId) || null;
+    },
+  }))
+);

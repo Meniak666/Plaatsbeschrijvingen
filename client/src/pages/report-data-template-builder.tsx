@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useReportDataTemplateBuilderStore } from "@/stores/reportDataTemplateBuilderStore";
 import { 
   ArrowLeft, 
   Plus, 
@@ -112,7 +113,7 @@ export default function ReportDataTemplateBuilder() {
   const [, navigate] = useLocation();
   const { t } = useTranslation();
   const { toast } = useToast();
-  const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
+  // selectedBlock now comes from Zustand store below
   const [addBlockDialogOpen, setAddBlockDialogOpen] = useState(false);
   const [selectedBlockType, setSelectedBlockType] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(true);
@@ -123,14 +124,36 @@ export default function ReportDataTemplateBuilder() {
     enabled: !!id,
   });
 
-  // Fetch blocks for this template
-  const { data: blocks = [], isLoading: blocksLoading } = useQuery<Block[]>({
+  // Fetch blocks for this template from server
+  const { data: serverBlocks = [], isLoading: blocksLoading } = useQuery<Block[]>({
     queryKey: ["/api/report-data-templates", id, "blocks"],
     enabled: !!id,
-    staleTime: 0, // Always refetch to ensure UI stays in sync
-    refetchOnMount: true,
-    refetchOnWindowFocus: false,
   });
+
+  // Use Zustand store for instant UI updates
+  const storeBlocks = useReportDataTemplateBuilderStore(state => state.blocks);
+  const selectedBlock = useReportDataTemplateBuilderStore(state => state.selectedBlockId);
+  const isInitialized = useReportDataTemplateBuilderStore(state => state.isInitialized);
+  const initializeBlocks = useReportDataTemplateBuilderStore(state => state.initializeBlocks);
+  const setSelectedBlock = useReportDataTemplateBuilderStore(state => state.setSelectedBlock);
+  const updateBlockSettings = useReportDataTemplateBuilderStore(state => state.updateBlockSettings);
+  const deleteBlock = useReportDataTemplateBuilderStore(state => state.deleteBlock);
+  const reorderBlocks = useReportDataTemplateBuilderStore(state => state.reorderBlocks);
+  const addBlock = useReportDataTemplateBuilderStore(state => state.addBlock);
+
+  // Sort blocks by orderIndex - memoize to prevent unnecessary re-sorts
+  const blocks = useMemo(() => {
+    return [...storeBlocks].sort((a, b) => a.orderIndex - b.orderIndex);
+  }, [storeBlocks]);
+
+  // Initialize store with server data (only once on mount)
+  useEffect(() => {
+    if (!blocksLoading && serverBlocks && !isInitialized) {
+      initializeBlocks(serverBlocks);
+    }
+    // Only initialize once when data is first loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocksLoading, isInitialized]);
 
   // Fetch report types
   const { data: reportTypes = [] } = useQuery<ReportType[]>({
@@ -140,77 +163,111 @@ export default function ReportDataTemplateBuilder() {
   // Get the report type for this template
   const templateReportType = reportTypes.find(rt => rt.id === template?.reportTypeId);
 
-  // Create block mutation
-  const createBlockMutation = useMutation({
-    mutationFn: async (data: { type: string; label: string }) => {
-      const nextOrderIndex = blocks.length > 0 
-        ? Math.max(...blocks.map(b => b.orderIndex)) + 1 
-        : 0;
-      
+  // Create block handler using store
+  const handleCreateBlock = async (data: { type: string; label: string }) => {
+    const nextOrderIndex = blocks.length > 0 
+      ? Math.max(...blocks.map(b => b.orderIndex)) + 1 
+      : 0;
+    
+    try {
+      // Call server first
       const response = await apiRequest("POST", `/api/report-data-templates/${id}/blocks`, {
         type: data.type,
         label: data.label,
         orderIndex: nextOrderIndex,
         settings: getDefaultSettingsForBlockType(data.type),
       });
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+      const newBlock = await response.json();
+      
+      // Then update store
+      addBlock(newBlock);
+      
       toast({
         title: "Block Added",
         description: "Block has been added to the template",
       });
       setAddBlockDialogOpen(false);
       setSelectedBlockType(null);
-    },
-  });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to add block",
+        variant: "destructive",
+      });
+    }
+  };
 
-  // Update block mutation - exactly like PDF Report Template Builder
-  const updateBlockMutation = useMutation({
-    mutationFn: async (data: { blockId: string; label?: string; settings?: any }) => {
-      const response = await apiRequest("PATCH", `/api/report-data-template-blocks/${data.blockId}`, {
+  // Update block handler using store
+  const handleUpdateBlock = async (data: { blockId: string; label?: string; settings?: any }) => {
+    try {
+      // Update store first (optimistic)
+      if (data.settings !== undefined) {
+        updateBlockSettings(data.blockId, data.settings);
+      }
+      
+      // Then sync to server
+      await apiRequest("PATCH", `/api/report-data-template-blocks/${data.blockId}`, {
         ...(data.label !== undefined && { label: data.label }),
         ...(data.settings !== undefined && { settings: data.settings }),
       });
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+      
       toast({
         title: "Block Updated",
         description: "Block settings have been saved",
       });
-    },
-  });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to update block",
+        variant: "destructive",
+      });
+    }
+  };
 
-  // Delete block mutation - exactly like PDF Report Template Builder
-  const deleteBlockMutation = useMutation({
-    mutationFn: async (blockId: string) => {
+  // Delete block handler using store
+  const handleDeleteBlock = async (blockId: string) => {
+    // Server sync function
+    const serverSync = async () => {
       await apiRequest("DELETE", `/api/report-data-template-blocks/${blockId}`, {});
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
+    };
+
+    try {
+      await deleteBlock(blockId, serverSync);
+      
       toast({
         title: "Block Removed",
         description: "Block has been removed from the template",
       });
       setSelectedBlock(null);
-    },
-  });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to delete block",
+        variant: "destructive",
+      });
+    }
+  };
 
-  // Reorder blocks mutation
-  const reorderBlocksMutation = useMutation({
-    mutationFn: async (reorderedBlocks: Array<{ id: string; orderIndex: number }>) => {
+  // Reorder blocks handler using store
+  const handleReorderBlocks = async (reorderedBlocks: Array<{ id: string; orderIndex: number }>) => {
+    // Server sync function
+    const serverSync = async () => {
       const response = await apiRequest("PATCH", `/api/report-data-templates/${id}/blocks/reorder`, {
         blocks: reorderedBlocks,
       });
       return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
-    },
-  });
+    };
+
+    try {
+      await reorderBlocks(reorderedBlocks, serverSync);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to reorder blocks",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Helper: Get default settings for a block type
   function getDefaultSettingsForBlockType(type: string): any {
@@ -279,13 +336,13 @@ export default function ReportDataTemplateBuilder() {
     const blockType = BLOCK_TYPES.find(bt => bt.id === selectedBlockType);
     if (!blockType) return;
     
-    createBlockMutation.mutate({
+    handleCreateBlock({
       type: selectedBlockType,
       label: blockType.label,
     });
   };
 
-  // Handle move block up - exactly like PDF Report Template Builder
+  // Handle move block up using store
   const handleMoveBlockUp = async (blockId: string) => {
     const blockIndex = blocks.findIndex(b => b.id === blockId);
     if (blockIndex <= 0) return;
@@ -293,28 +350,15 @@ export default function ReportDataTemplateBuilder() {
     const blockToMoveUp = blocks[blockIndex];
     const blockAbove = blocks[blockIndex - 1];
     
-    try {
-      await Promise.all([
-        apiRequest("PATCH", `/api/report-data-template-blocks/${blockToMoveUp.id}`, {
-          orderIndex: blockAbove.orderIndex,
-        }),
-        apiRequest("PATCH", `/api/report-data-template-blocks/${blockAbove.id}`, {
-          orderIndex: blockToMoveUp.orderIndex,
-        }),
-      ]);
-      
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
-    } catch (error) {
-      console.error("Error moving block up:", error);
-      toast({
-        title: "Error",
-        description: "Failed to move block",
-        variant: "destructive",
-      });
-    }
+    const reorderedBlocks = [
+      { id: blockToMoveUp.id, orderIndex: blockAbove.orderIndex },
+      { id: blockAbove.id, orderIndex: blockToMoveUp.orderIndex },
+    ];
+    
+    await handleReorderBlocks(reorderedBlocks);
   };
 
-  // Handle move block down - exactly like PDF Report Template Builder
+  // Handle move block down using store
   const handleMoveBlockDown = async (blockId: string) => {
     const blockIndex = blocks.findIndex(b => b.id === blockId);
     if (blockIndex >= blocks.length - 1) return;
@@ -322,25 +366,12 @@ export default function ReportDataTemplateBuilder() {
     const blockToMoveDown = blocks[blockIndex];
     const blockBelow = blocks[blockIndex + 1];
     
-    try {
-      await Promise.all([
-        apiRequest("PATCH", `/api/report-data-template-blocks/${blockToMoveDown.id}`, {
-          orderIndex: blockBelow.orderIndex,
-        }),
-        apiRequest("PATCH", `/api/report-data-template-blocks/${blockBelow.id}`, {
-          orderIndex: blockToMoveDown.orderIndex,
-        }),
-      ]);
-      
-      queryClient.invalidateQueries({ queryKey: ["/api/report-data-templates", id, "blocks"] });
-    } catch (error) {
-      console.error("Error moving block down:", error);
-      toast({
-        title: "Error",
-        description: "Failed to move block",
-        variant: "destructive",
-      });
-    }
+    const reorderedBlocks = [
+      { id: blockToMoveDown.id, orderIndex: blockBelow.orderIndex },
+      { id: blockBelow.id, orderIndex: blockToMoveDown.orderIndex },
+    ];
+    
+    await handleReorderBlocks(reorderedBlocks);
   };
 
   const selectedBlockData = selectedBlock !== null ? blocks.find(b => b.id === selectedBlock) : null;
@@ -500,13 +531,13 @@ export default function ReportDataTemplateBuilder() {
                 <BlockEditor
                   block={selectedBlockData}
                   onUpdate={(settings) => {
-                    updateBlockMutation.mutate({
+                    handleUpdateBlock({
                       blockId: selectedBlockData.id,
                       settings,
                     });
                   }}
                   onDelete={() => {
-                    deleteBlockMutation.mutate(selectedBlockData.id);
+                    handleDeleteBlock(selectedBlockData.id);
                   }}
                 />
               ) : (
@@ -584,7 +615,7 @@ export default function ReportDataTemplateBuilder() {
               </Button>
               <Button
                 onClick={handleAddBlock}
-                disabled={!selectedBlockType || createBlockMutation.isPending}
+                disabled={!selectedBlockType}
                 data-testid="button-confirm-add-block"
               >
                 Add Block

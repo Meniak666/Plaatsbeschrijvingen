@@ -128,9 +128,11 @@ export default function Schedule() {
     queryKey: ["/api/templates"],
   });
 
-  const { data: projects } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
+  const { data: projectsResponse } = useQuery<{ data: Project[]; total: number }>({
+    queryKey: ["/api/projects?page=1&limit=10000"], // Fetch all projects for mapping
   });
+  
+  const projects = projectsResponse?.data || [];
 
   const { data: users } = useQuery<any[]>({
     queryKey: ["/api/users"],

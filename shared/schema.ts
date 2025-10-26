@@ -694,10 +694,15 @@ export const reportTypes = pgTable("report_types", {
   requiresAIAnalysis: boolean("requires_ai_analysis").default(false).notNull(), // AI hazard detection active?
   allowsScheduling: boolean("allows_scheduling").default(false).notNull(), // Can this type be scheduled?
   requiresProject: boolean("requires_project").default(true).notNull(), // Must be associated with a project?
+  defaultReportDataTemplateId: varchar("default_report_data_template_id").references(() => reportDataTemplates.id, { onDelete: "set null" }), // Default Report Data Template for this report type
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const reportTypesRelations = relations(reportTypes, ({ many }) => ({
+export const reportTypesRelations = relations(reportTypes, ({ one, many }) => ({
+  defaultReportDataTemplate: one(reportDataTemplates, {
+    fields: [reportTypes.defaultReportDataTemplateId],
+    references: [reportDataTemplates.id],
+  }),
   surveyTemplates: many(surveyTemplates),
   projects: many(projects),
   surveys: many(surveys),

@@ -1238,7 +1238,8 @@ const SAMPLE_FINDINGS = [
   {
     id: "1",
     category: "Safety Equipment",
-    description: "Missing safety signage at construction zone entrance. Warning signs are not visible from 50 meters away.",
+    title: "Safety signage missing", // Short title from AI or manual item naming
+    description: "Missing safety signage at construction zone entrance. Warning signs are not visible from 50 meters away.", // AI-generated description (only in Full Details mode)
     solution: "Install proper warning signs at 50m intervals approaching the construction zone. Use reflective materials for visibility.",
     isPositive: false,
     severity: "high",
@@ -1248,7 +1249,8 @@ const SAMPLE_FINDINGS = [
   {
     id: "2",
     category: "Safety Equipment",
-    description: "Proper PPE equipment available and being used by all workers. Hard hats, safety vests, and boots worn correctly.",
+    title: "Proper PPE usage", // Short title from AI or manual item naming
+    description: "Proper PPE equipment available and being used by all workers. Hard hats, safety vests, and boots worn correctly.", // AI-generated description (only in Full Details mode)
     isPositive: true,
     severity: "low",
     photoUrl: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=400",
@@ -1257,7 +1259,8 @@ const SAMPLE_FINDINGS = [
   {
     id: "3",
     category: "Site Cleanliness",
-    description: "Loose materials and debris scattered across walkways creating tripping hazards.",
+    title: "Walkway debris hazard", // Short title from AI or manual item naming
+    description: "Loose materials and debris scattered across walkways creating tripping hazards.", // AI-generated description (only in Full Details mode)
     solution: "Clear all walkways immediately. Designate specific storage areas for materials and implement daily cleanup schedule.",
     isPositive: false,
     severity: "medium",
@@ -1265,7 +1268,8 @@ const SAMPLE_FINDINGS = [
   {
     id: "4",
     category: "Site Cleanliness",
-    description: "Work area is well-organized with materials properly stored and labeled.",
+    title: "Well-organized work area", // Short title from AI or manual item naming
+    description: "Work area is well-organized with materials properly stored and labeled.", // AI-generated description (only in Full Details mode)
     isPositive: true,
     severity: "low",
   },
@@ -1344,7 +1348,7 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
       {hasFindingsDisplay ? (
         <>
           {isPhotoGalleryMode ? (
-            /* Photo Gallery Mode - Only items with photos */
+            /* Photo Gallery Mode - Only items with photos, showing title + photo (no AI description text) */
             Object.entries(findingsByCategory).map(([category, findings]) => {
               const findingsWithPhotos = findings.filter(f => f.photoUrl);
               if (findingsWithPhotos.length === 0) return null;
@@ -1354,11 +1358,11 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
                   {/* Category Title */}
                   <div className="text-lg font-semibold mb-3">{category}</div>
                   
-                  {/* Photo Items - Title + Photos */}
+                  {/* Photo Items - Simple title + photo layout (NO AI description text) */}
                   {findingsWithPhotos.map((finding) => (
                     <div key={finding.id} className="mb-6">
-                      {/* Title */}
-                      <div className="text-sm font-medium mb-2">{finding.description}</div>
+                      {/* Short Title (from AI or manual item naming) - NOT the full description */}
+                      <div className="text-sm font-medium mb-2">{finding.title}</div>
                       
                       {/* Photo */}
                       <div

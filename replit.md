@@ -33,7 +33,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Geocoding & Address Autocomplete:** Automatic address geocoding and real-time suggestions.
 - **Schedule Management:** Dual-view (List/Map) system for unassigned surveys with filtering, bulk assignment, and route planning.
 - **User-Specific Agenda Management:** Individual user agenda pages for assigned surveys with drag-and-drop reordering.
-- **Mobile PWA with AI Vision:** A Progressive Web App for field workers with a camera-first workflow, offline support, and AI analysis (OpenAI Vision API) for safety violation detection. Includes draft restoration, background sync, and an AI feedback system. Supports "No Activity on Site" toggle with multi-language reporting. AI analysis availability controlled by report type's requiresAIAnalysis capability flag.
+- **Mobile PWA with AI Vision:** A Progressive Web App for field workers with a camera-first workflow, offline support, and AI analysis (OpenAI Vision API) for safety violation detection. Includes draft restoration, background sync, and an AI feedback system. Supports "No Activity on Site" toggle with multi-language reporting. AI analysis availability controlled by report type's requiresAIAnalysis capability flag. **Critical Fix (Oct 2025):** Survey completion now automatically builds the `surveysV2.findings` JSONB field from `reportItems` and `reportPhotos` tables when status transitions to "completed", ensuring PDF generation has data to work with.
 
 **Feature Specifications:**
 - **Authentication:** Secure login/logout, password reset via email, new user password setup via email, session management, route protection.

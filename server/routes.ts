@@ -2031,6 +2031,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const updateData = updateSchema.parse(req.body);
       
+      // If status is being set to "completed" (and wasn't already completed), build findings from reportItems
+      const isCompletingNow = updateData.status === "completed" && existingSurvey.status !== "completed";
+      if (isCompletingNow) {
+        const reportItems = await storage.getReportItems(surveyId);
+        const findings: any[] = [];
+        
+        // Convert reportItems + photos into findings format
+        for (const item of reportItems) {
+          const photos = await storage.getReportPhotos(item.id);
+          
+          for (const photo of photos) {
+            // Each photo becomes a finding entry
+            const finding: any = {
+              id: photo.id,
+              category: item.title, // Use item title as category (e.g., "Slaapkamer", "Toilet")
+              description: photo.caption || item.title,
+              photoUrl: photo.url,
+              photoCaption: photo.caption,
+              timestamp: photo.createdAt ? photo.createdAt.toISOString() : new Date().toISOString(),
+            };
+            
+            // Include AI analysis if available
+            if (photo.aiAnalysis) {
+              const analysis = photo.aiAnalysis as any;
+              finding.aiAnalysis = analysis;
+              // Extract first finding from AI analysis if available
+              if (Array.isArray(analysis.findings) && analysis.findings.length > 0) {
+                const firstFinding = analysis.findings[0];
+                finding.severity = firstFinding.severity || 'medium';
+                finding.confidence = firstFinding.confidence;
+                finding.isPositive = firstFinding.isPositive || false;
+                if (!finding.description || finding.description === item.title) {
+                  finding.description = firstFinding.description || photo.caption || item.title;
+                }
+                if (firstFinding.solution) {
+                  finding.solution = firstFinding.solution;
+                }
+              }
+            }
+            
+            findings.push(finding);
+          }
+        }
+        
+        // Update findings in the survey
+        (updateData as any).findings = findings;
+      }
+      
       // Update the survey
       const updatedSurvey = await storage.updateSurveyV2(surveyId, updateData);
       

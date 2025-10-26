@@ -2588,7 +2588,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         survey.projectId ? storage.getProject(survey.projectId) : null,
       ]);
 
-      const contacts = client ? await storage.getContactsByClient(client.id) : [];
+      // Fetch selected contacts for the survey
+      // Use survey.selectedContactIds if available, otherwise fall back to all client contacts
+      let contacts: any[] = [];
+      if (survey.selectedContactIds && survey.selectedContactIds.length > 0) {
+        // Fetch only the selected contacts (may be from different clients)
+        contacts = await Promise.all(
+          survey.selectedContactIds.map(id => storage.getContact(id))
+        ).then(results => results.filter(Boolean)); // Remove null values
+      } else if (client) {
+        // Fallback: fetch all contacts for the client
+        contacts = await storage.getContactsByClient(client.id);
+      }
 
       // Transform survey data to flat object for template variable substitution
       const { transformSurveyV2DataForReport } = await import('./utils.js');
@@ -2623,10 +2634,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         survey.projectId ? storage.getProject(survey.projectId) : null,
       ]);
       
-      // Fetch contacts for the client
-      const contacts = client
-        ? await storage.getContactsByClient(client.id)
-        : [];
+      // Fetch selected contacts for the survey
+      // Use survey.selectedContactIds if available, otherwise fall back to all client contacts
+      let contacts: any[] = [];
+      if (survey.selectedContactIds && survey.selectedContactIds.length > 0) {
+        // Fetch only the selected contacts (may be from different clients)
+        contacts = await Promise.all(
+          survey.selectedContactIds.map(id => storage.getContact(id))
+        ).then(results => results.filter(Boolean)); // Remove null values
+      } else if (client) {
+        // Fallback: fetch all contacts for the client
+        contacts = await storage.getContactsByClient(client.id);
+      }
       
       // Transform survey data to flat object
       const { transformSurveyV2DataForReport } = await import('./utils.js');
@@ -2645,8 +2664,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const blocks = await storage.getReportTemplateBlocks(templateId);
       
-      // Update siteImage blocks to use the global photo URL
-      const updatedBlocks = blocks.map(block => {
+      // Update blocks: siteImage with globalPhotoUrl, and reportData with their specific templates
+      const updatedBlocks = await Promise.all(blocks.map(async (block) => {
+        // Update siteImage blocks to use the global photo URL
         if (block.type === 'siteImage' && survey.globalPhotoUrl) {
           return {
             ...block,
@@ -2656,25 +2676,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
             },
           };
         }
-        return block;
-      });
-      
-      // Fetch Report Data Template for customized findings rendering
-      let reportDataTemplate: { template: any; blocks: any[] } | undefined;
-      if (reportTemplate.reportTypeId) {
-        const templates = await storage.getReportDataTemplates(reportTemplate.reportTypeId);
-        const defaultTemplate = templates.find(t => t.isDefault);
-        if (defaultTemplate) {
-          const templateBlocks = await storage.getReportDataTemplateBlocks(defaultTemplate.id);
-          reportDataTemplate = {
-            template: defaultTemplate,
-            blocks: templateBlocks,
-          };
+        
+        // Fetch specific Report Data Template for each reportData block
+        if (block.type === 'reportData') {
+          const settings = block.settings as any || {};
+          const reportDataTemplateId = settings.reportDataTemplateId;
+          
+          if (reportDataTemplateId) {
+            try {
+              const template = await storage.getReportDataTemplate(reportDataTemplateId);
+              if (template) {
+                const templateBlocks = await storage.getReportDataTemplateBlocks(reportDataTemplateId);
+                return {
+                  ...block,
+                  reportDataTemplate: {
+                    template,
+                    blocks: templateBlocks,
+                  },
+                };
+              }
+            } catch (error) {
+              console.error(`Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
+            }
+          }
         }
-      }
+        
+        return block;
+      }));
       
       const { generateReport } = await import('./report-generator.js');
-      const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData, reportDataTemplate);
+      const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData);
       
       // Generate PDF
       const { generatePDF } = await import('./pdf-generator.js');
@@ -2726,10 +2757,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         survey.projectId ? storage.getProject(survey.projectId) : null,
       ]);
       
-      // Fetch contacts for the client
-      const contacts = client
-        ? await storage.getContactsByClient(client.id)
-        : [];
+      // Fetch selected contacts for the survey
+      // Use survey.selectedContactIds if available, otherwise fall back to all client contacts
+      let contacts: any[] = [];
+      if (survey.selectedContactIds && survey.selectedContactIds.length > 0) {
+        // Fetch only the selected contacts (may be from different clients)
+        contacts = await Promise.all(
+          survey.selectedContactIds.map(id => storage.getContact(id))
+        ).then(results => results.filter(Boolean)); // Remove null values
+      } else if (client) {
+        // Fallback: fetch all contacts for the client
+        contacts = await storage.getContactsByClient(client.id);
+      }
       
       // Transform survey data to flat object
       const { transformSurveyV2DataForReport } = await import('./utils.js');
@@ -2748,8 +2787,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const blocks = await storage.getReportTemplateBlocks(templateId);
       
-      // Update siteImage blocks to use the global photo URL
-      const updatedBlocks = blocks.map(block => {
+      // Update blocks: siteImage with globalPhotoUrl, and reportData with their specific templates
+      const updatedBlocks = await Promise.all(blocks.map(async (block) => {
+        // Update siteImage blocks to use the global photo URL
         if (block.type === 'siteImage' && survey.globalPhotoUrl) {
           return {
             ...block,
@@ -2759,8 +2799,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
             },
           };
         }
+        
+        // Fetch specific Report Data Template for each reportData block
+        if (block.type === 'reportData') {
+          const settings = block.settings as any || {};
+          const reportDataTemplateId = settings.reportDataTemplateId;
+          
+          if (reportDataTemplateId) {
+            try {
+              const template = await storage.getReportDataTemplate(reportDataTemplateId);
+              if (template) {
+                const templateBlocks = await storage.getReportDataTemplateBlocks(reportDataTemplateId);
+                return {
+                  ...block,
+                  reportDataTemplate: {
+                    template,
+                    blocks: templateBlocks,
+                  },
+                };
+              }
+            } catch (error) {
+              console.error(`Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
+            }
+          }
+        }
+        
         return block;
-      });
+      }));
       
       const { generateReport } = await import('./report-generator.js');
       const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData);

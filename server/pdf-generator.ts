@@ -245,9 +245,13 @@ function generateReportHTML(report: GeneratedReport): string {
           const totalGoodPractices = parseInt(report.data.totalGoodPractices || '0');
           
           // NEW SIMPLIFIED LOGIC: Report Data Template is the single source of truth
+          // Each block has its own reportDataTemplate that was fetched based on settings.reportDataTemplateId
+          // This ensures each reportData block can use a different template for maximum flexibility
+          const blockSpecificTemplate = (block as any).reportDataTemplate || report.reportDataTemplate;
+          
           // If a template is selected, use it (all formatting comes from the template)
           // Otherwise, fall back to legacy rendering with backward-compatible settings support
-          if (report.reportDataTemplate) {
+          if (blockSpecificTemplate) {
             // Parse findingsData if it's a string
             let findingsArray: any[] = [];
             try {
@@ -273,7 +277,7 @@ function generateReportHTML(report: GeneratedReport): string {
             // The template contains ALL formatting logic (display mode, filters, colors, layout)
             const renderedFindings = renderFindingsWithTemplate(
               findingsArray,
-              report.reportDataTemplate
+              blockSpecificTemplate
             );
             
             // AI intro text support: templates should handle this themselves via their block configuration

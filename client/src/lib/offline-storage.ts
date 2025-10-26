@@ -213,6 +213,7 @@ export interface OfflineSurveyV2 {
   };
   sitePhotoIds: string[];
   selectedContactIds?: string[]; // Optional for backwards compatibility
+  contactsPresent?: {contactId: string; wasPresent: boolean}[]; // New presence tracking
   timestamp: number;
   synced: boolean;
   syncError?: string | null; // Error message from last sync attempt

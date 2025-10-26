@@ -246,16 +246,33 @@ export default function ConductSurveyMobileV2() {
   
   const contacts = contactsResponse?.data || [];
   
-  // Initialize/reset contactsPresent when project or contacts change
+  // Initialize/merge contactsPresent when project or contacts change (preserve restored drafts)
   useEffect(() => {
-    if (selectedProject && contacts.length > 0) {
-      // Reset contactsPresent whenever contacts list changes
-      setContactsPresent(contacts.map(c => ({ contactId: c.id, wasPresent: false })));
-    } else if (selectedProject && contacts.length === 0) {
+    if (!selectedProject) return;
+    
+    if (contacts.length > 0) {
+      const contactIds = contacts.map(c => c.id);
+      const currentPresenceIds = contactsPresent.map(cp => cp.contactId);
+      
+      // Check if IDs match exactly
+      const idsMatch = contactIds.length === currentPresenceIds.length &&
+                      contactIds.every(id => currentPresenceIds.includes(id)) &&
+                      currentPresenceIds.every(id => contactIds.includes(id));
+      
+      if (!idsMatch) {
+        // Merge: preserve existing presence flags and add new contacts as not present
+        const merged = contacts.map(c => {
+          const existing = contactsPresent.find(cp => cp.contactId === c.id);
+          return existing || { contactId: c.id, wasPresent: false };
+        });
+        setContactsPresent(merged);
+      }
+    } else if (contacts.length === 0 && contactsPresent.length > 0) {
       // Clear contactsPresent if no contacts for this project
       setContactsPresent([]);
     }
-  }, [selectedProject, contacts.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProject, contacts.map(c => c.id).join(',')]);
 
   // Restore draft on mount
   useEffect(() => {
@@ -274,6 +291,9 @@ export default function ConductSurveyMobileV2() {
         }
         if (draft.selectedContactIds) {
           setSelectedContactIds(draft.selectedContactIds);
+        }
+        if (draft.contactsPresent) {
+          setContactsPresent(draft.contactsPresent);
         }
         
         // Restore overview photos
@@ -384,6 +404,7 @@ export default function ConductSurveyMobileV2() {
           },
           sitePhotoIds: sitePhotos.map(p => p.id),
           selectedContactIds,
+          contactsPresent,
           timestamp: Date.now(),
           synced: false,
         };
@@ -442,7 +463,7 @@ export default function ConductSurveyMobileV2() {
     }, 1000);
     
     return () => clearTimeout(timeoutId);
-  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds]);
+  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds, contactsPresent]);
 
   // Auto-select project from URL
   useEffect(() => {

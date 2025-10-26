@@ -2677,13 +2677,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
         }
         
-        // Fetch specific Report Data Template for each reportData block
+        // Fetch Report Data Template for reportData blocks (from Client -> Report Type)
         if (block.type === 'reportData') {
-          const settings = block.settings as any || {};
-          const reportDataTemplateId = settings.reportDataTemplateId;
+          console.log(`[DOWNLOAD REPORT] Processing reportData block`);
           
-          console.log(`[DOWNLOAD REPORT] Processing reportData block, settings:`, JSON.stringify(settings, null, 2));
-          console.log(`[DOWNLOAD REPORT] reportDataTemplateId: ${reportDataTemplateId || 'MISSING!'}`);
+          // Get Report Data Template from Client -> Report Type architecture
+          let reportDataTemplateId: string | null = null;
+          
+          if (client?.reportTypeId) {
+            try {
+              const reportType = await storage.getReportType(client.reportTypeId);
+              if (reportType?.defaultReportDataTemplateId) {
+                reportDataTemplateId = reportType.defaultReportDataTemplateId;
+                console.log(`[DOWNLOAD REPORT] Using Report Data Template from Client Report Type: ${reportType.displayName} -> ${reportDataTemplateId}`);
+              } else {
+                console.log(`[DOWNLOAD REPORT] WARNING: Report Type "${reportType?.displayName}" has no default Report Data Template!`);
+              }
+            } catch (error) {
+              console.error(`[DOWNLOAD REPORT] Failed to fetch Report Type:`, error);
+            }
+          } else {
+            console.log(`[DOWNLOAD REPORT] WARNING: Client has no reportTypeId - cannot determine Report Data Template!`);
+          }
           
           if (reportDataTemplateId) {
             try {
@@ -2704,7 +2719,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.error(`[DOWNLOAD REPORT] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
             }
           } else {
-            console.log(`[DOWNLOAD REPORT] WARNING: No reportDataTemplateId found - will use V1 fallback rendering!`);
+            console.log(`[DOWNLOAD REPORT] WARNING: No Report Data Template found - will use V1 fallback rendering!`);
           }
         }
         
@@ -2807,13 +2822,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
         }
         
-        // Fetch specific Report Data Template for each reportData block
+        // Fetch Report Data Template for reportData blocks (from Client -> Report Type)
         if (block.type === 'reportData') {
-          const settings = block.settings as any || {};
-          const reportDataTemplateId = settings.reportDataTemplateId;
+          console.log(`[DOWNLOAD REPORT] Processing reportData block`);
           
-          console.log(`[DOWNLOAD REPORT] Processing reportData block, settings:`, JSON.stringify(settings, null, 2));
-          console.log(`[DOWNLOAD REPORT] reportDataTemplateId: ${reportDataTemplateId || 'MISSING!'}`);
+          // Get Report Data Template from Client -> Report Type architecture
+          let reportDataTemplateId: string | null = null;
+          
+          if (client?.reportTypeId) {
+            try {
+              const reportType = await storage.getReportType(client.reportTypeId);
+              if (reportType?.defaultReportDataTemplateId) {
+                reportDataTemplateId = reportType.defaultReportDataTemplateId;
+                console.log(`[DOWNLOAD REPORT] Using Report Data Template from Client Report Type: ${reportType.displayName} -> ${reportDataTemplateId}`);
+              } else {
+                console.log(`[DOWNLOAD REPORT] WARNING: Report Type "${reportType?.displayName}" has no default Report Data Template!`);
+              }
+            } catch (error) {
+              console.error(`[DOWNLOAD REPORT] Failed to fetch Report Type:`, error);
+            }
+          } else {
+            console.log(`[DOWNLOAD REPORT] WARNING: Client has no reportTypeId - cannot determine Report Data Template!`);
+          }
           
           if (reportDataTemplateId) {
             try {
@@ -2834,7 +2864,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.error(`[DOWNLOAD REPORT] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
             }
           } else {
-            console.log(`[DOWNLOAD REPORT] WARNING: No reportDataTemplateId found - will use V1 fallback rendering!`);
+            console.log(`[DOWNLOAD REPORT] WARNING: No Report Data Template found - will use V1 fallback rendering!`);
           }
         }
         

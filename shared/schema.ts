@@ -590,26 +590,19 @@ export const users = pgTable("users", {
   canScheduleSurveys: boolean("can_schedule_surveys").default(false).notNull(),
 });
 
-// Report Templates (Visual PDF report builder)
+// Report Templates (Visual PDF report builder - agnostic wrapper for layout and contacts only)
 export const reportTemplates = pgTable("report_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
-  reportTypeId: varchar("report_type_id").references(() => reportTypes.id, { onDelete: "restrict" }),
   defaultLocale: text("default_locale").default("en").notNull(),
   thumbnailUrl: text("thumbnail_url"),
   allowedVariables: jsonb("allowed_variables"), // Array of allowed variable keys
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-}, (table) => ({
-  reportTypeIdIdx: index("report_templates_report_type_id_idx").on(table.reportTypeId),
-}));
+});
 
-export const reportTemplatesRelations = relations(reportTemplates, ({ one, many }) => ({
-  reportType: one(reportTypes, {
-    fields: [reportTemplates.reportTypeId],
-    references: [reportTypes.id],
-  }),
+export const reportTemplatesRelations = relations(reportTemplates, ({ many }) => ({
   blocks: many(reportTemplateBlocks),
   assets: many(reportAssets),
   zones: many(reportTemplateZones),
@@ -694,7 +687,7 @@ export const reportTypes = pgTable("report_types", {
   requiresAIAnalysis: boolean("requires_ai_analysis").default(false).notNull(), // AI hazard detection active?
   allowsScheduling: boolean("allows_scheduling").default(false).notNull(), // Can this type be scheduled?
   requiresProject: boolean("requires_project").default(true).notNull(), // Must be associated with a project?
-  defaultReportDataTemplateId: varchar("default_report_data_template_id").references(() => reportDataTemplates.id, { onDelete: "set null" }), // Default Report Data Template for this report type
+  defaultReportDataTemplateId: varchar("default_report_data_template_id"), // Default Report Data Template for this report type (FK added via reportDataTemplates relation)
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

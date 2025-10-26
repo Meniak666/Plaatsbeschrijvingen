@@ -290,6 +290,9 @@ export const surveysV2 = pgTable("surveys_v2", {
   // Selected contacts for this survey/report
   selectedContactIds: text("selected_contact_ids").array(),
   
+  // Contact presence tracking - {contactId: string, wasPresent: boolean}[]
+  contactsPresent: jsonb("contacts_present"),
+  
   // Summary
   notes: text("notes"),
   status: text("status").default("completed").notNull(),

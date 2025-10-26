@@ -64,6 +64,21 @@ export const contactsRelations = relations(contacts, ({ one, many }) => ({
   surveyParties: many(surveyParties),
 }));
 
+// AI Domains table
+export const aiDomains = pgTable("ai_domains", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  systemPrompt: text("system_prompt").notNull(),
+  categories: jsonb("categories").notNull(), // Array of category objects with name and translations
+  analysisGuidelines: text("analysis_guidelines"),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const aiDomainsRelations = relations(aiDomains, ({ many }) => ({
+  projects: many(projects),
+}));
+
 // Projects table
 export const projects = pgTable("projects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -76,6 +91,7 @@ export const projects = pgTable("projects", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  aiDomainId: varchar("ai_domain_id").references(() => aiDomains.id, { onDelete: "set null" }),
   scheduleType: text("schedule_type").default("none"),
   scheduleCount: integer("schedule_count"),
   vgpEnabled: boolean("vgp_enabled").default(false),
@@ -83,6 +99,7 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   clientIdIdx: index("projects_client_id_idx").on(table.clientId),
+  aiDomainIdIdx: index("projects_ai_domain_id_idx").on(table.aiDomainId),
   startDateIdx: index("projects_start_date_idx").on(table.startDate),
   endDateIdx: index("projects_end_date_idx").on(table.endDate),
 }));
@@ -91,6 +108,10 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
   client: one(clients, {
     fields: [projects.clientId],
     references: [clients.id],
+  }),
+  aiDomain: one(aiDomains, {
+    fields: [projects.aiDomainId],
+    references: [aiDomains.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -687,6 +708,7 @@ export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ i
 export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: true, createdAt: true });
 export const insertAiTrainingSchema = createInsertSchema(aiTraining).omit({ id: true, createdAt: true });
 export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
+export const insertAiDomainSchema = createInsertSchema(aiDomains).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -737,3 +759,5 @@ export type AiTraining = typeof aiTraining.$inferSelect;
 export type InsertAiTraining = z.infer<typeof insertAiTrainingSchema>;
 export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
+export type AiDomain = typeof aiDomains.$inferSelect;
+export type InsertAiDomain = z.infer<typeof insertAiDomainSchema>;

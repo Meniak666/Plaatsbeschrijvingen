@@ -1698,7 +1698,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       selectedIndices: z.array(z.number()),
       customViolations: z.array(z.string()),
     })).optional(),
-    selectedContactIds: z.array(z.string()).optional(),
+    selectedContactIds: z.array(z.string()).optional(), // Backward compatibility
+    contactsPresent: z.array(z.object({ contactId: z.string(), wasPresent: z.boolean() })).optional(),
     notes: z.string().optional(),
   });
 
@@ -1769,6 +1770,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sitePhotoUrls: surveyData.sitePhotoUrls,
         findings: surveyData.findings,
         selectedContactIds: surveyData.selectedContactIds || null,
+        contactsPresent: surveyData.contactsPresent || null,
         notes: surveyData.notes || null,
         status: 'completed',
       });

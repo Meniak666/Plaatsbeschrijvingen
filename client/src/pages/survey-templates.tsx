@@ -247,6 +247,8 @@ export default function SurveyTemplates() {
     mutationFn: (data: InsertTemplateText) => apiRequest("POST", "/api/texts", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/templates/${selectedTemplate}/subjects`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subsections"] });
       toast({ title: "Text created successfully" });
       setTextDialog(false);
       textForm.reset();
@@ -260,6 +262,8 @@ export default function SurveyTemplates() {
     mutationFn: (id: string) => apiRequest("DELETE", `/api/texts/${id}`, {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`/api/templates/${selectedTemplate}/subjects`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subsections"] });
       toast({ title: "Text deleted successfully" });
     },
     onError: () => {

@@ -29,13 +29,23 @@ export const useReportDataTemplateBuilderStore = create<BuilderState>()(
     currentTemplateId: null,
 
     // Initialize with deep clone to break React Query references
-    // Only reinitialize if template ID changes
+    // Reinitialize if template changes OR if this is the first load
     initializeBlocks: (templateId, blocks) => set((state) => {
-      if (state.currentTemplateId !== templateId) {
+      const templateChanged = state.currentTemplateId !== templateId;
+      const isFirstLoad = state.currentTemplateId === null;
+      
+      if (templateChanged || isFirstLoad) {
         state.blocks = structuredClone(blocks);
         state.currentTemplateId = templateId;
-        state.selectedBlockId = null; // Reset selection when switching templates
+        
+        // Reset selection only when switching to a different template
+        if (templateChanged && !isFirstLoad) {
+          state.selectedBlockId = null;
+        }
       }
+      // Note: We don't update if same template is loaded again to preserve
+      // optimistic UI updates. Error handlers should explicitly reset state
+      // before refetching if needed.
     }),
 
     // Update block settings (instant preview update)

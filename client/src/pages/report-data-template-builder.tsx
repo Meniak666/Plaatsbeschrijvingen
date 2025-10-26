@@ -249,7 +249,10 @@ export default function ReportDataTemplateBuilder() {
       });
       
     } catch (error) {
-      // On error, refetch from server to restore correct state
+      // On error, reset store and refetch from server to restore correct state
+      const resetStore = useReportDataTemplateBuilderStore.getState().resetStore;
+      resetStore();
+      
       const response = await fetch(`/api/report-data-templates/${id}/blocks`);
       const freshBlocks = await response.json();
       if (id) {

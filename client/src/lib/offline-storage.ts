@@ -215,6 +215,9 @@ export interface OfflineSurveyV2 {
   selectedContactIds?: string[]; // Optional for backwards compatibility
   timestamp: number;
   synced: boolean;
+  syncError?: string | null; // Error message from last sync attempt
+  lastSyncAttempt?: number | null; // Timestamp of last sync attempt
+  syncAttempts?: number; // Number of sync attempts
 }
 
 export interface OfflinePhotoV2 {
@@ -298,8 +301,45 @@ export async function markSurveyAsSyncedV2(id: string): Promise<void> {
   const db = await getDB();
   const survey = await db.get('surveysV2', id);
   if (survey) {
-    survey.synced = true;
-    await db.put('surveysV2', survey);
+    const updatedSurvey: OfflineSurveyV2 = {
+      ...survey,
+      synced: true,
+      syncError: null,
+      syncAttempts: 0,
+      lastSyncAttempt: null,
+    };
+    await db.put('surveysV2', updatedSurvey);
     console.log('[OFFLINE V2] Marked survey as synced:', id);
+  }
+}
+
+export async function markSurveyAsSyncFailedV2(id: string, error: string): Promise<void> {
+  const db = await getDB();
+  const survey = await db.get('surveysV2', id);
+  if (survey) {
+    const currentSurvey = survey as OfflineSurveyV2;
+    const updatedSurvey: OfflineSurveyV2 = {
+      ...currentSurvey,
+      syncError: error,
+      lastSyncAttempt: Date.now(),
+      syncAttempts: (currentSurvey.syncAttempts || 0) + 1,
+    };
+    await db.put('surveysV2', updatedSurvey);
+    console.log('[OFFLINE V2] Marked survey as sync failed:', id, error);
+  }
+}
+
+export async function resetSyncErrorV2(id: string): Promise<void> {
+  const db = await getDB();
+  const survey = await db.get('surveysV2', id);
+  if (survey) {
+    const updatedSurvey: OfflineSurveyV2 = {
+      ...survey,
+      syncError: null,
+      syncAttempts: 0,
+      lastSyncAttempt: null,
+    };
+    await db.put('surveysV2', updatedSurvey);
+    console.log('[OFFLINE V2] Reset sync error for survey:', id);
   }
 }

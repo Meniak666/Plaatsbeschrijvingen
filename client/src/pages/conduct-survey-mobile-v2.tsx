@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,9 +19,13 @@ import {
   getPhotosForSurveyV2,
   deleteSurveyDraftV2,
   markSurveyAsSyncedV2,
+  markSurveyAsSyncFailedV2,
+  resetSyncErrorV2,
+  getUnsyncedSurveysV2,
   OfflineSurveyV2,
   OfflinePhotoV2
 } from "@/lib/offline-storage";
+import { SyncStatusDialog } from "@/components/SyncStatusDialog";
 
 type Project = {
   id: string;
@@ -89,6 +93,9 @@ export default function ConductSurveyMobileV2() {
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
   const [contactSearchQuery, setContactSearchQuery] = useState("");
   const [pendingOfflineSurveys, setPendingOfflineSurveys] = useState<number>(0);
+  const [syncStatusDialogOpen, setSyncStatusDialogOpen] = useState(false);
+  const [unsyncedSurveys, setUnsyncedSurveys] = useState<OfflineSurveyV2[]>([]);
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
   
   // Helper function to get string from dual-language field
   function getStringValue(value: string | { nl: string; fr: string }, lang: 'nl' | 'fr' = 'nl'): string {
@@ -497,17 +504,14 @@ export default function ConductSurveyMobileV2() {
 
   // Helper function to retry a single offline survey
   async function retrySingleSurvey(surveyId: string) {
-    const { 
-      getSurveyDraftV2,
-      getPhotosForSurveyV2,
-      markSurveyAsSyncedV2,
-      deleteSurveyDraftV2
-    } = await import('@/lib/offline-storage');
+    // Reset any previous error state before retry
+    await resetSyncErrorV2(surveyId);
     
     // Load draft
     const draft = await getSurveyDraftV2(surveyId);
     if (!draft) {
       console.warn('[SYNC] Draft not found:', surveyId);
+      await markSurveyAsSyncFailedV2(surveyId, 'Draft not found');
       return { success: false, error: 'Draft not found' };
     }
     
@@ -519,7 +523,8 @@ export default function ConductSurveyMobileV2() {
     
     if (!globalPhoto || !contractorPhoto) {
       console.warn('[SYNC] Missing overview photos for:', surveyId);
-      return { success: false, error: 'Missing photos' };
+      await markSurveyAsSyncFailedV2(surveyId, 'Missing overview photos');
+      return { success: false, error: 'Missing overview photos' };
     }
     
     try {
@@ -640,6 +645,9 @@ export default function ConductSurveyMobileV2() {
         const errorMessage = errorData.error || `Server responded with ${response.status}`;
         const isValidationError = response.status >= 400 && response.status < 500;
         
+        // Mark the error in the database
+        await markSurveyAsSyncFailedV2(surveyId, errorMessage);
+        
         // For validation errors, mark as needing manual attention (don't retry)
         if (isValidationError) {
           console.warn('[SYNC] Validation error, marking survey for manual review:', surveyId, errorMessage);
@@ -658,6 +666,7 @@ export default function ConductSurveyMobileV2() {
       
     } catch (error: any) {
       console.error('[SYNC] Failed to sync survey:', surveyId, error);
+      await markSurveyAsSyncFailedV2(surveyId, error.message);
       return { success: false, error: error.message };
     }
   }
@@ -1595,6 +1604,99 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
+  // Load unsynced surveys for status dialog
+  const loadUnsyncedSurveys = async () => {
+    try {
+      const surveys = await getUnsyncedSurveysV2();
+      setUnsyncedSurveys(surveys);
+      setPendingOfflineSurveys(surveys.length);
+    } catch (error) {
+      console.error('[SYNC STATUS] Failed to load unsynced surveys:', error);
+    }
+  };
+
+  // Manual sync function
+  const handleManualSync = async () => {
+    if (!isOnline) {
+      toast({
+        title: "Offline",
+        description: "Cannot sync while offline. Please connect to the internet.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsManualSyncing(true);
+    try {
+      const surveys = await getUnsyncedSurveysV2();
+      
+      if (surveys.length === 0) {
+        toast({
+          title: "Nothing to Sync",
+          description: "All surveys are already synced.",
+        });
+        return;
+      }
+
+      let successCount = 0;
+      let failedCount = 0;
+
+      for (const survey of surveys) {
+        const result = await retrySingleSurvey(survey.id);
+        if (result.success) {
+          successCount++;
+        } else {
+          failedCount++;
+        }
+      }
+
+      await loadUnsyncedSurveys();
+
+      if (successCount > 0) {
+        toast({
+          title: "Sync Complete",
+          description: `${successCount} survey(s) synced successfully.${failedCount > 0 ? ` ${failedCount} failed.` : ''}`,
+        });
+      } else {
+        toast({
+          title: "Sync Failed",
+          description: `All ${failedCount} survey(s) failed to sync. Check details for more information.`,
+          variant: "destructive",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Sync Error",
+        description: error.message || "Failed to sync surveys",
+        variant: "destructive",
+      });
+    } finally {
+      setIsManualSyncing(false);
+    }
+  };
+
+  // Handle delete survey from dialog
+  const handleDeleteSurvey = async (surveyId: string) => {
+    try {
+      await deleteSurveyDraftV2(surveyId);
+      await loadUnsyncedSurveys();
+    } catch (error: any) {
+      throw new Error(error.message || "Failed to delete survey");
+    }
+  };
+
+  // Handle retry single survey from dialog
+  const handleRetrySurvey = async (surveyId: string) => {
+    if (!isOnline) {
+      throw new Error("Cannot sync while offline");
+    }
+    
+    const result = await retrySingleSurvey(surveyId);
+    if (!result.success) {
+      throw new Error(result.error);
+    }
+  };
+
   // Render project selection
   if (!selectedProject) {
     return (
@@ -1646,9 +1748,33 @@ export default function ConductSurveyMobileV2() {
                 <WifiOff className="h-4 w-4 text-destructive" />
               )}
               {pendingOfflineSurveys > 0 && (
-                <Badge variant="destructive" className="h-5 px-1.5 text-xs" data-testid="badge-offline-surveys">
-                  {pendingOfflineSurveys}
-                </Badge>
+                <>
+                  <Badge variant="destructive" className="h-5 px-1.5 text-xs" data-testid="badge-offline-surveys">
+                    {pendingOfflineSurveys}
+                  </Badge>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    onClick={handleManualSync}
+                    disabled={!isOnline || isManualSyncing}
+                    data-testid="button-manual-sync"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${isManualSyncing ? 'animate-spin' : ''}`} />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    onClick={async () => {
+                      await loadUnsyncedSurveys();
+                      setSyncStatusDialogOpen(true);
+                    }}
+                    data-testid="button-sync-status"
+                  >
+                    <Settings className="h-4 w-4" />
+                  </Button>
+                </>
               )}
             </div>
             <Select value={aiLanguage} onValueChange={(val) => setAiLanguage(val as 'nl' | 'fr' | 'both')}>
@@ -2310,6 +2436,17 @@ export default function ConductSurveyMobileV2() {
         multiple
         className="hidden"
         onChange={handleFileSelect}
+      />
+
+      {/* Sync Status Dialog */}
+      <SyncStatusDialog
+        open={syncStatusDialogOpen}
+        onOpenChange={setSyncStatusDialogOpen}
+        unsyncedSurveys={unsyncedSurveys}
+        onRefresh={loadUnsyncedSurveys}
+        onRetrySync={handleRetrySurvey}
+        onDeleteSurvey={handleDeleteSurvey}
+        projects={projects}
       />
     </div>
   );

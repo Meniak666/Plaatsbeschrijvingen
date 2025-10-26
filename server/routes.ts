@@ -2682,11 +2682,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const settings = block.settings as any || {};
           const reportDataTemplateId = settings.reportDataTemplateId;
           
+          console.log(`[DOWNLOAD REPORT] Processing reportData block, settings:`, JSON.stringify(settings, null, 2));
+          console.log(`[DOWNLOAD REPORT] reportDataTemplateId: ${reportDataTemplateId || 'MISSING!'}`);
+          
           if (reportDataTemplateId) {
             try {
               const template = await storage.getReportDataTemplate(reportDataTemplateId);
+              console.log(`[DOWNLOAD REPORT] Fetched template:`, template ? template.name : 'NOT FOUND');
               if (template) {
                 const templateBlocks = await storage.getReportDataTemplateBlocks(reportDataTemplateId);
+                console.log(`[DOWNLOAD REPORT] Template blocks count: ${templateBlocks.length}`);
                 return {
                   ...block,
                   reportDataTemplate: {
@@ -2696,8 +2701,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 };
               }
             } catch (error) {
-              console.error(`Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
+              console.error(`[DOWNLOAD REPORT] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
             }
+          } else {
+            console.log(`[DOWNLOAD REPORT] WARNING: No reportDataTemplateId found - will use V1 fallback rendering!`);
           }
         }
         
@@ -2805,11 +2812,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const settings = block.settings as any || {};
           const reportDataTemplateId = settings.reportDataTemplateId;
           
+          console.log(`[DOWNLOAD REPORT] Processing reportData block, settings:`, JSON.stringify(settings, null, 2));
+          console.log(`[DOWNLOAD REPORT] reportDataTemplateId: ${reportDataTemplateId || 'MISSING!'}`);
+          
           if (reportDataTemplateId) {
             try {
               const template = await storage.getReportDataTemplate(reportDataTemplateId);
+              console.log(`[DOWNLOAD REPORT] Fetched template:`, template ? template.name : 'NOT FOUND');
               if (template) {
                 const templateBlocks = await storage.getReportDataTemplateBlocks(reportDataTemplateId);
+                console.log(`[DOWNLOAD REPORT] Template blocks count: ${templateBlocks.length}`);
                 return {
                   ...block,
                   reportDataTemplate: {
@@ -2819,8 +2831,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 };
               }
             } catch (error) {
-              console.error(`Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
+              console.error(`[DOWNLOAD REPORT] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
             }
+          } else {
+            console.log(`[DOWNLOAD REPORT] WARNING: No reportDataTemplateId found - will use V1 fallback rendering!`);
           }
         }
         

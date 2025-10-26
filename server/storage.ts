@@ -73,6 +73,9 @@ import {
   type InsertAiFeedback,
   type AiTraining,
   type InsertAiTraining,
+  aiDomains,
+  type AiDomain,
+  type InsertAiDomain,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -233,6 +236,13 @@ export interface IStorage {
   createAiTraining(training: InsertAiTraining): Promise<AiTraining>;
   getAiTraining(filters?: { category?: string; isGoodPractice?: boolean; language?: string; limit?: number }): Promise<AiTraining[]>;
   deleteAiTraining(id: string): Promise<void>;
+  
+  // AI Domains - Specialized AI configurations for different inspection types
+  getAiDomains(): Promise<AiDomain[]>;
+  getAiDomain(id: string): Promise<AiDomain | undefined>;
+  createAiDomain(domain: InsertAiDomain): Promise<AiDomain>;
+  updateAiDomain(id: string, domain: Partial<InsertAiDomain>): Promise<AiDomain | undefined>;
+  deleteAiDomain(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1156,6 +1166,30 @@ export class DatabaseStorage implements IStorage {
   async deleteAiTraining(id: string): Promise<void> {
     const { aiTraining } = await import("@shared/schema");
     await db.delete(aiTraining).where(eq(aiTraining.id, id));
+  }
+  
+  // AI Domains - Specialized AI configurations for different inspection types
+  async getAiDomains(): Promise<AiDomain[]> {
+    return await db.select().from(aiDomains).where(eq(aiDomains.active, true)).orderBy(desc(aiDomains.createdAt));
+  }
+
+  async getAiDomain(id: string): Promise<AiDomain | undefined> {
+    const [domain] = await db.select().from(aiDomains).where(eq(aiDomains.id, id));
+    return domain || undefined;
+  }
+
+  async createAiDomain(insertDomain: InsertAiDomain): Promise<AiDomain> {
+    const [domain] = await db.insert(aiDomains).values(insertDomain).returning();
+    return domain;
+  }
+
+  async updateAiDomain(id: string, insertDomain: Partial<InsertAiDomain>): Promise<AiDomain | undefined> {
+    const [domain] = await db.update(aiDomains).set(insertDomain).where(eq(aiDomains.id, id)).returning();
+    return domain || undefined;
+  }
+
+  async deleteAiDomain(id: string): Promise<void> {
+    await db.delete(aiDomains).where(eq(aiDomains.id, id));
   }
 }
 

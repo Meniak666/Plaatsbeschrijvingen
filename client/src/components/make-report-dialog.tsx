@@ -773,9 +773,9 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
       if (!createdSurveyId) throw new Error("No survey ID");
       
       // Filter out selected findings from all photos
-      const updatedPhotos = reportPhotos.map(photo => ({
+      const updatedPhotos = analyzedPhotos.map((photo: any) => ({
         ...photo,
-        findings: photo.findings.filter((_, idx) => {
+        findings: (photo.findings || []).filter((_: any, idx: number) => {
           const findingId = `${photo.id}-${idx}`;
           return !findingIds.includes(findingId);
         })
@@ -2040,14 +2040,14 @@ export function MakeReportDialog({ open, onOpenChange, preselectedProjectId }: M
                                   </div>
                                   
                                   {/* AI Auto-Categorization Badge */}
-                                  {photo.metadata && (photo.metadata as any).suggestedSection && (
+                                  {(photo as any).metadata && (photo as any).metadata.suggestedSection && (
                                     <div className="absolute top-2 right-2 z-10">
                                       <Badge 
                                         variant="default" 
                                         className="bg-green-600 hover:bg-green-700 text-white shadow-lg text-xs"
-                                        title={`AI suggested: ${(photo.metadata as any).suggestedSection}${
-                                          (photo.metadata as any).sectionConfidence 
-                                            ? ` (${Math.round((photo.metadata as any).sectionConfidence * 100)}% confidence)` 
+                                        title={`AI suggested: ${(photo as any).metadata.suggestedSection}${
+                                          (photo as any).metadata.sectionConfidence 
+                                            ? ` (${Math.round((photo as any).metadata.sectionConfidence * 100)}% confidence)` 
                                             : ''
                                         }`}
                                       >

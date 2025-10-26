@@ -104,29 +104,7 @@ export default function ReportTemplateBuilder() {
 
   // Note: Report Types are now set at Client level, not PDF template level
   // PDF templates are agnostic wrappers for layout and contacts only
-
-  // Fetch Report Data Templates with blocks for preview
-  const { data: reportDataTemplatesWithBlocks = [] } = useQuery<any[]>({
-    queryKey: ["/api/report-data-templates-with-blocks"],
-    queryFn: async () => {
-      const templatesResponse = await fetch("/api/report-data-templates");
-      if (!templatesResponse.ok) throw new Error("Failed to fetch templates");
-      const templates = await templatesResponse.json();
-      
-      // Fetch blocks for each template
-      const templatesWithBlocks = await Promise.all(
-        templates.map(async (template: any) => {
-          const blocksResponse = await fetch(`/api/report-data-templates/${template.id}/blocks`);
-          if (!blocksResponse.ok) return { ...template, blocks: [] };
-          const blocks = await blocksResponse.json();
-          return { ...template, blocks };
-        })
-      );
-      
-      return templatesWithBlocks;
-    },
-    enabled: !!template,
-  });
+  // Report Data Templates are resolved dynamically via Client → Report Type → defaultReportDataTemplateId
 
   // PDF templates are agnostic - all blocks available (Report Type set at Client level)
   const availableBlocks = useMemo(() => {
@@ -163,15 +141,8 @@ export default function ReportTemplateBuilder() {
     };
   }, [blocks, sampleData]);
 
-  // Helper function to get Report Data Template for a block
-  const getReportDataTemplate = (block: Block) => {
-    if (block.type !== 'reportData') return undefined;
-    
-    const templateId = block.settings?.reportDataTemplateId;
-    if (!templateId) return undefined;
-    
-    return reportDataTemplatesWithBlocks.find(t => t.id === templateId);
-  };
+  // Report Data Templates are resolved server-side via Client → Report Type chain
+  // No client-side template selection needed
 
   // Create block mutation
   const createBlockMutation = useMutation({
@@ -544,7 +515,6 @@ export default function ReportTemplateBuilder() {
                                   <BlockPreview 
                                     block={block} 
                                     reportData={livePreviewData.data}
-                                    reportDataTemplate={getReportDataTemplate(block)}
                                   />
                                 </div>
                               ))}
@@ -559,7 +529,6 @@ export default function ReportTemplateBuilder() {
                                   <BlockPreview 
                                     block={block} 
                                     reportData={livePreviewData.data}
-                                    reportDataTemplate={getReportDataTemplate(block)}
                                   />
                                 </div>
                               ))}
@@ -574,7 +543,6 @@ export default function ReportTemplateBuilder() {
                                   <BlockPreview 
                                     block={block} 
                                     reportData={livePreviewData.data}
-                                    reportDataTemplate={getReportDataTemplate(block)}
                                   />
                                 </div>
                               ))}

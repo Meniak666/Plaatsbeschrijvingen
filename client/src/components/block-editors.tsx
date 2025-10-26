@@ -1045,54 +1045,17 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
   );
 }
 
-// Report Data Block Editor - Simplified (Report Data Template is the single source of truth)
+// Report Data Block Editor - Agnostic wrapper (no template selection)
+// Report Data Template is automatically resolved via Client → Report Type → defaultReportDataTemplateId
 const reportDataSettingsSchema = z.object({
-  reportDataTemplateId: z.string().optional(), // Only setting: which template to use
+  // No settings needed - this block is purely a placeholder for where report data appears
 });
 
 export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
-  const { id: templateId } = useParams<{ id: string }>();
-
-  // Fetch the report template to get the report type
-  const { data: reportTemplate } = useQuery<any>({
-    queryKey: ["/api/report-templates", templateId],
-    enabled: !!templateId,
-  });
-
-  // Fetch report data templates for this report type
-  const { data: reportDataTemplates = [] } = useQuery<any[]>({
-    queryKey: ["/api/report-data-templates"],
-    select: (data) => {
-      // Filter templates by report type if available
-      if (reportTemplate?.reportTypeId) {
-        return data.filter(t => t.reportTypeId === reportTemplate.reportTypeId);
-      }
-      return data;
-    },
-    enabled: !!reportTemplate,
-  });
-
   const form = useForm({
     resolver: zodResolver(reportDataSettingsSchema),
-    defaultValues: {
-      reportDataTemplateId: block.settings?.reportDataTemplateId,
-    },
+    defaultValues: {},
   });
-
-  // Auto-select default template if no template is selected
-  const hasAutoSelectedRef = useRef(false);
-  useEffect(() => {
-    if (!hasAutoSelectedRef.current && !block.settings?.reportDataTemplateId && reportDataTemplates.length > 0) {
-      const defaultTemplate = reportDataTemplates.find((t: any) => t.isDefault);
-      if (defaultTemplate) {
-        hasAutoSelectedRef.current = true;
-        form.setValue('reportDataTemplateId', defaultTemplate.id);
-        // Persist the default selection immediately
-        const updatedSettings = { reportDataTemplateId: defaultTemplate.id };
-        onUpdate(block.id, updatedSettings, block.content || {});
-      }
-    }
-  }, [reportDataTemplates, block.settings?.reportDataTemplateId, block.id]);
 
   const onSubmit = (data: z.infer<typeof reportDataSettingsSchema>) => {
     onUpdate(block.id, data, block.content || {});
@@ -1103,46 +1066,26 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950 dark:border-blue-800 p-4">
           <p className="text-sm font-medium text-blue-900 dark:text-blue-100 mb-2">
-            Report Data Template is the single source of truth
+            📋 Report Data Block (Agnostic Wrapper)
+          </p>
+          <p className="text-sm text-blue-700 dark:text-blue-300 mb-2">
+            This block is a placeholder for survey findings. The actual formatting is controlled by the <strong>Report Data Template</strong>, which is automatically selected based on the client's Report Type.
           </p>
           <p className="text-sm text-blue-700 dark:text-blue-300">
-            All formatting (colors, layout, filters, display mode) is configured in the Report Data Template itself. 
-            Simply select which template to use, and it will be rendered exactly as you designed it.
+            <strong>Architecture:</strong> Client → Report Type → Report Data Template → Findings Display
           </p>
         </div>
 
-        <FormField
-          control={form.control}
-          name="reportDataTemplateId"
-          render={({ field}) => (
-            <FormItem>
-              <FormLabel>Select Report Data Template</FormLabel>
-              <Select 
-                onValueChange={(value) => field.onChange(value === "none" ? undefined : value)} 
-                value={field.value || "none"}
-              >
-                <FormControl>
-                  <SelectTrigger data-testid="select-report-data-template">
-                    <SelectValue placeholder="Select a template" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="none">Default (V1 fallback styling)</SelectItem>
-                  {reportDataTemplates.map((template: any) => (
-                    <SelectItem key={template.id} value={template.id}>
-                      {template.name}
-                      {template.isDefault && " (Default)"}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                The selected template controls all formatting. Edit the template to change colors, layout, filters, etc.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className="rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-950 dark:border-amber-800 p-4">
+          <p className="text-sm font-medium text-amber-900 dark:text-amber-100 mb-1">
+            💡 How to customize formatting:
+          </p>
+          <ol className="text-sm text-amber-700 dark:text-amber-300 list-decimal list-inside space-y-1">
+            <li>Go to <strong>Report Data Templates</strong> in the sidebar</li>
+            <li>Edit the template linked to your Report Type</li>
+            <li>Configure display mode, colors, photo sizing, etc.</li>
+          </ol>
+        </div>
 
         <Separator />
 

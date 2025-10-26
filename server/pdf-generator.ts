@@ -147,7 +147,9 @@ function generateReportHTML(report: GeneratedReport): string {
         if (content.email && settings.showEmail) lines.push(`<div style="margin-bottom: 4px;">Email: ${content.email}</div>`);
         if (content.website && settings.showWebsite) lines.push(`<div style="margin-bottom: 4px;">Website: ${content.website}</div>`);
         
-        return `<div class="block-company-info" style="font-size: 12px; line-height: 1.6;">
+        // Support alignment from both block.alignment and settings.alignment
+        const companyAlign = block.alignment || settings.alignment || 'left';
+        return `<div class="block-company-info" style="font-size: 12px; line-height: 1.6; text-align: ${companyAlign};">
           ${lines.join('')}
         </div>`;
       
@@ -230,7 +232,9 @@ function generateReportHTML(report: GeneratedReport): string {
         // Translate header based on survey language
         const defaultTitle = surveyLanguage === 'nl' ? 'Contacten' : 'Contacts';
         
-        return `<div class="block-contacts">
+        // Support alignment from both block.alignment and settings.alignment
+        const contactAlign = block.alignment || settings.alignment || 'left';
+        return `<div class="block-contacts" style="text-align: ${contactAlign};">
           ${content.title ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${content.title}</h3>` : `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${defaultTitle}</h3>`}
           ${contactsHTML}
         </div>`;

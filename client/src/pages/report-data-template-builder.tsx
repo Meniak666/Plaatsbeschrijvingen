@@ -195,26 +195,29 @@ export default function ReportDataTemplateBuilder() {
 
   // Update block handler using store
   const handleUpdateBlock = async (data: { blockId: string; label?: string; settings?: any }) => {
+    if (!id) return;
+    
     try {
       // Update store first (optimistic)
       if (data.settings !== undefined) {
         updateBlockSettings(data.blockId, data.settings);
       }
       
-      // Then sync to server
-      await apiRequest("PATCH", `/api/report-data-template-blocks/${data.blockId}`, {
+      // Then sync to server with correct URL format
+      await apiRequest("PATCH", `/api/report-data-templates/${id}/blocks/${data.blockId}`, {
         ...(data.label !== undefined && { label: data.label }),
         ...(data.settings !== undefined && { settings: data.settings }),
       });
       
       toast({
-        title: "Block Updated",
-        description: "Block settings have been saved",
+        title: "Settings Saved",
+        description: "Block settings have been saved successfully",
       });
     } catch (error) {
+      console.error("Failed to update block:", error);
       toast({
         title: "Error",
-        description: "Failed to update block",
+        description: "Failed to save block settings",
         variant: "destructive",
       });
     }

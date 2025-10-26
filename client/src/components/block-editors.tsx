@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -1047,7 +1047,7 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
 
 // Report Data Block Editor
 const reportDataSettingsSchema = z.object({
-  reportDataTemplateId: z.number().optional(),
+  reportDataTemplateId: z.string().optional(),
   dataType: z.enum(["scores", "responses", "summary", "all"]).default("all"),
   includePhotos: z.boolean().default(true),
   showIntroText: z.boolean().default(true),
@@ -1103,16 +1103,19 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
   }, []);
 
   // Auto-select default template if no template is selected
+  const hasAutoSelectedRef = useRef(false);
   useEffect(() => {
-    if (!block.settings?.reportDataTemplateId && reportDataTemplates.length > 0) {
+    if (!hasAutoSelectedRef.current && !block.settings?.reportDataTemplateId && reportDataTemplates.length > 0) {
       const defaultTemplate = reportDataTemplates.find((t: any) => t.isDefault);
       if (defaultTemplate) {
+        hasAutoSelectedRef.current = true;
         form.setValue('reportDataTemplateId', defaultTemplate.id);
         // Persist the default selection immediately
-        onUpdate(block.id, { ...block.settings, reportDataTemplateId: defaultTemplate.id }, block.content || {});
+        const updatedSettings = { ...(block.settings || {}), reportDataTemplateId: defaultTemplate.id };
+        onUpdate(block.id, updatedSettings, block.content || {});
       }
     }
-  }, [reportDataTemplates, block.settings?.reportDataTemplateId, form, block.id, block.settings, block.content, onUpdate]);
+  }, [reportDataTemplates, block.settings?.reportDataTemplateId, block.id]);
 
   const onSubmit = (data: z.infer<typeof reportDataSettingsSchema>) => {
     onUpdate(block.id, data, block.content || {});
@@ -1132,8 +1135,8 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
             <FormItem>
               <FormLabel>Report Data Template</FormLabel>
               <Select 
-                onValueChange={(value) => field.onChange(value ? parseInt(value) : undefined)} 
-                value={field.value?.toString()}
+                onValueChange={(value) => field.onChange(value === "none" ? undefined : value)} 
+                value={field.value || "none"}
               >
                 <FormControl>
                   <SelectTrigger data-testid="select-report-data-template">
@@ -1141,9 +1144,9 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
                   </SelectTrigger>
                 </FormControl>
                 <SelectContent>
-                  <SelectItem value="">Default (hard-coded styling)</SelectItem>
+                  <SelectItem value="none">Default (hard-coded styling)</SelectItem>
                   {reportDataTemplates.map((template: any) => (
-                    <SelectItem key={template.id} value={template.id.toString()}>
+                    <SelectItem key={template.id} value={template.id}>
                       {template.name}
                       {template.isDefault && " (Default)"}
                     </SelectItem>

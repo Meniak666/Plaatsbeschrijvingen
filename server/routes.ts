@@ -2866,14 +2866,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return block;
       }));
       
-      // Generate the report structure (same as PDF generation)
-      const { generateReport } = await import('./report-generator.js');
-      const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData);
+      // Use the Report Data Renderer to generate HTML (same as PDF generation)
+      const { renderReportDataTemplate } = await import('./report-data-renderer.js');
       
-      // Generate the HTML from the report (same as PDF's internal process)
-      const { generatePDF } = await import('./pdf-generator.js');
-      // We need to use the internal HTML generation, but for now we'll return a simplified version
-      // by rendering the blocks directly
+      // Prepare context for Report Data Template
+      const reportDataContext = {
+        findings: reportData.findingsData || reportData.findings || [],
+        categories: [...new Set((reportData.findingsData || reportData.findings || []).map((f: any) => f.category))],
+        statistics: {
+          totalCount: reportData.totalFindings || 0,
+        }
+      };
+      
+      // Render the Report Data Template blocks to HTML
+      const renderedHtml = renderReportDataTemplate(
+        reportDataTemplate,
+        reportDataTemplateBlocks,
+        reportDataContext
+      );
+      
       const html = `
         <!DOCTYPE html>
         <html>
@@ -2885,7 +2896,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           </style>
         </head>
         <body>
-          ${generatedReport.blocks.map(b => b.processedContent || '').join('\n')}
+          ${renderedHtml}
         </body>
         </html>
       `;

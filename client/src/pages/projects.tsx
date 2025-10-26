@@ -948,10 +948,12 @@ function ProjectActionDialogs({
     enabled: projectActionDialog.type === 'contacts' && !!projectActionDialog.projectId,
   });
 
-  const { data: allContacts } = useQuery<any[]>({
+  const { data: allContactsResponse } = useQuery<{ data: any[] }>({
     queryKey: ['/api/contacts'],
     enabled: addContactOpen,
   });
+  
+  const allContacts = allContactsResponse?.data || [];
 
   const addContactMutation = useMutation({
     mutationFn: async ({ contactId, projectId }: { contactId: string; projectId: string }) => {

@@ -56,6 +56,12 @@ const BLOCK_TYPES: Array<{
   description: string;
 }> = [
   { 
+    id: "findingsDisplay", 
+    label: "Findings Display", 
+    icon: Eye, 
+    description: "Unified block: Photo Gallery mode or Full Details mode with text + photos" 
+  },
+  { 
     id: "titleStyle", 
     label: "Title Styling", 
     icon: Type, 
@@ -322,6 +328,20 @@ export default function ReportDataTemplateBuilder() {
           fields: ["inspector", "client"],
           showDate: true,
           layout: "horizontal",
+        };
+      case "findingsDisplay":
+        return {
+          displayMode: "photoGallery", // Default to photo gallery mode
+          photoWidth: "180px",
+          photoSpacing: "12px",
+          showPhotoCaption: true,
+          // Full Details mode settings (only used when displayMode = "fullDetails")
+          borderRadius: "8px",
+          padding: "16px",
+          violationBgColor: "#fee2e2",
+          goodPracticeBgColor: "#dcfce7",
+          showIcons: true,
+          showSolution: true,
         };
       default:
         return {};
@@ -691,6 +711,9 @@ function BlockEditor({
         )}
         {block.type === "signatureBlock" && (
           <SignatureBlockEditor settings={settings} onChange={handleSettingChange} />
+        )}
+        {block.type === "findingsDisplay" && (
+          <FindingsDisplayEditor settings={settings} onChange={handleSettingChange} />
         )}
       </CardContent>
     </Card>
@@ -1082,6 +1105,134 @@ function SignatureBlockEditor({ settings, onChange }: { settings: any; onChange:
   );
 }
 
+// Findings Display Editor - Unified block for photo gallery or full details
+function FindingsDisplayEditor({ settings, onChange }: { settings: any; onChange: (key: string, value: any) => void }) {
+  const displayMode = settings.displayMode || "photoGallery";
+  
+  return (
+    <div className="space-y-4">
+      <div className="p-3 bg-muted/50 rounded-md border">
+        <p className="text-sm font-medium mb-2">Display Mode</p>
+        <p className="text-xs text-muted-foreground">
+          Photo Gallery: Shows only items with photos (title + images)<br/>
+          Full Details: Shows all text and photos (comprehensive format)
+        </p>
+      </div>
+      
+      <div className="space-y-2">
+        <Label>Mode</Label>
+        <Select
+          value={displayMode}
+          onValueChange={(value) => onChange("displayMode", value)}
+        >
+          <SelectTrigger data-testid="select-display-mode">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="photoGallery">Photo Gallery</SelectItem>
+            <SelectItem value="fullDetails">Full Details</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Separator />
+
+      {/* Photo Settings - shown in both modes */}
+      <div className="space-y-4">
+        <Label className="text-sm font-semibold">Photo Settings</Label>
+        <div className="space-y-2">
+          <Label>Photo Width</Label>
+          <Input
+            type="text"
+            value={settings.photoWidth || "180px"}
+            onChange={(e) => onChange("photoWidth", e.target.value)}
+            data-testid="input-photo-width"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label>Photo Spacing</Label>
+          <Input
+            type="text"
+            value={settings.photoSpacing || "12px"}
+            onChange={(e) => onChange("photoSpacing", e.target.value)}
+            data-testid="input-photo-spacing"
+          />
+        </div>
+        <div className="flex items-center justify-between">
+          <Label>Show Photo Captions</Label>
+          <Switch
+            checked={settings.showPhotoCaption !== false}
+            onCheckedChange={(checked) => onChange("showPhotoCaption", checked)}
+            data-testid="switch-show-photo-caption"
+          />
+        </div>
+      </div>
+
+      {/* Text Settings - only shown in Full Details mode */}
+      {displayMode === "fullDetails" && (
+        <>
+          <Separator />
+          <div className="space-y-4">
+            <Label className="text-sm font-semibold">Text Box Settings</Label>
+            <div className="space-y-2">
+              <Label>Border Radius</Label>
+              <Input
+                type="text"
+                value={settings.borderRadius || "8px"}
+                onChange={(e) => onChange("borderRadius", e.target.value)}
+                data-testid="input-border-radius"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Padding</Label>
+              <Input
+                type="text"
+                value={settings.padding || "16px"}
+                onChange={(e) => onChange("padding", e.target.value)}
+                data-testid="input-padding"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Violation Background</Label>
+              <Input
+                type="color"
+                value={settings.violationBgColor || "#fee2e2"}
+                onChange={(e) => onChange("violationBgColor", e.target.value)}
+                data-testid="input-violation-bg"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Good Practice Background</Label>
+              <Input
+                type="color"
+                value={settings.goodPracticeBgColor || "#dcfce7"}
+                onChange={(e) => onChange("goodPracticeBgColor", e.target.value)}
+                data-testid="input-good-practice-bg"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <Label>Show Severity Icons</Label>
+              <Switch
+                checked={settings.showIcons !== false}
+                onCheckedChange={(checked) => onChange("showIcons", checked)}
+                data-testid="switch-show-icons"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <Label>Show Solution Text</Label>
+              <Switch
+                checked={settings.showSolution !== false}
+                onCheckedChange={(checked) => onChange("showSolution", checked)}
+                data-testid="switch-show-solution"
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 // Sample findings data for realistic preview
 const SAMPLE_FINDINGS = [
   {
@@ -1141,6 +1292,11 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
   const statsSettings = (sortedBlocks.find(b => b.type === "statisticalSummary")?.settings || {}) as any;
   const categorySettings = (sortedBlocks.find(b => b.type === "categoryLayout")?.settings || {}) as any;
   const signatureSettings = (sortedBlocks.find(b => b.type === "signatureBlock")?.settings || {}) as any;
+  const findingsDisplaySettings = (sortedBlocks.find(b => b.type === "findingsDisplay")?.settings || {}) as any;
+  
+  // Check if we're using the unified findingsDisplay block
+  const hasFindingsDisplay = sortedBlocks.some(b => b.type === "findingsDisplay");
+  const isPhotoGalleryMode = hasFindingsDisplay && findingsDisplaySettings.displayMode === "photoGallery";
 
   const violationCount = SAMPLE_FINDINGS.filter(f => !f.isPositive).length;
   const goodPracticeCount = SAMPLE_FINDINGS.filter(f => f.isPositive).length;
@@ -1184,105 +1340,241 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
         </div>
       )}
 
-      {/* Findings by Category */}
-      {Object.entries(findingsByCategory).map(([category, findings]) => (
-        <div key={category}>
-          {/* Category Title */}
-          {categorySettings.showCategoryTitle !== false && (
-            <div
-              style={{
-                fontSize: titleSettings.fontSize || "18px",
-                fontWeight: titleSettings.fontWeight || "bold",
-                textAlign: titleSettings.textAlign || "center",
-                textDecoration: titleSettings.textDecoration || "underline",
-                color: titleSettings.color || "#000000",
-                marginBottom: titleSettings.marginBottom || "12px",
-              }}
-            >
-              {category}
-            </div>
+      {/* Findings Display - Unified Block (Photo Gallery or Full Details) */}
+      {hasFindingsDisplay ? (
+        <>
+          {isPhotoGalleryMode ? (
+            /* Photo Gallery Mode - Only items with photos */
+            Object.entries(findingsByCategory).map(([category, findings]) => {
+              const findingsWithPhotos = findings.filter(f => f.photoUrl);
+              if (findingsWithPhotos.length === 0) return null;
+              
+              return (
+                <div key={category}>
+                  {/* Category Title */}
+                  <div className="text-lg font-semibold mb-3">{category}</div>
+                  
+                  {/* Photo Items - Title + Photos */}
+                  {findingsWithPhotos.map((finding) => (
+                    <div key={finding.id} className="mb-6">
+                      {/* Title */}
+                      <div className="text-sm font-medium mb-2">{finding.description}</div>
+                      
+                      {/* Photo */}
+                      <div
+                        style={{
+                          width: findingsDisplaySettings.photoWidth || "180px",
+                          borderRadius: "4px",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <img 
+                          src={finding.photoUrl} 
+                          alt={finding.photoCaption || "Finding photo"} 
+                          className="w-full h-auto"
+                        />
+                        {findingsDisplaySettings.showPhotoCaption !== false && finding.photoCaption && (
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {finding.photoCaption}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })
+          ) : (
+            /* Full Details Mode - All text + photos */
+            Object.entries(findingsByCategory).map(([category, findings]) => (
+              <div key={category}>
+                {/* Category Title */}
+                <div
+                  style={{
+                    fontSize: "18px",
+                    fontWeight: "bold",
+                    textAlign: "center",
+                    marginBottom: "12px",
+                  }}
+                >
+                  {category}
+                </div>
+
+                {/* Findings with full details */}
+                {findings.map((finding) => {
+                  const bgColor = finding.isPositive 
+                    ? (findingsDisplaySettings.goodPracticeBgColor || "#dcfce7")
+                    : (findingsDisplaySettings.violationBgColor || "#fee2e2");
+
+                  return (
+                    <div
+                      key={finding.id}
+                      style={{
+                        backgroundColor: bgColor,
+                        borderRadius: findingsDisplaySettings.borderRadius || "8px",
+                        padding: findingsDisplaySettings.padding || "16px",
+                        marginBottom: "12px",
+                        position: "relative",
+                        overflow: "hidden",
+                      }}
+                    >
+                      {/* Photo (if available) */}
+                      {finding.photoUrl && (
+                        <div
+                          style={{
+                            float: "right",
+                            width: findingsDisplaySettings.photoWidth || "180px",
+                            marginLeft: findingsDisplaySettings.photoSpacing || "12px",
+                            borderRadius: "4px",
+                            overflow: "hidden",
+                          }}
+                        >
+                          <img 
+                            src={finding.photoUrl} 
+                            alt={finding.photoCaption || "Finding photo"} 
+                            className="w-full h-auto"
+                          />
+                          {findingsDisplaySettings.showPhotoCaption !== false && finding.photoCaption && (
+                            <div className="text-xs text-muted-foreground mt-1">
+                              {finding.photoCaption}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Icon */}
+                      {findingsDisplaySettings.showIcons !== false && (
+                        <span className="inline-block mr-2">
+                          {finding.isPositive ? (
+                            <CheckCircle2 className="h-4 w-4 inline text-green-600" />
+                          ) : (
+                            <XCircle className="h-4 w-4 inline text-red-600" />
+                          )}
+                        </span>
+                      )}
+
+                      {/* Description */}
+                      <div className="text-sm">
+                        <div>{finding.description}</div>
+                        
+                        {/* Solution */}
+                        {findingsDisplaySettings.showSolution !== false && finding.solution && (
+                          <div className="mt-2 p-2 rounded text-sm bg-blue-50 dark:bg-blue-900/20">
+                            <strong className="text-xs uppercase tracking-wide opacity-75">Oplossing:</strong>
+                            <div className="mt-1">{finding.solution}</div>
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div style={{ clear: "both" }} />
+                    </div>
+                  );
+                })}
+              </div>
+            ))
           )}
-
-          {/* Findings */}
-          {findings.map((finding) => {
-            const bgColor = finding.isPositive 
-              ? (textBoxSettings.goodPracticeBgColor || "#f0fdf4")
-              : (textBoxSettings.violationBgColor || "#fef2f2");
-
-            return (
+        </>
+      ) : (
+        /* Legacy mode - separate blocks for textBoxStyle, photoLayout, etc. */
+        Object.entries(findingsByCategory).map(([category, findings]) => (
+          <div key={category}>
+            {/* Category Title */}
+            {categorySettings.showCategoryTitle !== false && (
               <div
-                key={finding.id}
                 style={{
-                  backgroundColor: bgColor,
-                  borderRadius: textBoxSettings.borderRadius || "4px",
-                  padding: textBoxSettings.padding || "12px",
-                  marginBottom: textBoxSettings.marginBottom || "8px",
-                  position: "relative",
-                  overflow: "hidden",
+                  fontSize: titleSettings.fontSize || "18px",
+                  fontWeight: titleSettings.fontWeight || "bold",
+                  textAlign: titleSettings.textAlign || "center",
+                  textDecoration: titleSettings.textDecoration || "underline",
+                  color: titleSettings.color || "#000000",
+                  marginBottom: titleSettings.marginBottom || "12px",
                 }}
-                className="group"
               >
-                {/* Photo (if available and photoLayout block exists) */}
-                {finding.photoUrl && sortedBlocks.some(b => b.type === "photoLayout") && (
-                  <div
-                    style={{
-                      float: photoSettings.position === "right" ? "right" : photoSettings.position === "left" ? "left" : "none",
-                      width: photoSettings.width || "180px",
-                      marginLeft: photoSettings.position === "right" ? photoSettings.spacing || "12px" : "0",
-                      marginRight: photoSettings.position === "left" ? photoSettings.spacing || "12px" : "0",
-                      marginBottom: photoSettings.position === "inline" ? photoSettings.spacing || "12px" : "0",
-                      borderRadius: photoSettings.borderRadius || "4px",
-                      overflow: "hidden",
-                    }}
-                  >
-                    <img 
-                      src={finding.photoUrl} 
-                      alt={finding.photoCaption || "Finding photo"} 
-                      className="w-full h-auto"
-                    />
-                    {photoSettings.showCaption !== false && finding.photoCaption && (
-                      <div className="text-xs text-muted-foreground mt-1">
-                        {finding.photoCaption}
+                {category}
+              </div>
+            )}
+
+            {/* Findings */}
+            {findings.map((finding) => {
+              const bgColor = finding.isPositive 
+                ? (textBoxSettings.goodPracticeBgColor || "#f0fdf4")
+                : (textBoxSettings.violationBgColor || "#fef2f2");
+
+              return (
+                <div
+                  key={finding.id}
+                  style={{
+                    backgroundColor: bgColor,
+                    borderRadius: textBoxSettings.borderRadius || "4px",
+                    padding: textBoxSettings.padding || "12px",
+                    marginBottom: textBoxSettings.marginBottom || "8px",
+                    position: "relative",
+                    overflow: "hidden",
+                  }}
+                  className="group"
+                >
+                  {/* Photo (if available and photoLayout block exists) */}
+                  {finding.photoUrl && sortedBlocks.some(b => b.type === "photoLayout") && (
+                    <div
+                      style={{
+                        float: photoSettings.position === "right" ? "right" : photoSettings.position === "left" ? "left" : "none",
+                        width: photoSettings.width || "180px",
+                        marginLeft: photoSettings.position === "right" ? photoSettings.spacing || "12px" : "0",
+                        marginRight: photoSettings.position === "left" ? photoSettings.spacing || "12px" : "0",
+                        marginBottom: photoSettings.position === "inline" ? photoSettings.spacing || "12px" : "0",
+                        borderRadius: photoSettings.borderRadius || "4px",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <img 
+                        src={finding.photoUrl} 
+                        alt={finding.photoCaption || "Finding photo"} 
+                        className="w-full h-auto"
+                      />
+                      {photoSettings.showCaption !== false && finding.photoCaption && (
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {finding.photoCaption}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Icon */}
+                  {textBoxSettings.showIcon !== false && (
+                    <span className="inline-block mr-2">
+                      {finding.isPositive ? (
+                        <CheckCircle2 className="h-4 w-4 inline text-green-600" />
+                      ) : (
+                        <XCircle className="h-4 w-4 inline text-red-600" />
+                      )}
+                    </span>
+                  )}
+
+                  {/* Description */}
+                  <div className="text-sm">
+                    <div>{finding.description}</div>
+                    
+                    {/* Solution/Oplossing */}
+                    {textBoxSettings.showSolution !== false && finding.solution && (
+                      <div 
+                        className="mt-2 p-2 rounded text-sm"
+                        style={{
+                          backgroundColor: textBoxSettings.solutionBgColor || "#dbeafe",
+                        }}
+                      >
+                        <strong className="text-xs uppercase tracking-wide opacity-75">Oplossing:</strong>
+                        <div className="mt-1">{finding.solution}</div>
                       </div>
                     )}
                   </div>
-                )}
-
-                {/* Icon */}
-                {textBoxSettings.showIcon !== false && (
-                  <span className="inline-block mr-2">
-                    {finding.isPositive ? (
-                      <CheckCircle2 className="h-4 w-4 inline text-green-600" />
-                    ) : (
-                      <XCircle className="h-4 w-4 inline text-red-600" />
-                    )}
-                  </span>
-                )}
-
-                {/* Description */}
-                <div className="text-sm">
-                  <div>{finding.description}</div>
                   
-                  {/* Solution/Oplossing */}
-                  {textBoxSettings.showSolution !== false && finding.solution && (
-                    <div 
-                      className="mt-2 p-2 rounded text-sm"
-                      style={{
-                        backgroundColor: textBoxSettings.solutionBgColor || "#dbeafe",
-                      }}
-                    >
-                      <strong className="text-xs uppercase tracking-wide opacity-75">Oplossing:</strong>
-                      <div className="mt-1">{finding.solution}</div>
-                    </div>
-                  )}
+                  <div style={{ clear: "both" }} />
                 </div>
-                
-                <div style={{ clear: "both" }} />
-              </div>
-            );
-          })}
-        </div>
-      ))}
+              );
+            })}
+          </div>
+        ))
+      )}
 
       {/* Signature Block */}
       {sortedBlocks.some(b => b.type === "signatureBlock") && (

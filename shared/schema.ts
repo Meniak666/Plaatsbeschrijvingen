@@ -797,7 +797,7 @@ export const reportDataTemplatesRelations = relations(reportDataTemplates, ({ on
 export const reportDataTemplateBlocks = pgTable("report_data_template_blocks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   templateId: varchar("template_id").references(() => reportDataTemplates.id, { onDelete: "cascade" }).notNull(),
-  type: text("type").notNull(), // titleStyle, textBoxStyle, photoLayout, statisticalSummary, conditionalSection, signatureBlock, spacer
+  type: text("type").notNull(), // titleStyle, textBoxStyle, photoLayout, statisticalSummary, conditionalSection, signatureBlock, spacer, categoryLayout, findingsDisplay
   label: text("label"), // User-friendly label for the block
   settings: jsonb("settings").notNull(), // Block-specific configuration (colors, fonts, layout, conditions, etc.)
   orderIndex: integer("order_index").notNull().default(0),

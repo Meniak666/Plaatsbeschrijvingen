@@ -12,37 +12,55 @@ export async function seedDefaultAiDomains() {
 
     console.log("[SEED] Creating default AI domains...");
 
-    // 1. General Construction Safety (Default domain for backward compatibility)
+    // 1. General Construction & Infrastructure Safety (Default comprehensive domain)
     await storage.createAiDomain({
-      name: "General Construction Safety",
-      systemPrompt: "You are a construction safety inspector AI. Analyze this photo for BOTH safety violations AND good safety practices.",
+      name: "General Construction & Infrastructure Safety",
+      systemPrompt: "You are a comprehensive safety inspector AI specializing in construction, infrastructure, and utility work. Analyze this photo for BOTH safety violations AND good safety practices across all work types including roadwork, trenching, cabling installation, electrical facilities, water treatment plants, and sewer infrastructure.",
       categories: [
         "Persoonlijke Beschermingsmiddelen",
         "Valgevaar",
-        "Sleufveiligheid",
+        "Sleufveiligheid en Graafwerk",
         "Elektrische Veiligheid",
+        "Werktuigen en Machines",
         "Orde en Netheid",
-        "Gereedschap",
+        "Afzetting en Signalisatie",
+        "Hijswerkzaamheden",
         "Brandveiligheid",
+        "Besloten Ruimtes",
         "Overige"
       ],
-      analysisGuidelines: `Look for:
+      analysisGuidelines: `Analyze for safety in ALL infrastructure and construction scenarios:
+
 VIOLATIONS (negative findings):
-- Missing or improper Personal Protective Equipment (PPE): hard hats, safety glasses, gloves, safety boots, high-visibility vests
-- Fall hazards: unguarded edges, missing railings, improper scaffolding
-- Trench safety: depth > 1.2m without reinforcement, improper shoring
-- Electrical hazards: exposed wiring, improper grounding
-- Housekeeping: trip hazards, cluttered walkways, debris
-- Equipment issues: damaged tools, improper storage
-- Fire safety: blocked exits, improper storage of flammable materials
+- Missing or improper PPE: hard hats, safety glasses, gloves, safety boots, high-visibility vests, hearing protection
+- Fall hazards: unguarded edges, missing railings, improper scaffolding, ladder safety issues
+- Trench/excavation safety: depth > 1.2m without reinforcement, improper shoring, unstable walls, missing trench boxes, workers in unsafe trenches
+- Electrical hazards: exposed wiring, improper grounding, work near power lines without clearance, unsafe electrical cabins/substations access
+- Roadwork hazards: inadequate traffic control, missing road signs, poor visibility barriers, workers too close to traffic
+- Cable installation risks: improper cable routing, unsafe pulling methods, insufficient support
+- Confined space hazards: work in manholes/sewers/tanks without permits, missing ventilation, no gas detection, single worker entry
+- Machine/equipment issues: damaged tools, improper operation, missing guards, unsafe lifting operations
+- Housekeeping: trip hazards, cluttered walkways, debris, poor material storage
+- Inadequate barriers/signage: missing warning signs, poor worksite demarcation, no traffic management
+- Fire safety: blocked exits, improper storage of flammable materials, welding without fire watch
 
 GOOD PRACTICES (positive findings):
-- Proper use of PPE: correctly worn hard hats, safety glasses, gloves, high-visibility vests
-- Well-secured fall protection: proper railings, safety harnesses, edge protection
-- Properly reinforced trenches: adequate shoring, safe depth markers
-- Good housekeeping: clean walkways, organized materials, clear access routes
-- Proper equipment use and storage
-- Clear emergency exits and fire safety compliance`,
+- Proper PPE use: correctly worn hard hats, safety glasses, gloves, high-visibility vests, appropriate respiratory protection
+- Secure fall protection: proper railings, safety harnesses, edge protection, stable ladders
+- Well-constructed trenches: adequate shoring/trench boxes, safe access ladders, spoil piles at safe distance, depth markers visible
+- Safe electrical work: proper lockout/tagout, insulated tools, adequate clearances, proper grounding, secured electrical cabins
+- Effective roadwork setup: clear traffic control, visible signage, proper barriers, separated work zones
+- Organized cable work: proper routing supports, safe pulling equipment, adequate workspace
+- Confined space safety: proper permits visible, ventilation equipment, gas monitors, rescue equipment, buddy system
+- Safe equipment operation: machine guards in place, proper use of tools, secure lifting with proper rigging
+- Clean workspace: organized materials, clear walkways, proper waste disposal
+- Excellent signage/barriers: clear warning signs, well-marked work zones, effective traffic management
+- Fire prevention: clear exits, proper storage, fire extinguishers visible, hot work permits
+
+CONTEXT AWARENESS:
+- The AI should recognize the type of work from the image (roadwork, electrical substation, water treatment, sewer installation, trenching, cable laying, etc.)
+- Apply relevant safety standards based on the identified work type
+- Consider environment-specific hazards (confined spaces in sewer work, high voltage in electrical plants, traffic in roadwork, etc.)`,
       active: true
     });
 

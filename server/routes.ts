@@ -2695,16 +2695,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         surveysByProject.get(projectId)!.push(survey);
       });
       
-      // For each project, keep only the earliest scheduled survey
+      // For each project, keep the earliest scheduled survey + any VGP/PID surveys
       const filteredProjectSurveys: typeof surveys = [];
-      surveysByProject.forEach((projectSurveys) => {
+      surveysByProject.forEach((projectSurveys, projectId) => {
         // Sort by scheduled date (earliest first)
         const sortedSurveys = projectSurveys.sort((a, b) => 
           new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime()
         );
-        // Only keep the first (earliest) survey
+        
+        // Always include the earliest survey
         if (sortedSurveys.length > 0) {
           filteredProjectSurveys.push(sortedSurveys[0]);
+        }
+        
+        // Also include VGP/PID surveys even if they're not the earliest
+        const project = projectMap.get(projectId);
+        if (project) {
+          sortedSurveys.forEach(survey => {
+            // Check if this is a VGP survey
+            if (project.vgpEnabled && project.vgpDate) {
+              const surveyDate = new Date(survey.scheduledDate).toDateString();
+              const vgpDate = new Date(project.vgpDate).toDateString();
+              if (surveyDate === vgpDate && !filteredProjectSurveys.includes(survey)) {
+                filteredProjectSurveys.push(survey);
+              }
+            }
+            // Check if this is a PID survey
+            if (project.pidDate) {
+              const surveyDate = new Date(survey.scheduledDate).toDateString();
+              const pidDate = new Date(project.pidDate).toDateString();
+              if (surveyDate === pidDate && !filteredProjectSurveys.includes(survey)) {
+                filteredProjectSurveys.push(survey);
+              }
+            }
+          });
         }
       });
       

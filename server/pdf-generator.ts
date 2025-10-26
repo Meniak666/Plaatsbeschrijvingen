@@ -243,10 +243,65 @@ function generateReportHTML(report: GeneratedReport): string {
           const totalFindings = parseInt(report.data.totalFindings || '0');
           const totalViolations = parseInt(report.data.totalViolations || '0');
           const totalGoodPractices = parseInt(report.data.totalGoodPractices || '0');
+          
+          // NEW SIMPLIFIED LOGIC: Report Data Template is the single source of truth
+          // If a template is selected, use it (all formatting comes from the template)
+          // Otherwise, fall back to legacy rendering with backward-compatible settings support
+          if (report.reportDataTemplate) {
+            // Parse findingsData if it's a string
+            let findingsArray: any[] = [];
+            try {
+              findingsArray = typeof report.data.findingsData === 'string' 
+                ? JSON.parse(report.data.findingsData) 
+                : (report.data.findingsData || []);
+            } catch (e) {
+              console.error('Failed to parse findingsData in PDF generator:', e);
+              findingsArray = [];
+            }
+            
+            if (findingsArray.length === 0) {
+              return '<div class="block-report-data"><p style="font-size: 12px; color: #666;">No findings available</p></div>';
+            }
+            
+            // Convert absolute URLs for photos
+            findingsArray = findingsArray.map((f: any) => ({
+              ...f,
+              photoUrl: f.photoUrl ? makeAbsoluteUrl(f.photoUrl) : null
+            }));
+            
+            // Use Report Data Template rendering system
+            // The template contains ALL formatting logic (display mode, filters, colors, layout)
+            const renderedFindings = renderFindingsWithTemplate(
+              findingsArray,
+              report.reportDataTemplate
+            );
+            
+            // AI intro text support: templates should handle this themselves via their block configuration
+            // For backward compatibility, we still inject it if showIntroText is not explicitly disabled
+            let html = '<div class="block-report-data">';
+            const showIntroText = settings.showIntroText !== false;
+            const aiIntroText = report.data.aiIntroText || '';
+            
+            if (showIntroText && aiIntroText) {
+              html += `
+                <div style="padding: 1rem; margin-bottom: 1.5rem; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 4px;">
+                  <p style="font-size: 12px; line-height: 1.6; margin: 0;">
+                    ${aiIntroText}
+                  </p>
+                </div>
+              `;
+            }
+            
+            html += renderedFindings;
+            html += '</div>';
+            return html;
+          }
+          
+          // LEGACY FALLBACK: Support old blocks with displayFormat/categoryFilter settings
+          // This ensures backward compatibility for existing PDFs
           const displayFormat = settings.displayFormat || 'sections';
           const categoryFilter = settings.categoryFilter || '';
           
-          // Category Layout - use new Report Data Template rendering system
           if (displayFormat === 'categoryLayout') {
             // Parse findingsData if it's a string
             let findingsArray: any[] = [];
@@ -274,10 +329,10 @@ function generateReportHTML(report: GeneratedReport): string {
               photoUrl: f.photoUrl ? makeAbsoluteUrl(f.photoUrl) : null
             }));
             
-            // Use Report Data Template rendering system (falls back to V1 if no template)
+            // Use V1 fallback rendering
             const renderedFindings = renderFindingsWithTemplate(
               findingsArray,
-              report.reportDataTemplate
+              undefined // No template = V1 fallback
             );
             
             let html = '<div class="block-report-data">';

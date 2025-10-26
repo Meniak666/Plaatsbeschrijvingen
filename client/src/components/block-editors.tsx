@@ -1054,7 +1054,7 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
   const { id: templateId } = useParams<{ id: string }>();
 
   // Fetch the report template to get the report type
-  const { data: reportTemplate } = useQuery({
+  const { data: reportTemplate } = useQuery<any>({
     queryKey: ["/api/report-templates", templateId],
     enabled: !!templateId,
   });

@@ -246,9 +246,12 @@ function generateReportHTML(report: GeneratedReport): string {
             
             // Render findings grouped by category
             Object.keys(findingsByCategory).forEach((category) => {
+              // Wrap category and its findings in a section
+              html += `<div class="category-section">`;
+              
               // Category header - bold, centered, underlined
               html += `
-                <div style="text-align: center; margin: 2rem 0 1rem 0;">
+                <div class="category-header" style="text-align: center; margin: 2rem 0 1rem 0;">
                   <h2 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">
                     ${category}
                   </h2>
@@ -262,7 +265,7 @@ function generateReportHTML(report: GeneratedReport): string {
                 const borderColor = isPositive ? '#86efac' : '#fca5a5';
                 
                 html += `
-                  <div style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
+                  <div class="finding-block" style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
                     <div style="flex: 1;">
                       <p style="font-size: 12px; line-height: 1.6; margin: 0 0 0.5rem 0;">
                         ${finding.description || ''}
@@ -281,6 +284,8 @@ function generateReportHTML(report: GeneratedReport): string {
                   </div>
                 `;
               });
+              
+              html += `</div>`; // Close category-section
             });
             
             html += '</div>';
@@ -496,6 +501,30 @@ function generateReportHTML(report: GeneratedReport): string {
       .page {
         margin: 0;
         padding: 15mm;
+      }
+      
+      /* Prevent page breaks after headings */
+      h1, h2, h3, h4, h5, h6 {
+        page-break-after: avoid;
+        break-after: avoid-page;
+      }
+      
+      /* Prevent page breaks after category headers */
+      .category-header {
+        page-break-after: avoid;
+        break-after: avoid-page;
+      }
+      
+      /* Keep individual finding blocks together */
+      .finding-block {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      
+      /* Prevent page breaks inside content blocks */
+      .block-report-data > div {
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
     }
     

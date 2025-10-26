@@ -344,6 +344,7 @@ export function transformSurveyV2DataForReport(surveyData: {
     data.findings = survey.findings;
     
     // Add detailed findings data for categoryLayout (with photo URLs and solutions)
+    console.log('[TRANSFORM SURVEY] Creating findingsData from', survey.findings.length, 'findings');
     data.findingsData = survey.findings.map((f: any) => {
       const category = f.category ? getTextValue(f.category, survey.aiLanguage || 'nl') : '';
       const description = f.description ? getTextValue(f.description, survey.aiLanguage || 'nl') : f.text || '';
@@ -367,9 +368,10 @@ export function transformSurveyV2DataForReport(surveyData: {
         }
       }
       
-      // Get photo URL for this finding based on photoIndex
-      let photoUrl = '';
-      if (f.photoIndex !== undefined && survey.sitePhotoUrls && survey.sitePhotoUrls[f.photoIndex]) {
+      // Get photo URL for this finding
+      // Support both direct photoUrl (new V2 system) and photoIndex (legacy)
+      let photoUrl = f.photoUrl || '';
+      if (!photoUrl && f.photoIndex !== undefined && survey.sitePhotoUrls && survey.sitePhotoUrls[f.photoIndex]) {
         photoUrl = survey.sitePhotoUrls[f.photoIndex];
       }
       
@@ -381,6 +383,7 @@ export function transformSurveyV2DataForReport(surveyData: {
         photoUrl,
       };
     });
+    console.log('[TRANSFORM SURVEY] Created findingsData with', data.findingsData.length, 'items');
   } else {
     data.totalFindings = '0';
     data.totalViolations = '0';

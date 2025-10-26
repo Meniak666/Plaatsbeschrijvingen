@@ -2719,7 +2719,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.error(`[DOWNLOAD REPORT] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
             }
           } else {
-            console.log(`[DOWNLOAD REPORT] WARNING: No Report Data Template found - will use V1 fallback rendering!`);
+            console.error(`[DOWNLOAD REPORT] ERROR: No Report Data Template found - Client must have a Report Type with defaultReportDataTemplateId configured!`);
           }
         }
         
@@ -2755,6 +2755,151 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error generating survey V2 PDF:", error);
       res.status(500).json({ error: "Failed to generate survey PDF" });
+    }
+  });
+
+  // Get processed report HTML for browser preview (uses same Report Data Template resolution as PDF)
+  app.get("/api/surveys-v2/:surveyId/report-preview", async (req, res) => {
+    try {
+      const templateId = req.query.templateId as string;
+      if (!templateId) {
+        return res.status(400).json({ error: "templateId query parameter is required" });
+      }
+      
+      // Fetch survey with related data
+      const survey = await storage.getSurveyV2(req.params.surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      // Fetch related entities
+      const [client, project] = await Promise.all([
+        survey.clientId ? storage.getClient(survey.clientId) : null,
+        survey.projectId ? storage.getProject(survey.projectId) : null,
+      ]);
+      
+      // Fetch selected contacts for the survey
+      let contacts: any[] = [];
+      if (survey.selectedContactIds && survey.selectedContactIds.length > 0) {
+        contacts = await Promise.all(
+          survey.selectedContactIds.map(id => storage.getContact(id))
+        ).then(results => results.filter(Boolean));
+      } else if (client) {
+        contacts = await storage.getContactsByClient(client.id);
+      }
+      
+      // Transform survey data to flat object
+      const { transformSurveyV2DataForReport } = await import('./utils.js');
+      const reportData = transformSurveyV2DataForReport({
+        survey,
+        client: client || undefined,
+        project: project || undefined,
+        contacts,
+      });
+      
+      // Get report template
+      const reportTemplate = await storage.getReportTemplate(templateId);
+      if (!reportTemplate) {
+        return res.status(404).json({ error: "Report template not found" });
+      }
+      
+      const blocks = await storage.getReportTemplateBlocks(templateId);
+      
+      // Update blocks: siteImage with globalPhotoUrl, and reportData with their specific templates
+      // This is THE SAME LOGIC as download-report to ensure preview matches PDF
+      const updatedBlocks = await Promise.all(blocks.map(async (block) => {
+        // Update siteImage blocks to use the global photo URL
+        if (block.type === 'siteImage' && survey.globalPhotoUrl) {
+          return {
+            ...block,
+            settings: {
+              ...(block.settings || {}),
+              imageUrl: survey.globalPhotoUrl,
+            },
+          };
+        }
+        
+        // Fetch Report Data Template for reportData blocks (from Client -> Report Type)
+        if (block.type === 'reportData') {
+          console.log(`[REPORT PREVIEW] Processing reportData block`);
+          
+          // Get Report Data Template from Client -> Report Type architecture
+          let reportDataTemplateId: string | null = null;
+          
+          if (client?.reportTypeId) {
+            try {
+              const reportType = await storage.getReportType(client.reportTypeId);
+              if (reportType?.defaultReportDataTemplateId) {
+                reportDataTemplateId = reportType.defaultReportDataTemplateId;
+                console.log(`[REPORT PREVIEW] Using Report Data Template from Client Report Type: ${reportType.displayName} -> ${reportDataTemplateId}`);
+              } else {
+                console.log(`[REPORT PREVIEW] WARNING: Report Type "${reportType?.displayName}" has no default Report Data Template!`);
+              }
+            } catch (error) {
+              console.error(`[REPORT PREVIEW] Failed to fetch Report Type:`, error);
+            }
+          } else {
+            console.log(`[REPORT PREVIEW] WARNING: Client has no reportTypeId - cannot determine Report Data Template!`);
+          }
+          
+          if (reportDataTemplateId) {
+            try {
+              const template = await storage.getReportDataTemplate(reportDataTemplateId);
+              console.log(`[REPORT PREVIEW] Fetched template:`, template ? template.name : 'NOT FOUND');
+              if (template) {
+                const templateBlocks = await storage.getReportDataTemplateBlocks(reportDataTemplateId);
+                console.log(`[REPORT PREVIEW] Template blocks count: ${templateBlocks.length}`);
+                return {
+                  ...block,
+                  reportDataTemplate: {
+                    template,
+                    blocks: templateBlocks,
+                  },
+                };
+              }
+            } catch (error) {
+              console.error(`[REPORT PREVIEW] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
+            }
+          }
+        }
+        
+        return block;
+      }));
+      
+      // Generate the report structure (same as PDF generation)
+      const { generateReport } = await import('./report-generator.js');
+      const generatedReport = generateReport(reportTemplate, updatedBlocks, reportData);
+      
+      // Generate the HTML from the report (same as PDF's internal process)
+      const { generatePDF } = await import('./pdf-generator.js');
+      // We need to use the internal HTML generation, but for now we'll return a simplified version
+      // by rendering the blocks directly
+      const html = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <meta charset="UTF-8">
+          <style>
+            body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+            img { max-width: 100%; height: auto; }
+          </style>
+        </head>
+        <body>
+          ${generatedReport.blocks.map(b => b.processedContent || '').join('\n')}
+        </body>
+        </html>
+      `;
+      
+      // Return the generated HTML and metadata for browser preview
+      res.json({
+        html,
+        template: reportTemplate,
+        reportData,
+        contacts,
+      });
+    } catch (error) {
+      console.error("[REPORT PREVIEW] Error generating preview:", error);
+      res.status(500).json({ error: "Failed to generate report preview" });
     }
   });
 
@@ -2864,7 +3009,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.error(`[DOWNLOAD REPORT] Failed to fetch Report Data Template ${reportDataTemplateId}:`, error);
             }
           } else {
-            console.log(`[DOWNLOAD REPORT] WARNING: No Report Data Template found - will use V1 fallback rendering!`);
+            console.error(`[DOWNLOAD REPORT] ERROR: No Report Data Template found - Client must have a Report Type with defaultReportDataTemplateId configured!`);
           }
         }
         

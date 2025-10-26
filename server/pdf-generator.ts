@@ -2,7 +2,7 @@ import puppeteer from 'puppeteer';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { GeneratedReport } from './report-generator.js';
-import { renderReportDataTemplate, renderV1StyleFindings, type ViolationFinding, type ReportDataContext } from './report-data-renderer';
+import { renderReportDataTemplate, type ViolationFinding, type ReportDataContext } from './report-data-renderer';
 
 const execAsync = promisify(exec);
 
@@ -27,7 +27,7 @@ function makeAbsoluteUrl(url: string): string {
 
 /**
  * Render findings using Report Data Template system
- * Falls back to V1-style rendering if no template is provided
+ * REQUIRES a Report Data Template - no V1 fallback
  */
 function renderFindingsWithTemplate(
   findingsData: any[],
@@ -63,17 +63,16 @@ function renderFindingsWithTemplate(
     },
   };
 
-  // If template is provided, use it
-  if (reportDataTemplate) {
-    return renderReportDataTemplate(
-      reportDataTemplate.template,
-      reportDataTemplate.blocks,
-      context
-    );
+  // Report Data Template is REQUIRED
+  if (!reportDataTemplate) {
+    throw new Error('Report Data Template is required. Please ensure the Client has a Report Type with a defaultReportDataTemplateId configured.');
   }
 
-  // Fallback to V1-style rendering
-  return renderV1StyleFindings(findings);
+  return renderReportDataTemplate(
+    reportDataTemplate.template,
+    reportDataTemplate.blocks,
+    context
+  );
 }
 
 /**

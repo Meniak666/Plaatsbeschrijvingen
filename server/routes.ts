@@ -2359,6 +2359,89 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Domains - Specialized AI configurations for different inspection types
+  app.get("/api/ai-domains", async (_req, res) => {
+    try {
+      const domains = await storage.getAiDomains();
+      res.json(domains);
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to fetch AI domains:", error);
+      res.status(500).json({ error: "Failed to fetch AI domains" });
+    }
+  });
+
+  app.get("/api/ai-domains/:id", async (req, res) => {
+    try {
+      const domain = await storage.getAiDomain(req.params.id);
+      if (!domain) {
+        return res.status(404).json({ error: "AI domain not found" });
+      }
+      res.json(domain);
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to fetch AI domain:", error);
+      res.status(500).json({ error: "Failed to fetch AI domain" });
+    }
+  });
+
+  app.post("/api/ai-domains", async (req, res) => {
+    try {
+      const { insertAiDomainSchema } = await import("@shared/schema");
+      const data = insertAiDomainSchema.parse(req.body);
+      const domain = await storage.createAiDomain(data);
+      
+      console.log("[AI DOMAINS] Created domain:", {
+        id: domain.id,
+        name: domain.name,
+        active: domain.active
+      });
+      
+      res.status(201).json(domain);
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to create AI domain:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create AI domain" });
+    }
+  });
+
+  app.patch("/api/ai-domains/:id", async (req, res) => {
+    try {
+      const { insertAiDomainSchema } = await import("@shared/schema");
+      const data = insertAiDomainSchema.partial().parse(req.body);
+      const domain = await storage.updateAiDomain(req.params.id, data);
+      
+      if (!domain) {
+        return res.status(404).json({ error: "AI domain not found" });
+      }
+      
+      console.log("[AI DOMAINS] Updated domain:", {
+        id: domain.id,
+        name: domain.name,
+        active: domain.active
+      });
+      
+      res.json(domain);
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to update AI domain:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update AI domain" });
+    }
+  });
+
+  app.delete("/api/ai-domains/:id", async (req, res) => {
+    try {
+      await storage.deleteAiDomain(req.params.id);
+      console.log("[AI DOMAINS] Deleted domain:", req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to delete AI domain:", error);
+      res.status(500).json({ error: "Failed to delete AI domain" });
+    }
+  });
+
   // Document Templates (for emails, PDFs, client-facing documents)
   app.get("/api/document-templates", async (_req, res) => {
     try {

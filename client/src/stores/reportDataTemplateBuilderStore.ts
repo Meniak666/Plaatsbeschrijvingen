@@ -91,6 +91,8 @@ export const useReportDataTemplateBuilderStore = create<BuilderState>()(
     }),
 
     addBlock: (block) => set((state) => {
+      // Backend already validates templateId, so just add the block
+      // The store is properly isolated by template via initializeBlocks()
       state.blocks.push(structuredClone(block));
     }),
 

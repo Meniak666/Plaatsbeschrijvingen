@@ -78,7 +78,7 @@ function generateReportHTML(report: GeneratedReport): string {
         return `<div class="block-logo placeholder">Logo</div>`;
       
       case 'text':
-        return `<div class="block-text" style="text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px;">
+        return `<div class="block-text" style="text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap;">
           ${content.text || ''}
         </div>`;
       
@@ -129,7 +129,7 @@ function generateReportHTML(report: GeneratedReport): string {
           }
           
           return `<div class="block-site-image" style="text-align: center; margin: 1rem 0;">
-            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; width: 100%; height: auto;" />
+            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; height: auto; border-radius: 8px;" />
             ${showCaption && caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${caption}</p>` : ''}
           </div>`;
         }
@@ -179,8 +179,10 @@ function generateReportHTML(report: GeneratedReport): string {
         const defaultTitle = surveyLanguage === 'nl' ? 'Contacten' : 'Contacts';
         
         return `<div class="block-contacts">
+          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;" />
           ${content.title ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${content.title}</h3>` : `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${defaultTitle}</h3>`}
           ${contactsHTML}
+          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;" />
         </div>`;
       
       case 'reportData':

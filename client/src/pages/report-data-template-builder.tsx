@@ -1097,7 +1097,8 @@ function FindingsDisplayEditor({ settings, onChange }: { settings: any; onChange
       <div className="p-3 bg-muted/50 rounded-md border">
         <p className="text-sm font-medium mb-2">Display Mode</p>
         <p className="text-xs text-muted-foreground">
-          Photo Gallery: Shows only items with photos (title + images)<br/>
+          Stacked Photos: Title above each photo (vertical layout)<br/>
+          Photo Gallery: Shows photos in a grid (title + images)<br/>
           Full Details: Shows all text and photos (comprehensive format)
         </p>
       </div>
@@ -1112,6 +1113,7 @@ function FindingsDisplayEditor({ settings, onChange }: { settings: any; onChange
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="stackedPhotos">Stacked Photos</SelectItem>
             <SelectItem value="photoGallery">Photo Gallery</SelectItem>
             <SelectItem value="fullDetails">Full Details</SelectItem>
           </SelectContent>
@@ -1120,36 +1122,201 @@ function FindingsDisplayEditor({ settings, onChange }: { settings: any; onChange
 
       <Separator />
 
-      {/* Photo Settings - shown in both modes */}
-      <div className="space-y-4">
-        <Label className="text-sm font-semibold">Photo Settings</Label>
-        <div className="space-y-2">
-          <Label>Photo Width</Label>
-          <Input
-            type="text"
-            value={settings.photoWidth || "180px"}
-            onChange={(e) => onChange("photoWidth", e.target.value)}
-            data-testid="input-photo-width"
-          />
+      {/* Stacked Photos Mode Settings */}
+      {displayMode === "stackedPhotos" && (
+        <div className="space-y-4">
+          <Label className="text-sm font-semibold">Title Styling</Label>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Font Size</Label>
+              <Input
+                type="text"
+                value={settings.titleFontSize || "18px"}
+                onChange={(e) => onChange("titleFontSize", e.target.value)}
+                data-testid="input-title-font-size"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Font Weight</Label>
+              <Select
+                value={settings.titleFontWeight || "bold"}
+                onValueChange={(value) => onChange("titleFontWeight", value)}
+              >
+                <SelectTrigger data-testid="select-title-font-weight">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="normal">Normal</SelectItem>
+                  <SelectItem value="bold">Bold</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Alignment</Label>
+              <Select
+                value={settings.titleAlign || "center"}
+                onValueChange={(value) => onChange("titleAlign", value)}
+              >
+                <SelectTrigger data-testid="select-title-align">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="left">Left</SelectItem>
+                  <SelectItem value="center">Center</SelectItem>
+                  <SelectItem value="right">Right</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Bottom Margin</Label>
+              <Input
+                type="text"
+                value={settings.titleMarginBottom || "12px"}
+                onChange={(e) => onChange("titleMarginBottom", e.target.value)}
+                data-testid="input-title-margin-bottom"
+              />
+            </div>
+          </div>
+          
+          <Separator />
+          
+          <Label className="text-sm font-semibold">Photo Settings</Label>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Max Width</Label>
+              <Input
+                type="text"
+                value={settings.photoMaxWidth || "300px"}
+                onChange={(e) => onChange("photoMaxWidth", e.target.value)}
+                data-testid="input-photo-max-width"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Alignment</Label>
+              <Select
+                value={settings.photoAlign || "center"}
+                onValueChange={(value) => onChange("photoAlign", value)}
+              >
+                <SelectTrigger data-testid="select-photo-align">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="left">Left</SelectItem>
+                  <SelectItem value="center">Center</SelectItem>
+                  <SelectItem value="right">Right</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <Label>Spacing Between Items</Label>
+            <Input
+              type="text"
+              value={settings.itemSpacing || "32px"}
+              onChange={(e) => onChange("itemSpacing", e.target.value)}
+              data-testid="input-item-spacing"
+            />
+          </div>
+          
+          <Separator />
+          
+          <Label className="text-sm font-semibold">Display Options</Label>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Show Background</Label>
+              <Switch
+                checked={settings.showBackground === true}
+                onCheckedChange={(checked) => onChange("showBackground", checked)}
+                data-testid="switch-show-background"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <Label>Show Border</Label>
+              <Switch
+                checked={settings.showBorder === true}
+                onCheckedChange={(checked) => onChange("showBorder", checked)}
+                data-testid="switch-show-border"
+              />
+            </div>
+            {(settings.showBackground || settings.showBorder) && (
+              <>
+                <div className="space-y-2">
+                  <Label>Border Radius</Label>
+                  <Input
+                    type="text"
+                    value={settings.borderRadius || "8px"}
+                    onChange={(e) => onChange("borderRadius", e.target.value)}
+                    data-testid="input-stacked-border-radius"
+                  />
+                </div>
+                {settings.showBackground && (
+                  <div className="space-y-2">
+                    <Label>Padding</Label>
+                    <Input
+                      type="text"
+                      value={settings.padding || "16px"}
+                      onChange={(e) => onChange("padding", e.target.value)}
+                      data-testid="input-stacked-padding"
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            <div className="flex items-center justify-between">
+              <Label>Show Description</Label>
+              <Switch
+                checked={settings.showDescription === true}
+                onCheckedChange={(checked) => onChange("showDescription", checked)}
+                data-testid="switch-show-description"
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <Label>Show Photo Caption</Label>
+              <Switch
+                checked={settings.showPhotoCaption === true}
+                onCheckedChange={(checked) => onChange("showPhotoCaption", checked)}
+                data-testid="switch-stacked-show-photo-caption"
+              />
+            </div>
+          </div>
         </div>
-        <div className="space-y-2">
-          <Label>Photo Spacing</Label>
-          <Input
-            type="text"
-            value={settings.photoSpacing || "12px"}
-            onChange={(e) => onChange("photoSpacing", e.target.value)}
-            data-testid="input-photo-spacing"
-          />
+      )}
+
+      {/* Photo Gallery Mode Settings */}
+      {displayMode === "photoGallery" && (
+        <div className="space-y-4">
+          <Label className="text-sm font-semibold">Photo Settings</Label>
+          <div className="space-y-2">
+            <Label>Photo Width</Label>
+            <Input
+              type="text"
+              value={settings.photoWidth || "180px"}
+              onChange={(e) => onChange("photoWidth", e.target.value)}
+              data-testid="input-photo-width"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Photo Spacing</Label>
+            <Input
+              type="text"
+              value={settings.photoSpacing || "12px"}
+              onChange={(e) => onChange("photoSpacing", e.target.value)}
+              data-testid="input-photo-spacing"
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <Label>Show Photo Captions</Label>
+            <Switch
+              checked={settings.showPhotoCaption !== false}
+              onCheckedChange={(checked) => onChange("showPhotoCaption", checked)}
+              data-testid="switch-show-photo-caption"
+            />
+          </div>
         </div>
-        <div className="flex items-center justify-between">
-          <Label>Show Photo Captions</Label>
-          <Switch
-            checked={settings.showPhotoCaption !== false}
-            onCheckedChange={(checked) => onChange("showPhotoCaption", checked)}
-            data-testid="switch-show-photo-caption"
-          />
-        </div>
-      </div>
+      )}
 
       {/* Text Settings - only shown in Full Details mode */}
       {displayMode === "fullDetails" && (
@@ -1283,7 +1450,10 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
   
   // Check if we're using the unified findingsDisplay block
   const hasFindingsDisplay = sortedBlocks.some(b => b.type === "findingsDisplay");
-  const isPhotoGalleryMode = hasFindingsDisplay && findingsDisplaySettings.displayMode === "photoGallery";
+  const displayMode = hasFindingsDisplay ? findingsDisplaySettings.displayMode : null;
+  const isPhotoGalleryMode = displayMode === "photoGallery";
+  const isStackedPhotosMode = displayMode === "stackedPhotos";
+  const isFullDetailsMode = displayMode === "fullDetails";
 
   const violationCount = SAMPLE_FINDINGS.filter(f => !f.isPositive).length;
   const goodPracticeCount = SAMPLE_FINDINGS.filter(f => f.isPositive).length;
@@ -1330,7 +1500,82 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
       {/* Findings Display - Unified Block (Photo Gallery or Full Details) */}
       {hasFindingsDisplay ? (
         <>
-          {isPhotoGalleryMode ? (
+          {isStackedPhotosMode ? (
+            /* Stacked Photos Mode - Vertical layout with title above each photo */
+            <div>
+              {SAMPLE_FINDINGS.filter(f => f.photoUrl).map((finding, idx, arr) => {
+                const containerStyle: React.CSSProperties = {};
+                if (findingsDisplaySettings.showBackground) {
+                  containerStyle.backgroundColor = finding.isPositive ? "#dcfce7" : "#fee2e2";
+                }
+                if (findingsDisplaySettings.showBorder) {
+                  containerStyle.border = "2px solid";
+                  containerStyle.borderColor = finding.isPositive ? "#86efac" : "#fca5a5";
+                }
+                if (findingsDisplaySettings.showBackground || findingsDisplaySettings.showBorder) {
+                  containerStyle.borderRadius = findingsDisplaySettings.borderRadius || "8px";
+                }
+                if (findingsDisplaySettings.showBackground) {
+                  containerStyle.padding = findingsDisplaySettings.padding || "16px";
+                }
+                
+                return (
+                  <div 
+                    key={finding.id} 
+                    style={{
+                      ...containerStyle,
+                      marginBottom: idx < arr.length - 1 ? (findingsDisplaySettings.itemSpacing || "32px") : "0",
+                    }}
+                  >
+                    {/* Title */}
+                    <div
+                      style={{
+                        fontSize: findingsDisplaySettings.titleFontSize || "18px",
+                        fontWeight: findingsDisplaySettings.titleFontWeight || "bold",
+                        textAlign: findingsDisplaySettings.titleAlign || "center",
+                        marginBottom: findingsDisplaySettings.titleMarginBottom || "12px",
+                      }}
+                    >
+                      {finding.title || finding.category}
+                    </div>
+                    
+                    {/* Photo */}
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: findingsDisplaySettings.photoAlign || "center",
+                      }}
+                    >
+                      <img
+                        src={finding.photoUrl}
+                        alt={finding.photoCaption || "Finding photo"}
+                        style={{
+                          maxWidth: findingsDisplaySettings.photoMaxWidth || "300px",
+                          width: "100%",
+                          height: "auto",
+                          borderRadius: "4px",
+                        }}
+                      />
+                    </div>
+                    
+                    {/* Description */}
+                    {findingsDisplaySettings.showDescription && finding.description && (
+                      <div className="text-sm mt-3">
+                        {finding.description}
+                      </div>
+                    )}
+                    
+                    {/* Photo Caption */}
+                    {findingsDisplaySettings.showPhotoCaption && finding.photoCaption && (
+                      <div className="text-xs text-muted-foreground mt-2 text-center">
+                        {finding.photoCaption}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : isPhotoGalleryMode ? (
             /* Photo Gallery Mode - Only items with photos, showing title + photo (no AI description text) */
             Object.entries(findingsByCategory).map(([category, findings]) => {
               const findingsWithPhotos = findings.filter(f => f.photoUrl);
@@ -1371,7 +1616,7 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
                 </div>
               );
             })
-          ) : (
+          ) : isFullDetailsMode ? (
             /* Full Details Mode - All text + photos */
             Object.entries(findingsByCategory).map(([category, findings]) => (
               <div key={category}>
@@ -1459,6 +1704,11 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
                 })}
               </div>
             ))
+          ) : (
+            /* Default/Unknown mode */
+            <div className="text-center text-muted-foreground py-6">
+              <p className="text-sm">Select a display mode to preview findings</p>
+            </div>
           )}
         </>
       ) : (

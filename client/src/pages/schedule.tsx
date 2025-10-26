@@ -80,6 +80,7 @@ type Project = {
   longitude: string | null;
   vgpEnabled: boolean | null;
   vgpDate: string | null;
+  pidDate: string | null;
 };
 
 type ScheduledSurveyWithRelations = ScheduledSurvey & {
@@ -112,6 +113,17 @@ export default function Schedule() {
     const surveyDate = new Date(survey.scheduledDate).toDateString();
     const vgpDate = new Date(survey.project.vgpDate).toDateString();
     return surveyDate === vgpDate;
+  };
+
+  // Helper function to check if a survey is a PID survey
+  const isPIDSurvey = (survey: ScheduledSurveyWithRelations): boolean => {
+    if (!survey.project?.pidDate) {
+      return false;
+    }
+    // Compare dates (ignoring time)
+    const surveyDate = new Date(survey.scheduledDate).toDateString();
+    const pidDate = new Date(survey.project.pidDate).toDateString();
+    return surveyDate === pidDate;
   };
 
   const { data: scheduledSurveys, isLoading } = useQuery<ScheduledSurveyWithRelations[]>({
@@ -239,6 +251,57 @@ export default function Schedule() {
       console.error("Push to next week error:", error);
       toast({ 
         title: "Failed to push survey to next week",
+        variant: "destructive"
+      });
+    },
+  });
+
+  const rescheduleSurveyMutation = useMutation({
+    mutationFn: ({ id, newDate }: { id: string; newDate: Date }) => 
+      apiRequest("POST", `/api/scheduled-surveys/${id}/reschedule`, { newDate: newDate.toISOString() }),
+    onSuccess: () => {
+      // Invalidate all scheduled surveys queries
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && 
+            (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
+        }
+      });
+      toast({ 
+        title: "Survey rescheduled",
+        description: "All related surveys have been adjusted accordingly."
+      });
+    },
+    onError: (error) => {
+      console.error("Reschedule error:", error);
+      toast({ 
+        title: "Failed to reschedule survey",
+        variant: "destructive"
+      });
+    },
+  });
+
+  const endProjectMutation = useMutation({
+    mutationFn: (projectId: string) => apiRequest("POST", `/api/projects/${projectId}/end-project`),
+    onSuccess: (data: any) => {
+      // Invalidate all scheduled surveys and projects queries
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && 
+            (key.includes('/api/scheduled-surveys') || key.includes('/api/projects'));
+        }
+      });
+      toast({ 
+        title: "Project ended",
+        description: `Removed ${data.deletedSurveys} future surveys and created PID survey.`
+      });
+    },
+    onError: (error) => {
+      console.error("End project error:", error);
+      toast({ 
+        title: "Failed to end project",
         variant: "destructive"
       });
     },
@@ -730,7 +793,9 @@ export default function Schedule() {
                         
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
                           <div className="truncate font-medium">
-                            {isVGPSurvey(survey) && 'VGP - '}{survey.project?.name || 'N/A'}
+                            {isVGPSurvey(survey) && 'VGP - '}
+                            {isPIDSurvey(survey) && 'PID - '}
+                            {survey.project?.name || 'N/A'}
                           </div>
                           
                           <div className="truncate text-muted-foreground">
@@ -746,20 +811,45 @@ export default function Schedule() {
                         </div>
 
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                          {survey.surveyStatus === "no_activity" && (
+                          {survey.surveyStatus === "no_activity" && survey.projectId && (
                             <>
                               <Button
-                                variant="default"
+                                variant="outline"
                                 size="sm"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  pushToNextWeekMutation.mutate(survey.id);
+                                  endProjectMutation.mutate(survey.projectId!);
                                 }}
-                                disabled={pushToNextWeekMutation.isPending}
-                                data-testid={`button-push-next-week-${survey.id}`}
+                                disabled={endProjectMutation.isPending}
+                                data-testid={`button-end-project-${survey.id}`}
                               >
-                                Push to Next Week
+                                Project Ended
                               </Button>
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <Button
+                                    variant="default"
+                                    size="sm"
+                                    data-testid={`button-reschedule-${survey.id}`}
+                                  >
+                                    <CalendarIcon className="h-4 w-4 mr-1" />
+                                    Reschedule
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="start">
+                                  <Calendar
+                                    mode="single"
+                                    selected={new Date(survey.scheduledDate)}
+                                    onSelect={(date) => {
+                                      if (date) {
+                                        rescheduleSurveyMutation.mutate({ id: survey.id, newDate: date });
+                                      }
+                                    }}
+                                    disabled={(date) => date < new Date()}
+                                    initialFocus
+                                  />
+                                </PopoverContent>
+                              </Popover>
                               <Button
                                 variant="destructive"
                                 size="sm"
@@ -996,7 +1086,9 @@ export default function Schedule() {
                       >
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
                           <div className="truncate font-medium">
-                            {isVGPSurvey(survey) && 'VGP - '}{survey.project?.name || 'N/A'}
+                            {isVGPSurvey(survey) && 'VGP - '}
+                            {isPIDSurvey(survey) && 'PID - '}
+                            {survey.project?.name || 'N/A'}
                           </div>
                           
                           <div className="truncate text-muted-foreground">
@@ -1012,20 +1104,45 @@ export default function Schedule() {
                         </div>
 
                         <div className="flex items-center gap-2">
-                          {survey.surveyStatus === "no_activity" && (
+                          {survey.surveyStatus === "no_activity" && survey.projectId && (
                             <>
                               <Button
-                                variant="default"
+                                variant="outline"
                                 size="sm"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  pushToNextWeekMutation.mutate(survey.id);
+                                  endProjectMutation.mutate(survey.projectId!);
                                 }}
-                                disabled={pushToNextWeekMutation.isPending}
-                                data-testid={`button-push-next-week-map-${survey.id}`}
+                                disabled={endProjectMutation.isPending}
+                                data-testid={`button-end-project-map-${survey.id}`}
                               >
-                                Push to Next Week
+                                Project Ended
                               </Button>
+                              <Popover>
+                                <PopoverTrigger asChild>
+                                  <Button
+                                    variant="default"
+                                    size="sm"
+                                    data-testid={`button-reschedule-map-${survey.id}`}
+                                  >
+                                    <CalendarIcon className="h-4 w-4 mr-1" />
+                                    Reschedule
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="start">
+                                  <Calendar
+                                    mode="single"
+                                    selected={new Date(survey.scheduledDate)}
+                                    onSelect={(date) => {
+                                      if (date) {
+                                        rescheduleSurveyMutation.mutate({ id: survey.id, newDate: date });
+                                      }
+                                    }}
+                                    disabled={(date) => date < new Date()}
+                                    initialFocus
+                                  />
+                                </PopoverContent>
+                              </Popover>
                               <Button
                                 variant="destructive"
                                 size="sm"

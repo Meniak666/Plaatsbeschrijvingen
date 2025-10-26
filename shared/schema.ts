@@ -96,6 +96,7 @@ export const projects = pgTable("projects", {
   scheduleCount: integer("schedule_count"),
   vgpEnabled: boolean("vgp_enabled").default(false),
   vgpDate: timestamp("vgp_date"),
+  pidDate: timestamp("pid_date"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   clientIdIdx: index("projects_client_id_idx").on(table.clientId),

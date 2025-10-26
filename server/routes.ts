@@ -2879,6 +2879,143 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Reschedule survey to custom date and shift all related scheduled surveys
+  app.post("/api/scheduled-surveys/:id/reschedule", async (req, res) => {
+    try {
+      const { newDate } = req.body;
+      
+      if (!newDate) {
+        return res.status(400).json({ error: "newDate is required" });
+      }
+      
+      const surveys = await storage.getScheduledSurveys();
+      const targetSurvey = surveys.find(s => s.id === req.params.id);
+      
+      if (!targetSurvey) {
+        return res.status(404).json({ error: "Scheduled survey not found" });
+      }
+      
+      if (!targetSurvey.projectId) {
+        return res.status(400).json({ error: "Survey must be associated with a project" });
+      }
+      
+      // Calculate the time difference between current and new date
+      const currentDate = new Date(targetSurvey.scheduledDate);
+      const targetDate = new Date(newDate);
+      const timeDiff = targetDate.getTime() - currentDate.getTime();
+      
+      // Get all surveys for the same PROJECT that are scheduled on or after the target survey
+      // (only shift future cadence, not historical completed surveys)
+      const projectSurveys = surveys.filter(s => 
+        s.projectId === targetSurvey.projectId && 
+        new Date(s.scheduledDate).getTime() >= currentDate.getTime()
+      );
+      
+      // Sort by scheduled date
+      projectSurveys.sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+      
+      // Update all future surveys - push them forward by the calculated time difference
+      const updatedSurveys = await Promise.all(
+        projectSurveys.map(survey => {
+          const surveyDate = new Date(survey.scheduledDate);
+          const newSurveyDate = new Date(surveyDate.getTime() + timeDiff);
+          
+          // Reset surveyStatus to null for the target survey so it can be handled fresh
+          const updates: any = { scheduledDate: newSurveyDate };
+          if (survey.id === req.params.id) {
+            updates.surveyStatus = null;
+          }
+          
+          return storage.updateScheduledSurvey(survey.id, updates);
+        })
+      );
+      
+      // Update the project's schedule dates by the same time difference
+      const project = await storage.getProject(targetSurvey.projectId);
+      
+      if (project && (project.startDate || project.endDate)) {
+        const updates: any = {};
+        
+        if (project.startDate) {
+          const newStartDate = new Date(project.startDate.getTime() + timeDiff);
+          updates.startDate = newStartDate;
+        }
+        
+        if (project.endDate) {
+          const newEndDate = new Date(project.endDate.getTime() + timeDiff);
+          updates.endDate = newEndDate;
+        }
+        
+        await storage.updateProject(targetSurvey.projectId, updates);
+      }
+      
+      res.json(updatedSurveys);
+    } catch (error) {
+      console.error("Error rescheduling survey:", error);
+      res.status(500).json({ error: "Failed to reschedule survey" });
+    }
+  });
+
+  // End project - remove future surveys and create PID survey
+  app.post("/api/projects/:id/end-project", async (req, res) => {
+    try {
+      const projectId = req.params.id;
+      const project = await storage.getProject(projectId);
+      
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      
+      // Get the client to access the template
+      const client = await storage.getClient(project.clientId);
+      if (!client || !client.templateId) {
+        return res.status(400).json({ error: "Project client must have a template assigned" });
+      }
+      
+      // Get all scheduled surveys for this project
+      const allSurveys = await storage.getScheduledSurveys();
+      const projectSurveys = allSurveys.filter(s => s.projectId === projectId);
+      
+      // Find surveys that are in the future and not completed
+      const now = new Date();
+      const futureSurveys = projectSurveys.filter(s => {
+        const surveyDate = new Date(s.scheduledDate);
+        return surveyDate > now && s.status !== "completed";
+      });
+      
+      // Delete future surveys
+      await Promise.all(
+        futureSurveys.map(survey => storage.deleteScheduledSurvey(survey.id))
+      );
+      
+      // Create PID survey scheduled for today
+      const pidDate = new Date();
+      pidDate.setHours(0, 0, 0, 0); // Set to start of day
+      
+      const pidSurvey = await storage.createScheduledSurvey({
+        templateId: client.templateId,
+        clientId: project.clientId,
+        projectId: projectId,
+        scheduledDate: pidDate,
+        status: "pending",
+      });
+      
+      // Update project with pidDate
+      await storage.updateProject(projectId, {
+        pidDate: pidDate,
+      });
+      
+      res.json({
+        message: "Project ended successfully",
+        deletedSurveys: futureSurveys.length,
+        pidSurvey,
+      });
+    } catch (error) {
+      console.error("Error ending project:", error);
+      res.status(500).json({ error: "Failed to end project" });
+    }
+  });
+
   // Users
   app.get("/api/users", async (_req, res) => {
     try {

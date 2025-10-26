@@ -318,6 +318,7 @@ export function transformSurveyV2DataForReport(surveyData: {
   }
   
   // Add findings data
+  console.log('[TRANSFORM SURVEY] survey.findings:', survey?.findings, 'isArray:', Array.isArray(survey?.findings));
   if (survey?.findings && Array.isArray(survey.findings)) {
     const violations = survey.findings.filter((f: any) => !f.isPositive);
     const goodPractices = survey.findings.filter((f: any) => f.isPositive);

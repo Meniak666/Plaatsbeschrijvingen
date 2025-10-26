@@ -78,6 +78,8 @@ type Project = {
   address: string | null;
   latitude: string | null;
   longitude: string | null;
+  vgpEnabled: boolean | null;
+  vgpDate: string | null;
 };
 
 type ScheduledSurveyWithRelations = ScheduledSurvey & {
@@ -100,6 +102,17 @@ export default function Schedule() {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
   const { toast } = useToast();
+
+  // Helper function to check if a survey is a VGP survey
+  const isVGPSurvey = (survey: ScheduledSurveyWithRelations): boolean => {
+    if (!survey.project?.vgpEnabled || !survey.project?.vgpDate) {
+      return false;
+    }
+    // Compare dates (ignoring time)
+    const surveyDate = new Date(survey.scheduledDate).toDateString();
+    const vgpDate = new Date(survey.project.vgpDate).toDateString();
+    return surveyDate === vgpDate;
+  };
 
   const { data: scheduledSurveys, isLoading } = useQuery<ScheduledSurveyWithRelations[]>({
     queryKey: dateFilter === 'all' && showCompleted 
@@ -716,7 +729,7 @@ export default function Schedule() {
                         
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
                           <div className="truncate font-medium">
-                            {survey.project?.name || 'N/A'}
+                            {isVGPSurvey(survey) && 'VGP - '}{survey.project?.name || 'N/A'}
                           </div>
                           
                           <div className="truncate text-muted-foreground">
@@ -982,7 +995,7 @@ export default function Schedule() {
                       >
                         <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center text-sm">
                           <div className="truncate font-medium">
-                            {survey.project?.name || 'N/A'}
+                            {isVGPSurvey(survey) && 'VGP - '}{survey.project?.name || 'N/A'}
                           </div>
                           
                           <div className="truncate text-muted-foreground">

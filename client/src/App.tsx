@@ -26,6 +26,7 @@ import ReportTemplates from "@/pages/report-templates";
 import ReportTemplateBuilder from "@/pages/report-template-builder";
 import AIFeedbackPage from "@/pages/ai-feedback";
 import AITrainingPage from "@/pages/ai-training";
+import AiDomainsPage from "@/pages/ai-domains";
 import LoginPage from "@/pages/login";
 import ForgotPasswordPage from "@/pages/forgot-password";
 import ResetPasswordPage from "@/pages/reset-password";
@@ -55,6 +56,7 @@ function Router() {
       <Route path="/documents" component={Documents} />
       <Route path="/ai-training" component={AITrainingPage} />
       <Route path="/ai-feedback" component={AIFeedbackPage} />
+      <Route path="/ai-domains" component={AiDomainsPage} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

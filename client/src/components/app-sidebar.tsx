@@ -76,6 +76,12 @@ const menuItems = [
     testId: "documents",
   },
   {
+    titleKey: "nav.aiDomains",
+    url: "/ai-domains",
+    icon: Brain,
+    testId: "ai-domains",
+  },
+  {
     titleKey: "nav.aiTraining",
     url: "/ai-training",
     icon: Brain,

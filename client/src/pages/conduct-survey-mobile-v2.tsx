@@ -31,6 +31,7 @@ type Project = {
   id: string;
   name: string;
   clientId: string;
+  aiDomainId?: string | null;
 };
 
 type Contact = {
@@ -1031,7 +1032,8 @@ export default function ConductSurveyMobileV2() {
   async function analyzeOverviewPhotos(
     globalPhoto: PhotoData | null, 
     contractorPhoto: PhotoData | null,
-    streetAddress: string | null
+    streetAddress: string | null,
+    aiDomainId?: string | null
   ) {
     if (!globalPhoto) return;
     
@@ -1063,6 +1065,7 @@ export default function ConductSurveyMobileV2() {
         contractorImageBase64: base64Contractor,
         language: aiLanguage === 'both' ? 'nl' : aiLanguage,
         streetAddress: streetAddress || undefined,
+        aiDomainId: aiDomainId || undefined,
       });
       
       const result = await response.json();
@@ -1078,7 +1081,7 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
-  async function analyzeSitePhoto(photo: PhotoData, photoIndex: number) {
+  async function analyzeSitePhoto(photo: PhotoData, photoIndex: number, aiDomainId?: string | null) {
     try {
       // Set analyzing state for this specific photo
       setSitePhotos(prev => prev.map((p, i) => 
@@ -1112,6 +1115,7 @@ export default function ConductSurveyMobileV2() {
         imageBase64: base64,
         subsectionName: `Site Photo ${photoIndex + 1}`,
         language: lang,
+        aiDomainId: aiDomainId || undefined,
       });
       
       const result: AIAnalysisResult = await response.json();
@@ -1870,7 +1874,7 @@ export default function ConductSurveyMobileV2() {
               {/* Manual Analyze Button */}
               {overview.globalPhoto && !overview.analyzing && !overview.aiIntroText && (
                 <Button 
-                  onClick={() => analyzeOverviewPhotos(overview.globalPhoto, overview.contractorPhoto, overview.streetAddress)}
+                  onClick={() => analyzeOverviewPhotos(overview.globalPhoto, overview.contractorPhoto, overview.streetAddress, selectedProjectData?.aiDomainId)}
                   className="w-full"
                   data-testid="button-analyze-overview"
                 >
@@ -1962,7 +1966,7 @@ export default function ConductSurveyMobileV2() {
                   onClick={() => {
                     sitePhotos.forEach((photo, index) => {
                       if (!photo.aiAnalyzing && photo.aiViolations.length === 0) {
-                        analyzeSitePhoto(photo, index);
+                        analyzeSitePhoto(photo, index, selectedProjectData?.aiDomainId);
                       }
                     });
                   }}

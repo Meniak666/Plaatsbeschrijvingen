@@ -12,6 +12,7 @@ interface BuilderState {
   updateBlockSettings: (blockId: string, settings: any) => void;
   deleteBlock: (blockId: string) => void;
   reorderBlocks: (blockId: string, direction: 'up' | 'down') => void;
+  updateBlockOrders: (reorderedBlocks: Array<{ id: string; orderIndex: number }>) => void;
   setSelectedBlock: (blockId: string | null) => void;
   addBlock: (block: ReportDataTemplateBlock) => void;
   
@@ -68,6 +69,16 @@ export const useReportDataTemplateBuilderStore = create<BuilderState>()(
         // Swap in array
         [state.blocks[index], state.blocks[index + 1]] = [state.blocks[index + 1], state.blocks[index]];
       }
+    }),
+
+    // Update multiple block order indices at once (for bulk reordering)
+    updateBlockOrders: (reorderedBlocks) => set((state) => {
+      reorderedBlocks.forEach(({ id, orderIndex }) => {
+        const block = state.blocks.find(b => b.id === id);
+        if (block) {
+          block.orderIndex = orderIndex;
+        }
+      });
     }),
 
     setSelectedBlock: (blockId) => set((state) => {

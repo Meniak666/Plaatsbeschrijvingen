@@ -34,7 +34,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
-import type { ReportDataTemplate, ReportType } from "@shared/schema";
+import type { ReportDataTemplate, ReportType, ReportDataTemplateBlock } from "@shared/schema";
 import type { LucideIcon } from "lucide-react";
 import {
   Select,
@@ -99,9 +99,6 @@ const BLOCK_TYPES: Array<{
   },
 ];
 
-// Use the shared type directly
-type Block = ReportDataTemplateBlock;
-
 export default function ReportDataTemplateBuilder() {
   const { id } = useParams();
   const [, navigate] = useLocation();
@@ -133,6 +130,7 @@ export default function ReportDataTemplateBuilder() {
   const updateBlockSettings = useReportDataTemplateBuilderStore(state => state.updateBlockSettings);
   const deleteBlock = useReportDataTemplateBuilderStore(state => state.deleteBlock);
   const reorderBlocks = useReportDataTemplateBuilderStore(state => state.reorderBlocks);
+  const updateBlockOrders = useReportDataTemplateBuilderStore(state => state.updateBlockOrders);
   const addBlock = useReportDataTemplateBuilderStore(state => state.addBlock);
 
   // Sort blocks by orderIndex - memoize to prevent unnecessary re-sorts
@@ -245,7 +243,7 @@ export default function ReportDataTemplateBuilder() {
   const handleReorderBlocks = async (reorderedBlocks: Array<{ id: string; orderIndex: number }>) => {
     try {
       // Update store first (optimistic)
-      reorderBlocks(reorderedBlocks);
+      updateBlockOrders(reorderedBlocks);
       
       // Then sync to server
       await apiRequest("PATCH", `/api/report-data-templates/${id}/blocks/reorder`, {
@@ -1118,7 +1116,7 @@ const SAMPLE_FINDINGS = [
 ];
 
 // Preview Panel - Realistic combined preview like PDF Template Builder
-function PreviewPanel({ blocks }: { blocks: Block[] }) {
+function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
   // blocks are already sorted by parent component's useMemo
   const sortedBlocks = blocks;
 

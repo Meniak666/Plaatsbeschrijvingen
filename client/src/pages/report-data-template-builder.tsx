@@ -116,7 +116,7 @@ export default function ReportDataTemplateBuilder() {
   });
 
   // Fetch blocks for this template from server
-  const { data: serverBlocks = [], isLoading: blocksLoading } = useQuery<Block[]>({
+  const { data: serverBlocks = [], isLoading: blocksLoading } = useQuery<ReportDataTemplateBlock[]>({
     queryKey: ["/api/report-data-templates", id, "blocks"],
     enabled: !!id,
   });
@@ -630,7 +630,7 @@ function BlockEditor({
   onUpdate, 
   onDelete 
 }: { 
-  block: Block; 
+  block: ReportDataTemplateBlock; 
   onUpdate: (settings: any) => void; 
   onDelete: () => void;
 }) {
@@ -1085,6 +1085,7 @@ const SAMPLE_FINDINGS = [
     id: "1",
     category: "Safety Equipment",
     description: "Missing safety signage at construction zone entrance. Warning signs are not visible from 50 meters away.",
+    solution: "Install proper warning signs at 50m intervals approaching the construction zone. Use reflective materials for visibility.",
     isPositive: false,
     severity: "high",
     photoUrl: "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=400",
@@ -1103,6 +1104,7 @@ const SAMPLE_FINDINGS = [
     id: "3",
     category: "Site Cleanliness",
     description: "Loose materials and debris scattered across walkways creating tripping hazards.",
+    solution: "Clear all walkways immediately. Designate specific storage areas for materials and implement daily cleanup schedule.",
     isPositive: false,
     severity: "medium",
   },
@@ -1130,12 +1132,12 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
   });
 
   // Get block settings - these will update when blocks prop changes
-  const titleSettings = sortedBlocks.find(b => b.type === "titleStyle")?.settings || {};
-  const textBoxSettings = sortedBlocks.find(b => b.type === "textBoxStyle")?.settings || {};
-  const photoSettings = sortedBlocks.find(b => b.type === "photoLayout")?.settings || {};
-  const statsSettings = sortedBlocks.find(b => b.type === "statisticalSummary")?.settings || {};
-  const categorySettings = sortedBlocks.find(b => b.type === "categoryLayout")?.settings || {};
-  const signatureSettings = sortedBlocks.find(b => b.type === "signatureBlock")?.settings || {};
+  const titleSettings = (sortedBlocks.find(b => b.type === "titleStyle")?.settings || {}) as any;
+  const textBoxSettings = (sortedBlocks.find(b => b.type === "textBoxStyle")?.settings || {}) as any;
+  const photoSettings = (sortedBlocks.find(b => b.type === "photoLayout")?.settings || {}) as any;
+  const statsSettings = (sortedBlocks.find(b => b.type === "statisticalSummary")?.settings || {}) as any;
+  const categorySettings = (sortedBlocks.find(b => b.type === "categoryLayout")?.settings || {}) as any;
+  const signatureSettings = (sortedBlocks.find(b => b.type === "signatureBlock")?.settings || {}) as any;
 
   const violationCount = SAMPLE_FINDINGS.filter(f => !f.isPositive).length;
   const goodPracticeCount = SAMPLE_FINDINGS.filter(f => f.isPositive).length;
@@ -1255,7 +1257,22 @@ function PreviewPanel({ blocks }: { blocks: ReportDataTemplateBlock[] }) {
                 )}
 
                 {/* Description */}
-                <span className="text-sm">{finding.description}</span>
+                <div className="text-sm">
+                  <div>{finding.description}</div>
+                  
+                  {/* Solution/Oplossing */}
+                  {textBoxSettings.showSolution !== false && finding.solution && (
+                    <div 
+                      className="mt-2 p-2 rounded text-sm"
+                      style={{
+                        backgroundColor: textBoxSettings.solutionBgColor || "#dbeafe",
+                      }}
+                    >
+                      <strong className="text-xs uppercase tracking-wide opacity-75">Oplossing:</strong>
+                      <div className="mt-1">{finding.solution}</div>
+                    </div>
+                  )}
+                </div>
                 
                 <div style={{ clear: "both" }} />
               </div>

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -1046,6 +1047,7 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
 
 // Report Data Block Editor
 const reportDataSettingsSchema = z.object({
+  reportDataTemplateId: z.number().optional(),
   dataType: z.enum(["scores", "responses", "summary", "all"]).default("all"),
   includePhotos: z.boolean().default(true),
   showIntroText: z.boolean().default(true),
@@ -1056,11 +1058,32 @@ const reportDataSettingsSchema = z.object({
 });
 
 export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const { id: templateId } = useParams<{ id: string }>();
   const [categories, setCategories] = useState<string[]>([]);
+
+  // Fetch the report template to get the report type
+  const { data: reportTemplate } = useQuery({
+    queryKey: ["/api/report-templates", templateId],
+    enabled: !!templateId,
+  });
+
+  // Fetch report data templates for this report type
+  const { data: reportDataTemplates = [] } = useQuery<any[]>({
+    queryKey: ["/api/report-data-templates"],
+    select: (data) => {
+      // Filter templates by report type if available
+      if (reportTemplate?.reportTypeId) {
+        return data.filter(t => t.reportTypeId === reportTemplate.reportTypeId);
+      }
+      return data;
+    },
+    enabled: !!reportTemplate,
+  });
 
   const form = useForm({
     resolver: zodResolver(reportDataSettingsSchema),
     defaultValues: {
+      reportDataTemplateId: block.settings?.reportDataTemplateId,
       dataType: block.settings?.dataType || "all",
       includePhotos: block.settings?.includePhotos ?? true,
       showIntroText: block.settings?.showIntroText ?? true,
@@ -1079,6 +1102,18 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
       .catch(err => console.error('Failed to fetch categories:', err));
   }, []);
 
+  // Auto-select default template if no template is selected
+  useEffect(() => {
+    if (!block.settings?.reportDataTemplateId && reportDataTemplates.length > 0) {
+      const defaultTemplate = reportDataTemplates.find((t: any) => t.isDefault);
+      if (defaultTemplate) {
+        form.setValue('reportDataTemplateId', defaultTemplate.id);
+        // Persist the default selection immediately
+        onUpdate(block.id, { ...block.settings, reportDataTemplateId: defaultTemplate.id }, block.content || {});
+      }
+    }
+  }, [reportDataTemplates, block.settings?.reportDataTemplateId, form, block.id, block.settings, block.content, onUpdate]);
+
   const onSubmit = (data: z.infer<typeof reportDataSettingsSchema>) => {
     onUpdate(block.id, data, block.content || {});
   };
@@ -1089,6 +1124,41 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
         <p className="text-sm text-muted-foreground">
           Configure how survey results and data are displayed in the report
         </p>
+
+        <FormField
+          control={form.control}
+          name="reportDataTemplateId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Report Data Template</FormLabel>
+              <Select 
+                onValueChange={(value) => field.onChange(value ? parseInt(value) : undefined)} 
+                value={field.value?.toString()}
+              >
+                <FormControl>
+                  <SelectTrigger data-testid="select-report-data-template">
+                    <SelectValue placeholder="Use default styling (hard-coded)" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="">Default (hard-coded styling)</SelectItem>
+                  {reportDataTemplates.map((template: any) => (
+                    <SelectItem key={template.id} value={template.id.toString()}>
+                      {template.name}
+                      {template.isDefault && " (Default)"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormDescription>
+                Select a Report Data Template to control colors, fonts, and layout. Leave empty to use default hard-coded styling.
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Separator />
 
         <FormField
           control={form.control}

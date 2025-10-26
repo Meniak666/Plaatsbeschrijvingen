@@ -110,6 +110,29 @@ export default function ReportTemplateBuilder() {
   // Get the report type for this template
   const templateReportType = reportTypes.find(rt => rt.id === template?.reportTypeId);
 
+  // Fetch Report Data Templates with blocks for preview
+  const { data: reportDataTemplatesWithBlocks = [] } = useQuery<any[]>({
+    queryKey: ["/api/report-data-templates-with-blocks"],
+    queryFn: async () => {
+      const templatesResponse = await fetch("/api/report-data-templates");
+      if (!templatesResponse.ok) throw new Error("Failed to fetch templates");
+      const templates = await templatesResponse.json();
+      
+      // Fetch blocks for each template
+      const templatesWithBlocks = await Promise.all(
+        templates.map(async (template: any) => {
+          const blocksResponse = await fetch(`/api/report-data-templates/${template.id}/blocks`);
+          if (!blocksResponse.ok) return { ...template, blocks: [] };
+          const blocks = await blocksResponse.json();
+          return { ...template, blocks };
+        })
+      );
+      
+      return templatesWithBlocks;
+    },
+    enabled: !!template,
+  });
+
   // Filter available blocks based on report type capabilities
   const availableBlocks = useMemo(() => {
     if (!templateReportType) return BLOCK_TYPES; // Show all if no report type selected
@@ -152,6 +175,16 @@ export default function ReportTemplateBuilder() {
       data: sampleData,
     };
   }, [blocks, sampleData]);
+
+  // Helper function to get Report Data Template for a block
+  const getReportDataTemplate = (block: Block) => {
+    if (block.type !== 'reportData') return undefined;
+    
+    const templateId = block.settings?.reportDataTemplateId;
+    if (!templateId) return undefined;
+    
+    return reportDataTemplatesWithBlocks.find(t => t.id === templateId);
+  };
 
   // Create block mutation
   const createBlockMutation = useMutation({
@@ -579,7 +612,11 @@ export default function ReportTemplateBuilder() {
                             <div className="flex-1 space-y-4">
                               {leftBlocks.map((block: any) => (
                                 <div key={block.id} className="p-4 border rounded-md bg-card">
-                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                  <BlockPreview 
+                                    block={block} 
+                                    reportData={livePreviewData.data}
+                                    reportDataTemplate={getReportDataTemplate(block)}
+                                  />
                                 </div>
                               ))}
                             </div>
@@ -590,7 +627,11 @@ export default function ReportTemplateBuilder() {
                             <div className="flex-1 space-y-4">
                               {centerBlocks.map((block: any) => (
                                 <div key={block.id} className="p-4 border rounded-md text-center bg-card">
-                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                  <BlockPreview 
+                                    block={block} 
+                                    reportData={livePreviewData.data}
+                                    reportDataTemplate={getReportDataTemplate(block)}
+                                  />
                                 </div>
                               ))}
                             </div>
@@ -601,7 +642,11 @@ export default function ReportTemplateBuilder() {
                             <div className="flex-1 space-y-4">
                               {rightBlocks.map((block: any) => (
                                 <div key={block.id} className="p-4 border rounded-md text-right bg-card">
-                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                  <BlockPreview 
+                                    block={block} 
+                                    reportData={livePreviewData.data}
+                                    reportDataTemplate={getReportDataTemplate(block)}
+                                  />
                                 </div>
                               ))}
                             </div>

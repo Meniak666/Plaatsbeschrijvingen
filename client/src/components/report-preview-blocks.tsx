@@ -15,6 +15,11 @@ interface ProcessedBlock {
 interface BlockPreviewProps {
   block: ProcessedBlock;
   reportData?: Partial<ReportDataContext>;
+  reportDataTemplate?: {
+    id: number;
+    name: string;
+    blocks: any[];
+  };
 }
 
 export function LogoBlockPreview({ block }: BlockPreviewProps) {
@@ -322,7 +327,7 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
   );
 }
 
-export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps) {
+export function ReportDataBlockPreview({ block, reportData, reportDataTemplate }: BlockPreviewProps) {
   const settings = block.settings || {};
   
   const surveyResponses = reportData?.surveyResponses;
@@ -330,11 +335,22 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
   // Check if this is a V2 survey (has findings instead of surveyResponses)
   const isV2Survey = !surveyResponses && (reportData?.totalFindings || reportData?.violations || reportData?.goodPractices);
   
-  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey);
+  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey, 'reportDataTemplate:', reportDataTemplate);
   
   if (!surveyResponses && !isV2Survey) {
     return <div className="text-muted-foreground italic">No survey data available</div>;
   }
+
+  // Extract styling from Report Data Template blocks
+  const getTemplateBlockSettings = (blockType: string) => {
+    if (!reportDataTemplate?.blocks) return null;
+    const templateBlock = reportDataTemplate.blocks.find((b: any) => b.blockType === blockType);
+    return templateBlock?.settings || null;
+  };
+
+  const textBoxSettings = getTemplateBlockSettings('textBoxStyle');
+  const titleSettings = getTemplateBlockSettings('titleStyle');
+  const photoLayoutSettings = getTemplateBlockSettings('photoLayout');
   
   // Handle V2 survey data
   if (isV2Survey) {
@@ -397,43 +413,85 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
             </div>
           )}
           
-          {Object.keys(findingsByCategory).map((category) => (
+          {Object.keys(findingsByCategory).map((category) => {
+            // Category header styling from template
+            const titleFontSize = titleSettings?.fontSize || '18px';
+            const titleFontWeight = titleSettings?.fontWeight || 'bold';
+            const titleTextAlign = titleSettings?.textAlign || 'center';
+            const titleTextDecoration = titleSettings?.underline ? 'underline' : 'none';
+            
+            return (
             <div key={category} className="space-y-3">
-              {/* Category header - bold, centered, underlined */}
-              <h2 className="text-center text-lg font-bold underline my-6">
+              {/* Category header */}
+              <h2 
+                className="my-6"
+                style={{
+                  fontSize: titleFontSize,
+                  fontWeight: titleFontWeight,
+                  textAlign: titleTextAlign as any,
+                  textDecoration: titleTextDecoration
+                }}
+              >
                 {category}
               </h2>
               
               {/* Findings for this category */}
               {findingsByCategory[category].map((finding, idx) => {
                 const isPositive = finding.isPositive === true;
-                const bgColor = isPositive ? 'bg-green-50 dark:bg-green-950/20' : 'bg-red-50 dark:bg-red-950/20';
-                const borderColor = isPositive ? 'border-green-200 dark:border-green-800' : 'border-red-200 dark:border-red-800';
+                
+                // Use template settings or fallback to hard-coded defaults
+                const bgColor = textBoxSettings 
+                  ? (isPositive ? textBoxSettings.goodPracticeBgColor : textBoxSettings.violationBgColor)
+                  : (isPositive ? '#dcfce7' : '#fee2e2');
+                
+                const solutionColor = textBoxSettings?.solutionBgColor || '#dbeafe';
+                const showSolution = textBoxSettings?.showSolution !== false;
+                
+                // Photo layout settings
+                const photoPosition = photoLayoutSettings?.photoPosition || 'right';
+                const photoWidth = photoLayoutSettings?.photoWidth || 200;
+                
+                const photoElement = finding.photoUrl && settings.includePhotos !== false && (
+                  <div 
+                    className="flex-shrink-0" 
+                    style={{ width: `${photoWidth}px` }}
+                  >
+                    <img 
+                      src={finding.photoUrl} 
+                      alt="Finding photo"
+                      className="w-full h-auto rounded-md object-cover"
+                    />
+                  </div>
+                );
                 
                 return (
-                  <div key={idx} className={`flex gap-4 p-4 rounded-md border ${bgColor} ${borderColor}`}>
+                  <div 
+                    key={idx} 
+                    className="flex gap-4 p-4 rounded-md border"
+                    style={{ 
+                      backgroundColor: bgColor,
+                      borderColor: bgColor 
+                    }}
+                  >
+                    {photoPosition === 'left' && photoElement}
                     <div className="flex-1 space-y-2">
                       <p className="text-sm leading-relaxed">{finding.description}</p>
-                      {finding.solution && (
-                        <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed">
+                      {finding.solution && showSolution && (
+                        <div 
+                          className="p-2 rounded-md text-sm leading-relaxed"
+                          style={{ backgroundColor: solutionColor }}
+                        >
                           <strong>{surveyLanguage === 'nl' ? 'Oplossing:' : 'Solution:'}</strong> {finding.solution}
-                        </p>
+                        </div>
                       )}
                     </div>
-                    {finding.photoUrl && settings.includePhotos !== false && (
-                      <div className="flex-shrink-0 w-48">
-                        <img 
-                          src={finding.photoUrl} 
-                          alt="Finding photo"
-                          className="w-full h-auto rounded-md object-cover"
-                        />
-                      </div>
-                    )}
+                    {photoPosition === 'right' && photoElement}
                   </div>
                 );
               })}
             </div>
-          ))}
+          );
+          })}
         </div>
       );
     }

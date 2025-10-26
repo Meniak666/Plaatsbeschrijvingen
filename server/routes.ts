@@ -805,6 +805,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get all projects without pagination (for mapping/lookup purposes)
+  app.get("/api/projects/all", async (req, res) => {
+    try {
+      const { data: projects } = await storage.getProjects(1, 10000);
+      const clients = await storage.getClients();
+      const templates = await storage.getTemplates();
+      const aiDomains = await storage.getAiDomains();
+      
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      const templateMap = new Map(templates.map(t => [t.id, t]));
+      const aiDomainMap = new Map(aiDomains.map(d => [d.id, d]));
+      
+      const projectsWithRelations = projects.map(project => {
+        const client = project.clientId ? clientMap.get(project.clientId) : undefined;
+        return {
+          ...project,
+          client,
+          template: client?.templateId ? templateMap.get(client.templateId) : undefined,
+          aiDomain: project.aiDomainId ? aiDomainMap.get(project.aiDomainId) : undefined,
+        };
+      });
+      
+      res.json(projectsWithRelations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch all projects" });
+    }
+  });
+
   app.get("/api/projects/:id", async (req, res) => {
     try {
       const project = await storage.getProject(req.params.id);

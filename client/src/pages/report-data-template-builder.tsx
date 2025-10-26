@@ -124,7 +124,7 @@ export default function ReportDataTemplateBuilder() {
   // Use Zustand store for instant UI updates
   const storeBlocks = useReportDataTemplateBuilderStore(state => state.blocks);
   const selectedBlock = useReportDataTemplateBuilderStore(state => state.selectedBlockId);
-  const isInitialized = useReportDataTemplateBuilderStore(state => state.isInitialized);
+  const currentTemplateId = useReportDataTemplateBuilderStore(state => state.currentTemplateId);
   const initializeBlocks = useReportDataTemplateBuilderStore(state => state.initializeBlocks);
   const setSelectedBlock = useReportDataTemplateBuilderStore(state => state.setSelectedBlock);
   const updateBlockSettings = useReportDataTemplateBuilderStore(state => state.updateBlockSettings);
@@ -138,14 +138,12 @@ export default function ReportDataTemplateBuilder() {
     return [...storeBlocks].sort((a, b) => a.orderIndex - b.orderIndex);
   }, [storeBlocks]);
 
-  // Initialize store with server data (only once on mount)
+  // Initialize store with server data when template changes
   useEffect(() => {
-    if (!blocksLoading && serverBlocks && !isInitialized) {
-      initializeBlocks(serverBlocks);
+    if (!blocksLoading && serverBlocks && id && currentTemplateId !== id) {
+      initializeBlocks(id, serverBlocks);
     }
-    // Only initialize once when data is first loaded
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocksLoading, isInitialized]);
+  }, [blocksLoading, serverBlocks, id, currentTemplateId, initializeBlocks]);
 
   // Fetch report types
   const { data: reportTypes = [] } = useQuery<ReportType[]>({
@@ -254,7 +252,9 @@ export default function ReportDataTemplateBuilder() {
       // On error, refetch from server to restore correct state
       const response = await fetch(`/api/report-data-templates/${id}/blocks`);
       const freshBlocks = await response.json();
-      initializeBlocks(freshBlocks);
+      if (id) {
+        initializeBlocks(id, freshBlocks);
+      }
       
       toast({
         title: "Error",

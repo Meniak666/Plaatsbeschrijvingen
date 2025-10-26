@@ -5,16 +5,17 @@ import type { ReportDataTemplateBlock } from '@shared/schema';
 interface BuilderState {
   blocks: ReportDataTemplateBlock[];
   selectedBlockId: string | null;
-  isInitialized: boolean;
+  currentTemplateId: string | null;
   
   // Actions
-  initializeBlocks: (blocks: ReportDataTemplateBlock[]) => void;
+  initializeBlocks: (templateId: string, blocks: ReportDataTemplateBlock[]) => void;
   updateBlockSettings: (blockId: string, settings: any) => void;
   deleteBlock: (blockId: string) => void;
   reorderBlocks: (blockId: string, direction: 'up' | 'down') => void;
   updateBlockOrders: (reorderedBlocks: Array<{ id: string; orderIndex: number }>) => void;
   setSelectedBlock: (blockId: string | null) => void;
   addBlock: (block: ReportDataTemplateBlock) => void;
+  resetStore: () => void;
   
   // Selectors
   getSortedBlocks: () => ReportDataTemplateBlock[];
@@ -25,12 +26,16 @@ export const useReportDataTemplateBuilderStore = create<BuilderState>()(
   immer((set, get) => ({
     blocks: [],
     selectedBlockId: null,
-    isInitialized: false,
+    currentTemplateId: null,
 
     // Initialize with deep clone to break React Query references
-    initializeBlocks: (blocks) => set((state) => {
-      state.blocks = structuredClone(blocks);
-      state.isInitialized = true;
+    // Only reinitialize if template ID changes
+    initializeBlocks: (templateId, blocks) => set((state) => {
+      if (state.currentTemplateId !== templateId) {
+        state.blocks = structuredClone(blocks);
+        state.currentTemplateId = templateId;
+        state.selectedBlockId = null; // Reset selection when switching templates
+      }
     }),
 
     // Update block settings (instant preview update)
@@ -87,6 +92,13 @@ export const useReportDataTemplateBuilderStore = create<BuilderState>()(
 
     addBlock: (block) => set((state) => {
       state.blocks.push(structuredClone(block));
+    }),
+
+    // Reset store to initial state
+    resetStore: () => set((state) => {
+      state.blocks = [];
+      state.selectedBlockId = null;
+      state.currentTemplateId = null;
     }),
 
     // Selectors

@@ -102,13 +102,8 @@ export default function ReportTemplateBuilder() {
     enabled: !!id,
   });
 
-  // Fetch report types
-  const { data: reportTypes = [] } = useQuery<ReportType[]>({
-    queryKey: ["/api/report-types"],
-  });
-
-  // Get the report type for this template
-  const templateReportType = reportTypes.find(rt => rt.id === template?.reportTypeId);
+  // Note: Report Types are now set at Client level, not PDF template level
+  // PDF templates are agnostic wrappers for layout and contacts only
 
   // Fetch Report Data Templates with blocks for preview
   const { data: reportDataTemplatesWithBlocks = [] } = useQuery<any[]>({
@@ -133,18 +128,10 @@ export default function ReportTemplateBuilder() {
     enabled: !!template,
   });
 
-  // Filter available blocks based on report type capabilities
+  // PDF templates are agnostic - all blocks available (Report Type set at Client level)
   const availableBlocks = useMemo(() => {
-    if (!templateReportType) return BLOCK_TYPES; // Show all if no report type selected
-    
-    return BLOCK_TYPES.filter(blockType => {
-      if (!blockType.requiresCapability) return true; // Block available for all types
-      
-      // Check if the report type has the required capability
-      const capability = blockType.requiresCapability as keyof ReportType;
-      return templateReportType[capability] === true;
-    });
-  }, [templateReportType]);
+    return BLOCK_TYPES;
+  }, []);
 
   // Fetch sample data for live preview
   const { data: sampleData } = useQuery({
@@ -243,29 +230,6 @@ export default function ReportTemplateBuilder() {
     },
   });
 
-  // Update template report type mutation
-  const updateReportTypeMutation = useMutation({
-    mutationFn: async (reportTypeId: string) => {
-      const response = await apiRequest("PATCH", `/api/report-templates/${id}`, {
-        reportTypeId,
-      });
-      return response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/report-templates", id] });
-      toast({
-        title: "Report Type Updated",
-        description: "Template report type has been changed. Block palette updated accordingly.",
-      });
-    },
-    onError: () => {
-      toast({
-        title: "Update Failed",
-        description: "Failed to update report type",
-        variant: "destructive",
-      });
-    },
-  });
 
   // Download test PDF with survey data mutation
   const downloadTestPDFMutation = useMutation({
@@ -366,43 +330,11 @@ export default function ReportTemplateBuilder() {
               <p className="text-sm text-muted-foreground mt-1">{template.description}</p>
             )}
             
-            {/* Report Type Selector */}
-            <div className="mt-3">
-              <label className="text-xs text-muted-foreground mb-2 block">Report Type</label>
-              <Select
-                value={template.reportTypeId || ""}
-                onValueChange={(value) => updateReportTypeMutation.mutate(value)}
-                disabled={updateReportTypeMutation.isPending}
-              >
-                <SelectTrigger className="w-full" data-testid="select-report-type">
-                  <SelectValue placeholder="Select report type..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {reportTypes.map((type) => (
-                    <SelectItem key={type.id} value={type.id} data-testid={`report-type-option-${type.slug}`}>
-                      <div className="flex flex-col">
-                        <span className="font-medium">{type.displayName}</span>
-                        {type.description && (
-                          <span className="text-xs text-muted-foreground">{type.description}</span>
-                        )}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {!template.reportTypeId && (
-                <p className="text-xs text-amber-600 dark:text-amber-500 mt-1">
-                  ⚠️ No report type selected. Please select one to filter available blocks.
-                </p>
-              )}
-              {templateReportType && (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {templateReportType.usesScoring && <Badge variant="outline" className="text-xs">Scoring</Badge>}
-                  {templateReportType.requiresContacts && <Badge variant="outline" className="text-xs">Contacts</Badge>}
-                  {templateReportType.hasPhotoGallery && <Badge variant="outline" className="text-xs">Photos</Badge>}
-                  {templateReportType.requiresAIAnalysis && <Badge variant="outline" className="text-xs">AI</Badge>}
-                </div>
-              )}
+            {/* PDF Template is agnostic - Report Type is set at Client level */}
+            <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-md border border-blue-200 dark:border-blue-800">
+              <p className="text-xs text-blue-700 dark:text-blue-300">
+                ℹ️ This PDF template is a wrapper for layout and contacts only. Content formatting is determined by the Report Type selected at the Client level.
+              </p>
             </div>
           </div>
 
@@ -412,10 +344,7 @@ export default function ReportTemplateBuilder() {
           <div>
             <h3 className="text-sm font-semibold mb-4">{t("reportTemplates.builder.blockPalette")}</h3>
             <p className="text-xs text-muted-foreground mb-3">
-              {availableBlocks.length < BLOCK_TYPES.length 
-                ? `${availableBlocks.length} blocks available for ${templateReportType?.displayName || 'this report type'}`
-                : 'Click a block to add it to a zone'
-              }
+              Click a block to add it to a zone
             </p>
             <div className="space-y-2">
               {availableBlocks.map((blockType) => {

@@ -25,9 +25,19 @@ export interface ViolationAnalysisResult {
 export async function analyzeSafetyPhoto(
   imageBase64: string,
   subsectionName?: string,
-  language: 'nl' | 'fr' = 'nl'
+  language: 'nl' | 'fr' = 'nl',
+  aiDomainId?: string
 ): Promise<ViolationAnalysisResult> {
   try {
+    // Fetch AI domain configuration if provided
+    let aiDomain;
+    if (aiDomainId) {
+      aiDomain = await storage.getAiDomain(aiDomainId);
+      if (!aiDomain) {
+        console.warn(`[AI VISION] AI domain not found: ${aiDomainId}, using default configuration`);
+      }
+    }
+
     // Fetch AI training examples to teach the AI
     const trainingExamples = await storage.getAiTraining({ 
       language, 
@@ -38,25 +48,36 @@ export async function analyzeSafetyPhoto(
       ? 'Provide all text in Dutch (Nederlands). Use clear, professional safety terminology.'
       : 'Provide all text in French (Français). Use clear, professional safety terminology.';
 
-    const categoryTranslations = language === 'nl' ? {
-      'PPE': 'Persoonlijke Beschermingsmiddelen',
-      'Fall Hazard': 'Valgevaar',
-      'Trench Safety': 'Sleufveiligheid',
-      'Electrical': 'Elektrische Veiligheid',
-      'Housekeeping': 'Orde en Netheid',
-      'Equipment': 'Gereedschap',
-      'Fire Safety': 'Brandveiligheid',
-      'Other': 'Overige'
-    } : {
-      'PPE': 'Équipements de Protection Individuelle',
-      'Fall Hazard': 'Risque de Chute',
-      'Trench Safety': 'Sécurité des Tranchées',
-      'Electrical': 'Sécurité Électrique',
-      'Housekeeping': 'Ordre et Propreté',
-      'Equipment': 'Équipement',
-      'Fire Safety': 'Sécurité Incendie',
-      'Other': 'Autre'
-    };
+    // Use domain categories if available, otherwise use default categories
+    let categoryTranslations;
+    if (aiDomain && aiDomain.categories && Array.isArray(aiDomain.categories) && aiDomain.categories.length > 0) {
+      // Use domain-specific categories
+      categoryTranslations = aiDomain.categories.reduce((acc, cat) => {
+        acc[cat] = cat; // Categories are already translated in the domain
+        return acc;
+      }, {} as Record<string, string>);
+    } else {
+      // Use default categories
+      categoryTranslations = language === 'nl' ? {
+        'PPE': 'Persoonlijke Beschermingsmiddelen',
+        'Fall Hazard': 'Valgevaar',
+        'Trench Safety': 'Sleufveiligheid',
+        'Electrical': 'Elektrische Veiligheid',
+        'Housekeeping': 'Orde en Netheid',
+        'Equipment': 'Gereedschap',
+        'Fire Safety': 'Brandveiligheid',
+        'Other': 'Overige'
+      } : {
+        'PPE': 'Équipements de Protection Individuelle',
+        'Fall Hazard': 'Risque de Chute',
+        'Trench Safety': 'Sécurité des Tranchées',
+        'Electrical': 'Sécurité Électrique',
+        'Housekeeping': 'Ordre et Propreté',
+        'Equipment': 'Équipement',
+        'Fire Safety': 'Sécurité Incendie',
+        'Other': 'Autre'
+      };
+    }
     
     const translatedCategories = Object.values(categoryTranslations).join('" | "');
 
@@ -80,11 +101,11 @@ Use these learned examples as reference points when analyzing the current photo.
 `;
     }
 
-    const prompt = `You are a construction safety inspector AI. Analyze this photo for BOTH safety violations AND good safety practices.
-
-${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
-${learnedExamplesSection}
-Look for:
+    // Build the base prompt using domain-specific configuration or defaults
+    const baseSystemPrompt = aiDomain?.systemPrompt || 
+      'You are a construction safety inspector AI. Analyze this photo for BOTH safety violations AND good safety practices.';
+    
+    const defaultGuidelines = `Look for:
 VIOLATIONS (negative findings):
 - Missing or improper Personal Protective Equipment (PPE): hard hats, safety glasses, gloves, safety boots, high-visibility vests
 - Fall hazards: unguarded edges, missing railings, improper scaffolding
@@ -100,7 +121,15 @@ GOOD PRACTICES (positive findings):
 - Properly reinforced trenches: adequate shoring, safe depth markers
 - Good housekeeping: clean walkways, organized materials, clear access routes
 - Proper equipment use and storage
-- Clear emergency exits and fire safety compliance
+- Clear emergency exits and fire safety compliance`;
+
+    const analysisGuidelines = aiDomain?.analysisGuidelines || defaultGuidelines;
+
+    const prompt = `${baseSystemPrompt}
+
+${subsectionName ? `Context: This photo is for the "${subsectionName}" inspection section.` : ""}
+${learnedExamplesSection}
+${analysisGuidelines}
 
 IMPORTANT: ${languageInstructions}
 

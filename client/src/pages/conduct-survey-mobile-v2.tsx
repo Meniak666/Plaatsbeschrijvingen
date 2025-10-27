@@ -382,8 +382,8 @@ export default function ConductSurveyMobileV2() {
 
   // Fetch template structure if project's client has a template
   const clientTemplateId = projectDetails?.client?.templateId;
-  const { data: templateData } = useQuery<any>({
-    queryKey: ["/api/templates", clientTemplateId, "structure"],
+  const { data: templateData, isLoading: templateLoading } = useQuery<any>({
+    queryKey: [`/api/templates/${clientTemplateId}/with-structure`],
     enabled: !!clientTemplateId,
   });
 

@@ -317,13 +317,22 @@ export function transformSurveyV2DataForReport(surveyData: {
   }
   // If neither field exists, include all contacts (backward compatibility with very old surveys)
   
+  // Add wasPresent flag to contacts for PDF display
   data.contacts = filteredContacts.length > 0
-    ? filteredContacts.map(contact => ({
-        name: contact.name || '',
-        email: contact.email || '',
-        phone: contact.phone || '',
-        role: contact.role || '',
-      }))
+    ? filteredContacts.map(contact => {
+        // Check if this contact was marked as present
+        const wasPresent = survey?.contactsPresent?.some((cp: any) => 
+          cp.contactId === contact.id && cp.wasPresent
+        ) || false;
+        
+        return {
+          name: contact.name || '',
+          email: contact.email || '',
+          phone: contact.phone || '',
+          role: contact.role || '',
+          wasPresent,
+        };
+      })
     : [];
   
   // Also add first contact as primary contact if exists

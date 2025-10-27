@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, Settings, Sparkles, CheckSquare, ArrowLeft } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, Settings, Sparkles, CheckSquare, ArrowLeft, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -95,7 +95,41 @@ function AddContactDialog({ projectId, onContactAdded }: { projectId: string; on
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
+  const [duplicates, setDuplicates] = useState<any[]>([]);
   const { toast } = useToast();
+
+  // Check for duplicates as user types
+  useEffect(() => {
+    const hasName = name && name.trim().length >= 3;
+    const hasEmail = email && email.trim().length > 0;
+    const hasPhone = phone && phone.trim().length > 0;
+
+    if (!hasName && !hasEmail && !hasPhone) {
+      setDuplicates([]);
+      return;
+    }
+
+    const timeoutId = setTimeout(async () => {
+      setCheckingDuplicates(true);
+      try {
+        const response = await apiRequest("POST", "/api/contacts/check-duplicates", {
+          name: hasName ? name.trim() : undefined,
+          email: hasEmail ? email.trim() : undefined,
+          phone: hasPhone ? phone.trim() : undefined,
+        });
+        const matches = await response.json();
+        setDuplicates(matches);
+      } catch (error) {
+        console.error("Failed to check duplicates:", error);
+        setDuplicates([]);
+      } finally {
+        setCheckingDuplicates(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [name, email, phone]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,6 +138,16 @@ function AddContactDialog({ projectId, onContactAdded }: { projectId: string; on
       toast({
         title: "Error",
         description: "Name is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check for email duplicates
+    if (duplicates.some(d => d.matchType === 'email')) {
+      toast({
+        title: "Duplicate email detected",
+        description: "A contact with this email already exists",
         variant: "destructive",
       });
       return;
@@ -129,6 +173,7 @@ function AddContactDialog({ projectId, onContactAdded }: { projectId: string; on
       setRole("");
       setEmail("");
       setPhone("");
+      setDuplicates([]);
       setOpen(false);
       
       // Notify parent to refresh contacts
@@ -199,6 +244,36 @@ function AddContactDialog({ projectId, onContactAdded }: { projectId: string; on
               data-testid="input-contact-phone"
             />
           </div>
+          
+          {/* Duplicate warning */}
+          {(checkingDuplicates || duplicates.length > 0) && (
+            <div className="border border-amber-500 bg-amber-50 dark:bg-amber-950/20 rounded-md p-3">
+              <div className="flex items-center gap-2 mb-2">
+                <AlertCircle className="h-4 w-4 text-amber-600" />
+                <span className="font-medium text-sm">
+                  {checkingDuplicates 
+                    ? "Checking for duplicates..." 
+                    : `${duplicates.length} Similar Contact${duplicates.length > 1 ? 's' : ''} Found`}
+                </span>
+              </div>
+              {duplicates.length > 0 && (
+                <div className="space-y-2">
+                  {duplicates.map((match: any, idx: number) => (
+                    <div key={idx} className="text-xs bg-white dark:bg-gray-900 rounded p-2 border">
+                      <div className="font-medium">{match.contact.name}</div>
+                      <div className="text-muted-foreground">{match.contact.email}</div>
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded bg-destructive/20 text-destructive text-xs">
+                        {match.matchType === 'email' && 'Same Email'}
+                        {match.matchType === 'phone' && 'Same Phone'}
+                        {match.matchType === 'name' && `${match.similarity}% match`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          
           <div className="flex gap-2 justify-end">
             <Button
               type="button"

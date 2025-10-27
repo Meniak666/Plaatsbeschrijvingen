@@ -149,6 +149,16 @@ function generateReportHTML(report: GeneratedReport): string {
           const showEmail = settings.showEmail !== false;
           const showPhone = settings.showPhone !== false;
           
+          // Green check symbol (✓) for present contacts
+          const presenceIndicator = contact.wasPresent 
+            ? `<span style="color: #22c55e; font-weight: bold; margin-right: 0.25rem;">✓</span>` 
+            : '';
+          
+          // Presence text in Dutch or French
+          const presenceText = contact.wasPresent 
+            ? (surveyLanguage === 'fr' ? 'Présent' : 'Aanwezig')
+            : '';
+          
           if (isCompactLayout) {
             // Compact layout: truly compact with all info on same line, no boxes, no labels
             const parts = [];
@@ -158,14 +168,17 @@ function generateReportHTML(report: GeneratedReport): string {
             if (showPhone && contact.phone) parts.push(contact.phone);
             
             return `
-              <div style="margin-bottom: 0.5rem; font-size: 12px;">
-                ${parts.join(' - ')}
+              <div style="margin-bottom: 0.5rem; font-size: 12px; display: flex; align-items: center;">
+                ${presenceIndicator}
+                <span>${parts.join(' - ')}</span>
+                ${contact.wasPresent ? `<span style="color: #22c55e; margin-left: 0.5rem; font-weight: 500;">${presenceText}</span>` : ''}
               </div>
             `;
           } else {
             // Default stacked layout
             return `
-              <div style="margin-bottom: 1rem; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px;">
+              <div style="margin-bottom: 1rem; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px; position: relative;">
+                ${contact.wasPresent ? `<div style="position: absolute; top: 0.5rem; right: 0.75rem; color: #22c55e; font-weight: 500; font-size: 12px;">${presenceIndicator}${presenceText}</div>` : ''}
                 ${showName && contact.name ? `<div style="font-weight: bold; margin-bottom: 0.25rem;">${contact.name}</div>` : ''}
                 ${showRole && contact.role ? `<div style="font-size: 12px; color: #666; margin-bottom: 0.25rem;">${contact.role}</div>` : ''}
                 ${showEmail && contact.email ? `<div style="font-size: 12px;">Email: ${contact.email}</div>` : ''}

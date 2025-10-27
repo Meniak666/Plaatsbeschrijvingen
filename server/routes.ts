@@ -1748,6 +1748,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     projectId: z.string(),
     clientId: z.string().optional(),
     aiLanguage: z.enum(['nl', 'fr', 'both']).default('nl'),
+    surveyMode: z.enum(['ai-only', 'ai-template', 'manual-template']).optional().default('ai-only'),
+    templateId: z.string().optional(),
+    status: z.enum(['in-progress', 'completed']).optional().default('completed'),
     globalPhotoUrl: z.string().optional(),
     contractorPhotoUrl: z.string().optional(),
     aiIntroText: z.object({ nl: z.string(), fr: z.string() }).nullable().optional(),
@@ -1801,7 +1804,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
       
-      if (!client.defaultReportTemplateId) {
+      // Only require report template for completed surveys (not for in-progress template surveys)
+      const requiresReportTemplate = surveyData.status === 'completed' || !surveyData.status;
+      
+      if (requiresReportTemplate && !client.defaultReportTemplateId) {
         return res.status(400).json({ 
           error: "Client does not have a default report template configured",
           clientId: client.id,
@@ -1810,15 +1816,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Verify the client's default report template exists
-      const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId);
-      if (!reportTemplate) {
-        return res.status(400).json({ 
-          error: "Client's default report template no longer exists",
-          clientId: client.id,
-          templateId: client.defaultReportTemplateId,
-          hint: "Please assign a valid report template to this client"
-        });
+      // Verify the client's default report template exists (only if required)
+      if (requiresReportTemplate) {
+        const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId!);
+        if (!reportTemplate) {
+          return res.status(400).json({ 
+            error: "Client's default report template no longer exists",
+            clientId: client.id,
+            templateId: client.defaultReportTemplateId,
+            hint: "Please assign a valid report template to this client"
+          });
+        }
       }
       
       // Get current user or default
@@ -1831,6 +1839,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         conductedBy,
         date: new Date(),
         aiLanguage: surveyData.aiLanguage,
+        surveyMode: surveyData.surveyMode || 'ai-only',
+        templateId: surveyData.templateId || null,
         globalPhotoUrl: surveyData.globalPhotoUrl || null,
         contractorPhotoUrl: surveyData.contractorPhotoUrl || null,
         aiIntroText: surveyData.aiIntroText || null,
@@ -1840,7 +1850,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         selectedContactIds: surveyData.selectedContactIds || null,
         contactsPresent: surveyData.contactsPresent || null,
         notes: surveyData.notes || null,
-        status: 'completed',
+        status: surveyData.status || 'completed',
       });
       
       console.log("[SURVEYS V2] Created survey:", survey.id);

@@ -519,7 +519,7 @@ export default function ConductTemplateSurvey() {
               <img
                 src={globalPhoto.url}
                 alt="Global overview"
-                className="w-full max-h-96 object-contain rounded-lg border"
+                className="w-full max-h-64 object-contain rounded-lg border"
                 data-testid="img-global-photo"
               />
               <Button
@@ -756,7 +756,7 @@ export default function ConductTemplateSurvey() {
                                 <img
                                   src={url}
                                   alt={`Photo ${index + 1}`}
-                                  className="w-full h-32 object-cover rounded-lg border"
+                                  className="w-full h-40 object-cover rounded-lg border"
                                 />
                                 <Button
                                   variant="destructive"

@@ -1129,7 +1129,7 @@ export default function ConductSurveyMobileV2() {
           selectedContactIds,
           contactsPresent,
           timestamp: Date.now(),
-          synced: false,
+          synced: true, // Mark as synced - this is just a work-in-progress draft, not a failed submission
           // AI+Template mode data
           surveyMode: surveyMode || undefined,
           templateId: templateData?.template?.id,

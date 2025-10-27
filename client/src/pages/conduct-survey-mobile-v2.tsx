@@ -566,16 +566,19 @@ function AITemplateMapping({
   sitePhotos,
   templateData,
   aiLanguage,
+  mappings,
+  setMappings,
   onSubmit,
   isSubmitting,
 }: {
   sitePhotos: PhotoData[];
   templateData: any;
   aiLanguage: 'nl' | 'fr' | 'both';
+  mappings: Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>;
+  setMappings: React.Dispatch<React.SetStateAction<Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>>>;
   onSubmit: (mappings: Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>) => void;
   isSubmitting: boolean;
 }) {
-  const [mappings, setMappings] = useState<Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string; }>>([]);
   
   // Collect all violations from all photos
   const allViolations = sitePhotos.flatMap((photo) =>
@@ -870,6 +873,15 @@ export default function ConductSurveyMobileV2() {
   const [expandedSubjects, setExpandedSubjects] = useState<string[]>([]);
   const [expandedSubsections, setExpandedSubsections] = useState<string[]>([]);
   
+  // AI+Template Mode: track violation-to-template mappings
+  const [aiTemplateMappings, setAiTemplateMappings] = useState<Array<{
+    violationId: string;
+    photoId: string;
+    originalIdx: number;
+    textId: string;
+    violationText: string;
+  }>>([]);
+  
   // Learning system: track thumbs-up counts for auto-selection
   const [hazardLearning, setHazardLearning] = useState<Record<string, number>>(() => {
     const stored = localStorage.getItem('hazard_learning');
@@ -1054,6 +1066,14 @@ export default function ConductSurveyMobileV2() {
           }));
         }
         
+        // Restore AI+Template mode data
+        if (draft.surveyMode) {
+          setSurveyMode(draft.surveyMode);
+        }
+        if (draft.templateMappings) {
+          setAiTemplateMappings(draft.templateMappings);
+        }
+        
         // Restore site photos
         const restoredPhotos: PhotoData[] = [];
         for (const photoId of draft.sitePhotoIds) {
@@ -1110,6 +1130,10 @@ export default function ConductSurveyMobileV2() {
           contactsPresent,
           timestamp: Date.now(),
           synced: false,
+          // AI+Template mode data
+          surveyMode: surveyMode || undefined,
+          templateId: templateData?.template?.id,
+          templateMappings: aiTemplateMappings.length > 0 ? aiTemplateMappings : undefined,
         };
         await saveSurveyDraftV2(surveyDraft);
         
@@ -1166,7 +1190,7 @@ export default function ConductSurveyMobileV2() {
     }, 1000);
     
     return () => clearTimeout(timeoutId);
-  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds, contactsPresent]);
+  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds, contactsPresent, surveyMode, aiTemplateMappings, templateData?.template?.id]);
 
   // Auto-select project from URL
   useEffect(() => {
@@ -3224,6 +3248,8 @@ export default function ConductSurveyMobileV2() {
             sitePhotos={sitePhotos}
             templateData={templateData}
             aiLanguage={aiLanguage}
+            mappings={aiTemplateMappings}
+            setMappings={setAiTemplateMappings}
             onSubmit={handleSubmitAITemplate}
             isSubmitting={false}
           />

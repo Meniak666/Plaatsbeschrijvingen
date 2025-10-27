@@ -36,10 +36,25 @@ interface SafetyProDB extends DBSchema {
         globalPhotoId: string | null;
         contractorPhotoId: string | null;
         aiIntroText: { nl: string; fr: string } | null;
+        noActivity?: boolean;
       };
       sitePhotoIds: string[];
+      selectedContactIds?: string[];
+      contactsPresent?: {contactId: string; wasPresent: boolean}[];
       timestamp: number;
       synced: boolean;
+      syncError?: string | null;
+      lastSyncAttempt?: number | null;
+      syncAttempts?: number;
+      surveyMode?: 'pure-ai' | 'ai-template' | 'manual-template';
+      templateId?: string;
+      templateMappings?: Array<{
+        violationId: string;
+        photoId: string;
+        originalIdx: number;
+        textId: string;
+        violationText: string;
+      }>;
     };
   };
   photos: {
@@ -233,6 +248,16 @@ export interface OfflineSurveyV2 {
   syncError?: string | null; // Error message from last sync attempt
   lastSyncAttempt?: number | null; // Timestamp of last sync attempt
   syncAttempts?: number; // Number of sync attempts
+  // AI+Template mode specific data
+  surveyMode?: 'pure-ai' | 'ai-template' | 'manual-template';
+  templateId?: string;
+  templateMappings?: Array<{
+    violationId: string;
+    photoId: string;
+    originalIdx: number;
+    textId: string;
+    violationText: string;
+  }>;
 }
 
 export interface OfflinePhotoV2 {

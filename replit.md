@@ -21,10 +21,10 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Hierarchical Survey Templates:** Three-level structure (Subjects → Subsections → Selectable Texts) with weighted scoring.
 - **Survey Execution:** Projects link to surveys; templates auto-select from client or are manually chosen. Supports text selection, photo uploads, and custom notes.
 - **Automated Scoring:** Weighted scoring based on selected texts; scoring configuration is client-specific.
-- **Document Generation:** Customizable templates for reports, emails, and PDFs with dynamic placeholders. A block-based visual report template builder with split-screen live preview is implemented for PDF report generation.
+- **Document Generation:** Customizable templates for reports, emails, and PDFs with dynamic placeholders. A block-based visual report template builder with split-screen live preview is implemented for PDF report generation. PDF reports display contacts marked as present with green check (✓) and localized text ("Aanwezig" Dutch / "Présent" French) in both compact and default layouts.
 - **Email Integration:** Transactional email system for user invitations, password resets, and notifications via Resend.
 - **User Management:** Role-based permissions, email invitations with secure setup links, and user account management.
-- **Contact Management:** CRUD operations with CSV import and real-time duplicate detection.
+- **Contact Management:** CRUD operations with CSV import, real-time duplicate detection, and inline contact creation with amber warning UI for duplicates. Duplicate detection uses 500ms debounced API calls with immediate visual feedback. Email duplicates are blocked at both client and server levels with user-friendly error messages.
 - **Client Management:** CRUD with optional survey template and scoring configuration assignment.
 - **Project Management:** Organization of surveys by project locations; projects inherit client survey templates. Includes VGP (Veiligheids- en Gezondheidsplan) scheduling.
 - **Automated Scheduling:** Projects with "weekly" or "fixed" schedule types automatically generate surveys.
@@ -40,7 +40,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Authentication:** Secure login/logout with "Remember Me" functionality (extends session from 24 hours to 30 days), password reset via email, new user password setup via email, session management, route protection.
 - **Client Management:** CRUD operations.
 - **Project Management:** Creation, tracking, and association with clients and templates.
-- **Contact Management:** CRUD with CSV import and duplicate detection.
+- **Contact Management:** CRUD with CSV import, real-time duplicate detection, inline creation from Projects page and PWA survey with amber-bordered warning cards for duplicates.
 - **Survey Template Builder:** Accordion-based UI for creating hierarchical templates.
 - **Survey Execution:** Project-based with template fallback logic and real-time validation.
 - **Document Generation:** Creation of various document types from templates, including dynamic PDF reports.

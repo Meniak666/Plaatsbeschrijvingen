@@ -2123,6 +2123,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Save template-based survey subsection responses
+  app.post("/api/surveys-v2/:surveyId/template-responses", async (req, res) => {
+    try {
+      const surveyId = req.params.surveyId;
+      
+      // Verify survey exists and is template-based
+      const survey = await storage.getSurveyV2(surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      if (survey.surveyMode === "ai-only") {
+        return res.status(400).json({ error: "Cannot save template responses for AI-only surveys" });
+      }
+      
+      // Validate request body - expect array of subsection responses
+      const responsesSchema = z.array(
+        z.object({
+          subsectionId: z.string(),
+          selectedTextIds: z.array(z.string()).optional(),
+          notes: z.string().optional(),
+          photoUrls: z.array(z.string()).optional(),
+          status: z.string().optional(),
+          aiSuggestions: z.any().optional(),
+          customViolations: z.array(z.string()).optional(),
+        })
+      );
+      
+      const responses = responsesSchema.parse(req.body);
+      
+      // Save each response (upsert: update if exists, create if not)
+      const savedResponses = [];
+      
+      for (const response of responses) {
+        // Check if response already exists for this subsection
+        const existingResponses = await storage.getSurveySubsectionResponses(surveyId);
+        const existing = existingResponses.find(r => r.subsectionId === response.subsectionId);
+        
+        let saved;
+        if (existing) {
+          // Update existing response
+          saved = await storage.updateSurveySubsectionResponse(existing.id, response);
+        } else {
+          // Create new response
+          saved = await storage.createSurveySubsectionResponse({
+            surveyId,
+            ...response,
+          });
+        }
+        
+        if (saved) {
+          savedResponses.push(saved);
+        }
+      }
+      
+      res.status(200).json(savedResponses);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error saving template responses:", error);
+      res.status(500).json({ error: "Failed to save template responses" });
+    }
+  });
+
+  // Get template subsection responses for a survey
+  app.get("/api/surveys-v2/:surveyId/template-responses", async (req, res) => {
+    try {
+      const surveyId = req.params.surveyId;
+      
+      // Verify survey exists
+      const survey = await storage.getSurveyV2(surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      const responses = await storage.getSurveySubsectionResponses(surveyId);
+      res.json(responses);
+    } catch (error) {
+      console.error("Error fetching template responses:", error);
+      res.status(500).json({ error: "Failed to fetch template responses" });
+    }
+  });
+
   // AI Vision Analysis for Overview Photos (Global + Contractor)
   app.post("/api/ai/analyze-overview", async (req, res) => {
     try {

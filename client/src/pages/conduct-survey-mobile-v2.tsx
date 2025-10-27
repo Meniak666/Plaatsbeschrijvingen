@@ -113,12 +113,11 @@ function AddContactDialog({ projectId, onContactAdded }: { projectId: string; on
     const timeoutId = setTimeout(async () => {
       setCheckingDuplicates(true);
       try {
-        const response = await apiRequest("POST", "/api/contacts/check-duplicates", {
+        const matches = await apiRequest("POST", "/api/contacts/check-duplicates", {
           name: hasName ? name.trim() : undefined,
           email: hasEmail ? email.trim() : undefined,
           phone: hasPhone ? phone.trim() : undefined,
         });
-        const matches = await response.json();
         setDuplicates(matches);
       } catch (error) {
         console.error("Failed to check duplicates:", error);

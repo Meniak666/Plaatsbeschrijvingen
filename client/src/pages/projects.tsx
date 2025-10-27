@@ -1031,12 +1031,11 @@ function ProjectActionDialogs({
     const timeoutId = setTimeout(async () => {
       setCheckingDuplicates(true);
       try {
-        const response = await apiRequest("POST", "/api/contacts/check-duplicates", {
+        const matches = await apiRequest("POST", "/api/contacts/check-duplicates", {
           name: hasName ? name.trim() : undefined,
           email: hasEmail ? email.trim() : undefined,
           phone: hasPhone ? phone.trim() : undefined,
         });
-        const matches = await response.json();
         setDuplicates(matches);
       } catch (error) {
         console.error("Failed to check duplicates:", error);
@@ -1051,8 +1050,7 @@ function ProjectActionDialogs({
 
   const createContactMutation = useMutation({
     mutationFn: async (data: InsertContact) => {
-      const response = await apiRequest("POST", "/api/contacts", data);
-      return response.json();
+      return await apiRequest("POST", "/api/contacts", data);
     },
     onSuccess: (newContact) => {
       queryClient.invalidateQueries({ queryKey: ['/api/contacts'] });

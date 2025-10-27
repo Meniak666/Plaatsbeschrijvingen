@@ -26,7 +26,9 @@ import {
   resetSyncErrorV2,
   getUnsyncedSurveysV2,
   OfflineSurveyV2,
-  OfflinePhotoV2
+  OfflinePhotoV2,
+  cacheTemplate,
+  getCachedTemplate
 } from "@/lib/offline-storage";
 import { SyncStatusDialog } from "@/components/SyncStatusDialog";
 
@@ -559,6 +561,179 @@ function ManualTemplateContent({
   );
 }
 
+// AI+Template Mapping Component
+function AITemplateMapping({
+  sitePhotos,
+  templateData,
+  aiLanguage,
+  onSubmit,
+  isSubmitting,
+}: {
+  sitePhotos: PhotoData[];
+  templateData: any;
+  aiLanguage: 'nl' | 'fr' | 'both';
+  onSubmit: (mappings: Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>) => void;
+  isSubmitting: boolean;
+}) {
+  const [mappings, setMappings] = useState<Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string; }>>([]);
+  
+  // Collect all violations from all photos
+  const allViolations = sitePhotos.flatMap((photo) =>
+    photo.aiViolations
+      .map((violation, originalIdx) => {
+        if (!photo.selectedViolationIndices.includes(originalIdx)) return null;
+        return {
+          id: `${photo.id}-${originalIdx}`,
+          photoId: photo.id,
+          originalIdx, // Track the original index for reconciliation
+          category: typeof violation.category === 'string' ? violation.category : violation.category.nl,
+          description: typeof violation.description === 'string' ? violation.description : violation.description.nl,
+          severity: violation.severity,
+          isPositive: violation.isPositive,
+        };
+      })
+      .filter((v): v is NonNullable<typeof v> => v !== null)
+  );
+  
+  // Flatten template structure into selectable options
+  const templateOptions: Array<{ value: string; label: string; subjectName: string; subsectionName: string }> = [];
+  
+  if (templateData?.subjects) {
+    templateData.subjects.forEach((subject: any) => {
+      subject.subsections?.forEach((subsection: any) => {
+        subsection.texts?.forEach((text: any) => {
+          templateOptions.push({
+            value: text.id,
+            label: text.text,
+            subjectName: subject.name,
+            subsectionName: subsection.name,
+          });
+        });
+      });
+    });
+  }
+  
+  const handleMapping = (violationId: string, photoId: string, originalIdx: number, textId: string, violationText: string) => {
+    setMappings((prev) => {
+      const existing = prev.find((m) => m.violationId === violationId);
+      if (existing) {
+        // Update existing mapping
+        return prev.map((m) => (m.violationId === violationId ? { ...m, textId, violationText } : m));
+      } else {
+        // Add new mapping
+        return [...prev, { violationId, photoId, originalIdx, textId, violationText }];
+      }
+    });
+  };
+  
+  const handleRemoveMapping = (violationId: string) => {
+    setMappings((prev) => prev.filter((m) => m.violationId !== violationId));
+  };
+  
+  const handleSubmit = () => {
+    onSubmit(mappings);
+  };
+  
+  return (
+    <div className="space-y-4 pb-24">
+      <Card>
+        <CardHeader>
+          <CardTitle>Map AI Findings to Template</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Link each AI-detected finding to a template category. Unmapped findings will be saved as custom violations.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {allViolations.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-8">
+              No AI findings detected. You can still submit the survey.
+            </p>
+          ) : (
+            allViolations.map((violation) => {
+              const mapping = mappings.find((m) => m.violationId === violation.id);
+              
+              return (
+                <div key={violation.id} className="space-y-3 border-b pb-4 last:border-0">
+                  {/* Violation Details */}
+                  <div className="space-y-1">
+                    <div className="flex items-start gap-2">
+                      <Badge variant={violation.isPositive ? "default" : "destructive"} className="mt-0.5">
+                        {violation.isPositive ? "Good Practice" : violation.severity}
+                      </Badge>
+                      <div className="flex-1">
+                        <p className="font-medium text-sm">{violation.category}</p>
+                        <p className="text-sm text-muted-foreground">{violation.description}</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Mapping Selection */}
+                  {mapping ? (
+                    <div className="bg-accent/20 rounded p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          <p className="text-xs text-muted-foreground">Mapped to:</p>
+                          <p className="text-sm font-medium">
+                            {templateOptions.find((opt) => opt.value === mapping.textId)?.label}
+                          </p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveMapping(violation.id)}
+                          data-testid={`button-remove-mapping-${violation.id}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <Select
+                      onValueChange={(textId) =>
+                        handleMapping(violation.id, violation.photoId, violation.originalIdx, textId, violation.description)
+                      }
+                    >
+                      <SelectTrigger className="w-full" data-testid={`select-template-${violation.id}`}>
+                        <SelectValue placeholder="Select template category..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {templateOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            <div className="flex flex-col items-start">
+                              <span className="text-xs text-muted-foreground">
+                                {option.subjectName} › {option.subsectionName}
+                              </span>
+                              <span className="text-sm">{option.label}</span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </CardContent>
+      </Card>
+      
+      {/* Submit Button */}
+      <div className="fixed bottom-0 left-0 right-0 bg-background border-t p-4">
+        <Button
+          onClick={handleSubmit}
+          disabled={isSubmitting}
+          className="w-full"
+          size="lg"
+          data-testid="button-submit-ai-template"
+        >
+          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Submit Survey ({mappings.length} mapped, {allViolations.length - mappings.length} unmapped)
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function ConductSurveyMobileV2() {
   const { toast } = useToast();
   const [location, navigate] = useLocation();
@@ -732,6 +907,37 @@ export default function ConductSurveyMobileV2() {
   const { data: templateData, isLoading: templateLoading } = useQuery<any>({
     queryKey: [`/api/templates/${clientTemplateId}/with-structure`],
     enabled: !!clientTemplateId,
+    queryFn: async () => {
+      // Try to fetch from API first
+      try {
+        const response = await fetch(`/api/templates/${clientTemplateId}/with-structure`, {
+          credentials: 'include',
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          // Cache the template for offline use
+          await cacheTemplate(data);
+          console.log('[OFFLINE] Template cached for offline use');
+          return data;
+        }
+        
+        throw new Error('Failed to fetch template');
+      } catch (error) {
+        console.log('[OFFLINE] Failed to fetch template, trying cache:', error);
+        // If fetch fails, try to get from cache
+        const cached = await getCachedTemplate(clientTemplateId);
+        if (cached) {
+          console.log('[OFFLINE] Using cached template');
+          return {
+            template: cached.template,
+            subjects: cached.subjects,
+          };
+        }
+        
+        throw error;
+      }
+    },
   });
 
   const { data: contactsResponse } = useQuery<{ data: Contact[], total: number }>({
@@ -1534,6 +1740,154 @@ export default function ConductSurveyMobileV2() {
       const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
       const unsyncedSurveys = await getUnsyncedSurveysV2();
       setPendingOfflineSurveys(unsyncedSurveys.length);
+    }
+  }
+
+  // AI+Template Submission Handler
+  async function handleSubmitAITemplate(mappings: Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>) {
+    if (!selectedProject || !templateData?.template?.id) return;
+    
+    try {
+      toast({
+        title: "Submitting Survey",
+        description: "Uploading photos and creating survey...",
+      });
+      
+      // Upload photos (same as Pure AI)
+      let globalPhotoUrl: string | undefined;
+      let contractorPhotoUrl: string | undefined;
+      const sitePhotoUrls: string[] = [];
+      
+      const ensureBlob = async (photo: PhotoData): Promise<Blob> => {
+        if (photo.blob && photo.blob instanceof Blob) {
+          return photo.blob;
+        }
+        if (photo.url) {
+          return await (await fetch(photo.url)).blob();
+        }
+        throw new Error("Photo has no blob or dataUrl");
+      };
+      
+      // Upload overview photos
+      if (overview.globalPhoto) {
+        const blob = await ensureBlob(overview.globalPhoto);
+        const formData = new FormData();
+        formData.append('file', blob, `global-${Date.now()}.jpg`);
+        const response = await apiRequest('POST', '/api/upload', formData);
+        const result = await response.json();
+        globalPhotoUrl = result.url;
+      }
+      
+      if (overview.contractorPhoto) {
+        const blob = await ensureBlob(overview.contractorPhoto);
+        const formData = new FormData();
+        formData.append('file', blob, `contractor-${Date.now()}.jpg`);
+        const response = await apiRequest('POST', '/api/upload', formData);
+        const result = await response.json();
+        contractorPhotoUrl = result.url;
+      }
+      
+      if (!globalPhotoUrl) {
+        throw new Error("Failed to upload global photo");
+      }
+      
+      // Upload site photos
+      for (let i = 0; i < sitePhotos.length; i++) {
+        const photo = sitePhotos[i];
+        const blob = await ensureBlob(photo);
+        const formData = new FormData();
+        formData.append('file', blob, `site-${i + 1}-${Date.now()}.jpg`);
+        const response = await apiRequest('POST', '/api/upload', formData);
+        const result = await response.json();
+        sitePhotoUrls.push(result.url);
+      }
+      
+      // Prepare site photos data with AI predictions
+      const sitePhotosData = sitePhotos.map((photo, photoIndex) => ({
+        photoUrl: sitePhotoUrls[photoIndex],
+        aiPrediction: photo.aiViolations.map((v) => ({
+          category: v.category,
+          description: v.description,
+          isPositive: v.isPositive || false,
+          severity: v.severity,
+          confidence: v.confidence || 0.8,
+        })),
+        selectedIndices: photo.selectedViolationIndices,
+        customViolations: photo.customViolations,
+      }));
+      
+      // Get client ID from project
+      const project = projects?.find(p => p.id === selectedProject);
+      
+      // Create survey with AI+Template mode
+      const surveyResponse = await apiRequest('POST', '/api/surveys-v2', {
+        projectId: selectedProject,
+        clientId: project?.clientId,
+        aiLanguage,
+        surveyMode: 'ai-template',
+        templateId: templateData.template.id,
+        selectedContactIds,
+        globalPhotoUrl,
+        contractorPhotoUrl,
+        sitePhotos: sitePhotosData,
+        streetAddress: overview.streetAddress,
+        noActivity: overview.noActivity,
+        status: 'completed',
+        notes: '',
+      });
+      
+      const createdSurvey = await surveyResponse.json();
+      
+      // Save template mappings if any
+      if (mappings.length > 0) {
+        // Group mappings by subsection
+        const subsectionMap = new Map<string, string[]>();
+        
+        // Find which subsection each textId belongs to
+        templateData.subjects.forEach((subject: any) => {
+          subject.subsections?.forEach((subsection: any) => {
+            subsection.texts?.forEach((text: any) => {
+              const mapping = mappings.find((m) => m.textId === text.id);
+              if (mapping) {
+                const existing = subsectionMap.get(subsection.id) || [];
+                if (!existing.includes(text.id)) {
+                  subsectionMap.set(subsection.id, [...existing, text.id]);
+                }
+              }
+            });
+          });
+        });
+        
+        // Save each subsection's template responses
+        for (const [subsectionId, selectedTextIds] of Array.from(subsectionMap.entries())) {
+          await apiRequest('POST', `/api/surveys-v2/${createdSurvey.id}/template-responses`, {
+            subsectionId,
+            selectedTextIds,
+          });
+        }
+      }
+      
+      // Clean up
+      await markSurveyAsSyncedV2(surveyId);
+      await deleteSurveyDraftV2(surveyId);
+      localStorage.setItem('hazard_learning', JSON.stringify(hazardLearning));
+      
+      toast({
+        title: "Survey Submitted!",
+        description: `Successfully uploaded ${2 + sitePhotoUrls.length} photos with ${mappings.length} template mappings`,
+      });
+      
+      setTimeout(() => {
+        window.location.href = '/schedule';
+      }, 1500);
+    } catch (error: any) {
+      console.error("AI+Template submission error:", error);
+      
+      toast({
+        title: "Submission Failed",
+        description: error.message || "Failed to submit survey",
+        variant: "destructive",
+      });
     }
   }
 
@@ -2864,8 +3218,17 @@ export default function ConductSurveyMobileV2() {
               )}
             </CardContent>
           </Card>
+        ) : surveyMode === 'ai-template' ? (
+          /* PAGE 4: AI+TEMPLATE MAPPING */
+          <AITemplateMapping
+            sitePhotos={sitePhotos}
+            templateData={templateData}
+            aiLanguage={aiLanguage}
+            onSubmit={handleSubmitAITemplate}
+            isSubmitting={false}
+          />
         ) : (
-          /* PAGE 4: SUMMARY */
+          /* PAGE 4: SUMMARY (Pure AI Mode) */
           <Card>
             <CardHeader>
               <CardTitle>Survey Summary</CardTitle>
@@ -3014,11 +3377,11 @@ export default function ConductSurveyMobileV2() {
           )}
           {currentPage === 2 && (
             <Button onClick={() => setCurrentPage(3)} className="flex-1" data-testid="button-next-page3">
-              Review Summary
+              {surveyMode === 'ai-template' ? 'Map to Template' : 'Review Summary'}
               <ChevronRight className="h-4 w-4 ml-2" />
             </Button>
           )}
-          {currentPage === 3 && (
+          {currentPage === 3 && surveyMode !== 'ai-template' && (
             <Button onClick={handleSubmitSurvey} className="flex-1" data-testid="button-submit-survey">
               <Check className="h-4 w-4 mr-2" />
               Submit Survey

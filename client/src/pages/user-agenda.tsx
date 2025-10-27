@@ -26,6 +26,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -66,6 +69,8 @@ export default function UserAgenda() {
   const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set()); // Track expanded date sections
   const [showMobileSurveyDialog, setShowMobileSurveyDialog] = useState(false);
   const [selectedSurvey, setSelectedSurvey] = useState<ScheduledSurveyWithRelations | null>(null);
+  const [surveyMode, setSurveyMode] = useState<"ai-only" | "manual-template">("ai-only");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
 
   const unassignSurveyMutation = useMutation({
     mutationFn: (id: string) =>
@@ -89,6 +94,10 @@ export default function UserAgenda() {
 
   const { data: allSurveys = [], isLoading } = useQuery<ScheduledSurveyWithRelations[]>({
     queryKey: ["/api/scheduled-surveys"],
+  });
+
+  const { data: templates = [] } = useQuery<SurveyTemplate[]>({
+    queryKey: ["/api/templates"],
   });
 
   // Filter surveys assigned to this user
@@ -282,12 +291,55 @@ export default function UserAgenda() {
     if (editMode) return;
     
     setSelectedSurvey(survey);
+    // Default to template from client or scheduled survey if available, otherwise AI-only
+    const defaultTemplateId = survey.client?.templateId || survey.templateId || "";
+    setSelectedTemplateId(defaultTemplateId);
+    // Default mode based on whether template is available
+    setSurveyMode(defaultTemplateId ? "manual-template" : "ai-only");
     setShowMobileSurveyDialog(true);
   };
 
-  const handleOpenMobileSurvey = () => {
-    if (selectedSurvey?.project?.id) {
-      setLocation(`/surveys/mobile?projectId=${selectedSurvey.project.id}`);
+  const handleOpenMobileSurvey = async () => {
+    if (!selectedSurvey) return;
+
+    if (surveyMode === "ai-only") {
+      // AI-only mode: navigate to mobile PWA
+      if (selectedSurvey.project?.id) {
+        setLocation(`/surveys/mobile?projectId=${selectedSurvey.project.id}`);
+      }
+    } else if (surveyMode === "manual-template") {
+      // Template mode: create survey and navigate to desktop conduct page
+      if (!selectedTemplateId) {
+        toast({
+          title: "Template Required",
+          description: "Please select a template for template mode",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      try {
+        // Create survey with template
+        const response = await apiRequest("POST", "/api/surveys-v2", {
+          projectId: selectedSurvey.projectId,
+          clientId: selectedSurvey.clientId,
+          templateId: selectedTemplateId,
+          surveyMode: "manual-template",
+          status: "in-progress",
+        });
+
+        const surveyData = await response.json();
+        
+        // Navigate to desktop template conduct page
+        setLocation(`/conduct-template-survey/${surveyData.id}`);
+        setShowMobileSurveyDialog(false);
+      } catch (error: any) {
+        toast({
+          title: "Error",
+          description: error.message || "Failed to create survey",
+          variant: "destructive",
+        });
+      }
     }
   };
 
@@ -488,21 +540,18 @@ export default function UserAgenda() {
           </DialogContent>
         </Dialog>
 
-        {/* Mobile Survey Confirmation Dialog */}
+        {/* Survey Start Dialog */}
         <AlertDialog open={showMobileSurveyDialog} onOpenChange={setShowMobileSurveyDialog}>
-          <AlertDialogContent data-testid="dialog-mobile-survey-confirm">
+          <AlertDialogContent data-testid="dialog-mobile-survey-confirm" className="max-w-xl">
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2">
                 <Smartphone className="h-5 w-5 text-primary" />
-                Conduct Survey on Mobile?
+                Start Survey
               </AlertDialogTitle>
               <AlertDialogDescription asChild>
-                <div className="space-y-2">
-                  <p>
-                    Open the mobile survey app for this project?
-                  </p>
+                <div className="space-y-4">
                   {selectedSurvey && (
-                    <div className="mt-1 p-3 bg-muted rounded-md space-y-1 text-sm">
+                    <div className="p-3 bg-muted rounded-md space-y-1 text-sm">
                       <div>
                         <span className="font-medium">Project:</span> {selectedSurvey.project?.name || selectedSurvey.project?.number || 'N/A'}
                       </div>
@@ -517,6 +566,42 @@ export default function UserAgenda() {
                       </div>
                     </div>
                   )}
+
+                  <div className="space-y-3">
+                    <Label>Survey Mode</Label>
+                    <RadioGroup value={surveyMode} onValueChange={(value: any) => setSurveyMode(value)} data-testid="radiogroup-survey-mode">
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="ai-only" id="ai-only" data-testid="radio-ai-only" />
+                        <Label htmlFor="ai-only" className="font-normal cursor-pointer">
+                          AI Survey (Mobile PWA)
+                        </Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="manual-template" id="manual-template" data-testid="radio-manual-template" />
+                        <Label htmlFor="manual-template" className="font-normal cursor-pointer">
+                          Template Survey (Desktop)
+                        </Label>
+                      </div>
+                    </RadioGroup>
+                  </div>
+
+                  {surveyMode === "manual-template" && (
+                    <div className="space-y-2">
+                      <Label htmlFor="template-select">Select Template</Label>
+                      <Select value={selectedTemplateId} onValueChange={setSelectedTemplateId}>
+                        <SelectTrigger id="template-select" data-testid="select-template">
+                          <SelectValue placeholder="Select a template" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {templates.map((template) => (
+                            <SelectItem key={template.id} value={template.id}>
+                              {template.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -524,9 +609,10 @@ export default function UserAgenda() {
               <AlertDialogCancel data-testid="button-cancel-mobile-survey">Cancel</AlertDialogCancel>
               <AlertDialogAction 
                 onClick={handleOpenMobileSurvey}
-                data-testid="button-open-mobile-survey"
+                data-testid="button-start-survey"
+                disabled={surveyMode === "manual-template" && !selectedTemplateId}
               >
-                Open Mobile Survey
+                {surveyMode === "ai-only" ? "Open Mobile Survey" : "Start Template Survey"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

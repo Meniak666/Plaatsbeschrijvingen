@@ -243,7 +243,9 @@ export function SiteImageBlockPreview({ block, reportData }: BlockPreviewProps) 
         alt={caption || "Site image"}
         className={`rounded-md ${getSizeClasses()}`}
         style={{ 
-          objectFit: 'cover'
+          objectFit: 'contain',
+          maxHeight: size === 'full' ? '600px' : size === 'large' ? '500px' : size === 'medium' ? '400px' : '300px',
+          width: '100%'
         }}
       />
       {showCaption && caption && (
@@ -279,6 +281,11 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
       <h3 className="font-bold text-lg">{settings.title || 'Contacts'}</h3>
       <div className="space-y-3">
         {contacts.map((contact: any, idx: number) => {
+          // Determine language and presence text
+          const language = reportData?.aiLanguage || 'nl';
+          const presenceText = language === 'fr' ? 'Présent' : 'Aanwezig';
+          const wasPresent = contact.wasPresent === true;
+          
           if (isCompactLayout) {
             // Compact layout: truly compact with all info on same line, no boxes, no labels
             const parts = [];
@@ -286,19 +293,27 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
             if (showRole && contact.role) parts.push(contact.role);
             if (showEmail && contact.email) parts.push(contact.email);
             if (showPhone && contact.phone) parts.push(contact.phone);
+            if (wasPresent) parts.push(presenceText);
             
             return (
-              <div key={idx} className="text-sm">
-                {parts.join(' - ')}
+              <div key={idx} className="text-sm flex items-center gap-2">
+                {wasPresent && <span className="text-green-600">✓</span>}
+                <span>{parts.join(' - ')}</span>
               </div>
             );
           } else {
             // Default stacked layout
             return (
               <div key={idx} className="space-y-1 pb-2 border-b border-border last:border-0">
-                {showName && contact.name && (
-                  <div className="font-medium">{contact.name}</div>
-                )}
+                <div className="flex items-center gap-2">
+                  {wasPresent && <span className="text-green-600 font-bold">✓</span>}
+                  {showName && contact.name && (
+                    <div className="font-medium">{contact.name}</div>
+                  )}
+                  {wasPresent && (
+                    <span className="text-sm text-green-600 font-medium ml-auto">{presenceText}</span>
+                  )}
+                </div>
                 {showRole && contact.role && (
                   <div className="text-sm text-muted-foreground">{contact.role}</div>
                 )}

@@ -608,17 +608,20 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
     0
   );
   const overallScore = totalSubsections > 0 ? Math.round((totalWeight / totalSubsections) * 10) / 10 : 0;
+  const isValidScore = !isNaN(overallScore) && isFinite(overallScore);
   
   return (
     <div className="space-y-4">
       <h3 className="font-bold text-lg">{settings.title || 'Survey Results'}</h3>
       
       {settings.showSummary && (
-        <div className="grid grid-cols-3 gap-4 p-4 bg-muted/30 rounded-md">
-          <div className="text-center">
-            <div className="text-2xl font-bold">{overallScore}</div>
-            <div className="text-sm text-muted-foreground">Overall Score</div>
-          </div>
+        <div className={`grid ${isValidScore ? 'grid-cols-3' : 'grid-cols-2'} gap-4 p-4 bg-muted/30 rounded-md`}>
+          {isValidScore && (
+            <div className="text-center">
+              <div className="text-2xl font-bold">{overallScore}</div>
+              <div className="text-sm text-muted-foreground">Overall Score</div>
+            </div>
+          )}
           <div className="text-center">
             <div className="text-2xl font-bold">{completedSubsections}</div>
             <div className="text-sm text-muted-foreground">Completed</div>

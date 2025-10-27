@@ -2544,6 +2544,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Feedback - Get feedback analytics by domain
+  app.get("/api/ai-feedback/by-domain", async (req, res) => {
+    try {
+      const analytics = await storage.getFeedbackByDomain();
+      res.json(analytics);
+    } catch (error) {
+      console.error("[AI FEEDBACK] Failed to fetch domain analytics:", error);
+      res.status(500).json({ error: "Failed to fetch feedback by domain" });
+    }
+  });
+
   // AI Training - Create manual training example
   app.post("/api/ai-training", async (req, res) => {
     try {

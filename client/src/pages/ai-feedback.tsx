@@ -31,6 +31,16 @@ interface TimeSeriesData {
   accuracyRate: number;
 }
 
+interface DomainAnalytics {
+  domainId: string;
+  domainName: string;
+  total: number;
+  confirmations: number;
+  corrections: number;
+  rejections: number;
+  accuracyRate: number;
+}
+
 interface TrainingWithAccuracy {
   id: string;
   photoUrl: string;
@@ -67,6 +77,10 @@ export default function AIFeedbackPage() {
       }
       return response.json();
     },
+  });
+
+  const { data: domainAnalytics, isLoading: loadingDomains } = useQuery<DomainAnalytics[]>({
+    queryKey: ["/api/ai-feedback/by-domain"],
   });
 
   const { data: trainingAccuracy, isLoading: loadingTraining } = useQuery<TrainingWithAccuracy[]>({
@@ -158,6 +172,95 @@ export default function AIFeedbackPage() {
           </Card>
         </div>
       )}
+
+      {/* Domain-Specific Analytics */}
+      <Card>
+        <CardHeader>
+          <CardTitle>AI Performance by Inspection Type</CardTitle>
+          <CardDescription>Accuracy metrics for different inspection domains</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {loadingDomains && (
+            <div className="text-center py-8 text-muted-foreground">
+              Loading domain analytics...
+            </div>
+          )}
+
+          {!loadingDomains && (!domainAnalytics || domainAnalytics.length === 0) && (
+            <div className="text-center py-8 text-muted-foreground">
+              No domain-specific feedback data available yet. 
+              Feedback from surveys with assigned AI domains will appear here.
+            </div>
+          )}
+
+          {!loadingDomains && domainAnalytics && domainAnalytics.length > 0 && (
+            <div className="space-y-4">
+              {domainAnalytics.map((domain) => {
+                const accuracyColor = 
+                  domain.accuracyRate >= 75 ? 'text-green-600' :
+                  domain.accuracyRate >= 50 ? 'text-yellow-600' :
+                  'text-red-600';
+
+                const trendIcon = domain.accuracyRate >= 75 
+                  ? <TrendingUp className="h-4 w-4 text-green-600" />
+                  : <TrendingDown className="h-4 w-4 text-red-600" />;
+
+                return (
+                  <div 
+                    key={domain.domainId} 
+                    className="p-4 rounded-lg border bg-card hover-elevate"
+                    data-testid={`domain-analytics-${domain.domainId}`}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      {/* Domain info */}
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          <h4 className="font-semibold" data-testid="domain-name">
+                            {domain.domainName}
+                          </h4>
+                          {trendIcon}
+                        </div>
+                        
+                        {/* Stats breakdown */}
+                        <div className="flex items-center gap-6 text-sm">
+                          <div className="flex items-center gap-2">
+                            <ThumbsUp className="h-3 w-3 text-green-600" />
+                            <span className="text-muted-foreground">Confirmed:</span>
+                            <span className="font-medium" data-testid="domain-confirmations">{domain.confirmations}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <AlertCircle className="h-3 w-3 text-yellow-600" />
+                            <span className="text-muted-foreground">Corrected:</span>
+                            <span className="font-medium" data-testid="domain-corrections">{domain.corrections}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <ThumbsDown className="h-3 w-3 text-red-600" />
+                            <span className="text-muted-foreground">Rejected:</span>
+                            <span className="font-medium" data-testid="domain-rejections">{domain.rejections}</span>
+                          </div>
+                          <div className="text-muted-foreground">
+                            Total: <span className="font-medium" data-testid="domain-total">{domain.total}</span>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      {/* Accuracy badge */}
+                      <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                        <div className={`text-3xl font-bold ${accuracyColor}`} data-testid="domain-accuracy">
+                          {domain.accuracyRate.toFixed(1)}%
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Accuracy
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Training Examples Accuracy */}
       <Card>

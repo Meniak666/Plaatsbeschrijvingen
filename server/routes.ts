@@ -2122,6 +2122,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // For template-based surveys, fetch template structure and responses
       let templateData: any = undefined;
+      console.log(`[REPORT CONTEXT] Survey ${survey.id}: mode=${survey.surveyMode}, templateId=${survey.templateId}`);
       if (survey.surveyMode === 'ai-template' || survey.surveyMode === 'manual-template') {
         if (survey.templateId) {
           // Fetch template structure
@@ -2147,6 +2148,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             
             // Fetch subsection responses
             const responses = await storage.getSurveySubsectionResponses(survey.id);
+            console.log(`[REPORT CONTEXT] Found ${responses.length} responses`);
+            if (responses.length > 0) {
+              console.log(`[REPORT CONTEXT] First response:`, JSON.stringify(responses[0], null, 2));
+            }
             
             templateData = {
               template,
@@ -2167,6 +2172,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         templateData,
       });
 
+      console.log(`[REPORT CONTEXT] Report data totalFindings: ${reportData.totalFindings}`);
       res.json(reportData);
     } catch (error) {
       console.error("[SURVEYS V2] Failed to get report context:", error);

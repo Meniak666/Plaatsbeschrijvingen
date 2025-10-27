@@ -329,10 +329,82 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
   
   const surveyResponses = reportData?.surveyResponses;
   
+  // Check if this is a template-based survey
+  const hasTemplateData = reportData?.hasTemplateData && reportData?.templateSurveyData;
+  
   // Check if this is a V2 survey (has findings instead of surveyResponses)
   const isV2Survey = !surveyResponses && (reportData?.totalFindings || reportData?.violations || reportData?.goodPractices);
   
-  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey);
+  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey, 'hasTemplateData:', hasTemplateData);
+  
+  // Handle template-based surveys first
+  if (hasTemplateData) {
+    const templateSurveyData = reportData.templateSurveyData;
+    
+    return (
+      <div className="space-y-6">
+        {templateSurveyData.map((subject: any) => (
+          <div key={subject.subjectId} className="space-y-4">
+            {/* Subject header - bold, centered, underlined */}
+            <div className="text-center my-8">
+              <h2 className="text-lg font-bold underline">{subject.subjectName}</h2>
+            </div>
+            
+            {/* Subsections */}
+            {subject.subsections.map((subsection: any) => (
+              <div key={subsection.subsectionId} className="space-y-3">
+                {/* Subsection header */}
+                <h3 className="text-base font-bold mt-6 mb-3">{subsection.subsectionName}</h3>
+                
+                {/* Selected texts - green boxes */}
+                {subsection.selectedTexts && subsection.selectedTexts.length > 0 && (
+                  <div className="space-y-2">
+                    {subsection.selectedTexts.map((text: string, idx: number) => (
+                      <div key={idx} className="p-2 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded text-sm">
+                        {text}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                
+                {/* Custom violations - red boxes */}
+                {subsection.customViolations && subsection.customViolations.length > 0 && (
+                  <div className="space-y-2">
+                    {subsection.customViolations.map((violation: any, idx: number) => (
+                      <div key={idx} className="p-2 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded text-sm">
+                        {typeof violation === 'string' ? violation : violation.text || violation.description}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                
+                {/* Notes - blue box */}
+                {subsection.notes && (
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded text-sm whitespace-pre-wrap">
+                    {subsection.notes}
+                  </div>
+                )}
+                
+                {/* Photos */}
+                {subsection.photoUrls && subsection.photoUrls.length > 0 && settings.includePhotos !== false && (
+                  <div className="grid grid-cols-2 gap-2">
+                    {subsection.photoUrls.map((photoUrl: string, idx: number) => (
+                      <img 
+                        key={idx}
+                        src={photoUrl} 
+                        alt="Subsection photo"
+                        className="w-full h-auto rounded object-cover"
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  }
   
   if (!surveyResponses && !isV2Survey) {
     return <div className="text-muted-foreground italic">No survey data available</div>;

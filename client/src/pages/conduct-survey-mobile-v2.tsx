@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
@@ -80,6 +82,139 @@ interface OverviewData {
   analyzing: boolean;
   streetAddress: string | null;
   noActivity: boolean;
+}
+
+// Add Contact Dialog Component
+function AddContactDialog({ projectId, onContactAdded }: { projectId: string; onContactAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [role, setRole] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!name.trim()) {
+      toast({
+        title: "Error",
+        description: "Name is required",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await apiRequest('POST', `/api/contacts`, {
+        name: name.trim(),
+        role: role.trim() || null,
+        email: email.trim() || null,
+        phone: phone.trim() || null,
+        projectId: projectId,
+      });
+
+      toast({
+        title: "Success",
+        description: "Contact added successfully",
+      });
+
+      // Reset form
+      setName("");
+      setRole("");
+      setEmail("");
+      setPhone("");
+      setOpen(false);
+      
+      // Notify parent to refresh contacts
+      onContactAdded();
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to add contact",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="icon" variant="ghost" className="h-8 w-8" data-testid="button-add-contact">
+          <Plus className="h-4 w-4" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Add Contact</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <Label htmlFor="name">Name *</Label>
+            <Input
+              id="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="John Doe"
+              required
+              data-testid="input-contact-name"
+            />
+          </div>
+          <div>
+            <Label htmlFor="role">Role</Label>
+            <Input
+              id="role"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              placeholder="Safety Manager"
+              data-testid="input-contact-role"
+            />
+          </div>
+          <div>
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="john@example.com"
+              data-testid="input-contact-email"
+            />
+          </div>
+          <div>
+            <Label htmlFor="phone">Phone</Label>
+            <Input
+              id="phone"
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+32 123 456 789"
+              data-testid="input-contact-phone"
+            />
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+              disabled={loading}
+              data-testid="button-cancel"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={loading} data-testid="button-submit">
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Add Contact
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 export default function ConductSurveyMobileV2() {
@@ -1004,27 +1139,40 @@ export default function ConductSurveyMobileV2() {
     } catch (error: any) {
       console.error("Survey submission error:", error);
       
-      // Save offline for later sync
-      const currentDraft = await getSurveyDraftV2(surveyId);
-      if (currentDraft) {
-        currentDraft.synced = false;
-        await saveSurveyDraftV2(currentDraft);
+      // Extract error message and type
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      const isValidationError = error.isValidation === true;
+      
+      // For validation errors, don't save for retry - they need manual fixing
+      if (isValidationError) {
+        // Mark as failed so it appears in the sync status dialog
+        await markSurveyAsSyncFailedV2(surveyId, errorMessage);
+        
+        toast({
+          title: "Configuration Error",
+          description: errorMessage + " Please fix this issue before submitting surveys.",
+          variant: "destructive",
+          duration: 8000, // Longer duration for important errors
+        });
+      } else {
+        // Network/server errors: save offline for later sync
+        const currentDraft = await getSurveyDraftV2(surveyId);
+        if (currentDraft) {
+          currentDraft.synced = false;
+          await saveSurveyDraftV2(currentDraft);
+        }
+        
+        toast({
+          title: "Submission Failed",
+          description: "Survey saved offline. Will sync when online.",
+          variant: "destructive",
+        });
       }
       
       // Update pending count
       const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
       const unsyncedSurveys = await getUnsyncedSurveysV2();
       setPendingOfflineSurveys(unsyncedSurveys.length);
-      
-      // Extract error message and type
-      const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      const isValidationError = error.isValidation === true;
-      
-      toast({
-        title: isValidationError ? "Validation Error" : "Submission Failed",
-        description: isValidationError ? errorMessage : "Survey saved offline. Will sync when online.",
-        variant: "destructive",
-      });
     }
   }
 
@@ -2181,7 +2329,15 @@ export default function ConductSurveyMobileV2() {
           /* PAGE 3: CONTACTS */
           <Card>
             <CardHeader>
-              <CardTitle>Mark Contacts Present</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle>Mark Contacts Present</CardTitle>
+                <AddContactDialog 
+                  projectId={selectedProject}
+                  onContactAdded={() => {
+                    queryClient.invalidateQueries({ queryKey: [`/api/contacts?projectId=${selectedProject}&limit=100`] });
+                  }}
+                />
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
@@ -2191,7 +2347,8 @@ export default function ConductSurveyMobileV2() {
               {/* Contacts List */}
               {contacts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  <p>No contacts available for this project yet.</p>
+                  <p className="text-sm mb-3">No contacts available for this project yet.</p>
+                  <p className="text-xs">Tap the + button above to add contacts.</p>
                 </div>
               ) : (
                 <div className="space-y-2 max-h-[400px] overflow-y-auto">

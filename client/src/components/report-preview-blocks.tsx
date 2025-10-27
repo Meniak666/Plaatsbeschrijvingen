@@ -338,7 +338,7 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
   console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey, 'hasTemplateData:', hasTemplateData);
   
   // Handle template-based surveys first
-  if (hasTemplateData) {
+  if (hasTemplateData && reportData?.templateSurveyData) {
     const templateSurveyData = reportData.templateSurveyData;
     
     return (

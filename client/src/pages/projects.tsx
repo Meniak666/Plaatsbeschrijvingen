@@ -1015,38 +1015,46 @@ function ProjectActionDialogs({
 
   // Check for duplicates as user types
   useEffect(() => {
-    const name = contactForm.watch("name");
-    const email = contactForm.watch("email");
-    const phone = contactForm.watch("phone");
+    if (!showCreateContactForm) return;
+    
+    const subscription = contactForm.watch((value, { name: fieldName }) => {
+      const name = value.name || "";
+      const email = value.email || "";
+      const phone = value.phone || "";
 
-    const hasName = name && name.trim().length >= 3;
-    const hasEmail = email && email.trim().length > 0;
-    const hasPhone = phone && phone.trim().length > 0;
+      const hasName = name.trim().length >= 3;
+      const hasEmail = email.trim().length > 0;
+      const hasPhone = phone.trim().length > 0;
 
-    if (!hasName && !hasEmail && !hasPhone) {
-      setDuplicates([]);
-      return;
-    }
-
-    const timeoutId = setTimeout(async () => {
-      setCheckingDuplicates(true);
-      try {
-        const matches = await apiRequest("POST", "/api/contacts/check-duplicates", {
-          name: hasName ? name.trim() : undefined,
-          email: hasEmail ? email.trim() : undefined,
-          phone: hasPhone ? phone.trim() : undefined,
-        });
-        setDuplicates(matches);
-      } catch (error) {
-        console.error("Failed to check duplicates:", error);
+      if (!hasName && !hasEmail && !hasPhone) {
         setDuplicates([]);
-      } finally {
         setCheckingDuplicates(false);
+        return;
       }
-    }, 500);
 
-    return () => clearTimeout(timeoutId);
-  }, [contactForm.watch("name"), contactForm.watch("email"), contactForm.watch("phone")]);
+      // Debounce the API call
+      setCheckingDuplicates(true);
+      const timeoutId = setTimeout(async () => {
+        try {
+          const matches = await apiRequest("POST", "/api/contacts/check-duplicates", {
+            name: hasName ? name.trim() : undefined,
+            email: hasEmail ? email.trim() : undefined,
+            phone: hasPhone ? phone.trim() : undefined,
+          });
+          setDuplicates(matches);
+        } catch (error) {
+          console.error("Failed to check duplicates:", error);
+          setDuplicates([]);
+        } finally {
+          setCheckingDuplicates(false);
+        }
+      }, 500);
+
+      return () => clearTimeout(timeoutId);
+    });
+
+    return () => subscription.unsubscribe();
+  }, [showCreateContactForm, contactForm]);
 
   const createContactMutation = useMutation({
     mutationFn: async (data: InsertContact) => {
@@ -1061,9 +1069,10 @@ function ProjectActionDialogs({
       setDuplicates([]);
       setAddContactOpen(false);
     },
-    onError: () => {
+    onError: (error: any) => {
+      const errorMessage = error?.message || error?.error || "Failed to create contact";
       toast({ 
-        title: "Failed to create contact", 
+        title: errorMessage,
         variant: "destructive" 
       });
     },

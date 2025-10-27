@@ -2068,6 +2068,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? await storage.getContactsByClient(client.id)
         : [];
       
+      // For template-based surveys, fetch template structure and responses
+      let templateData: any = undefined;
+      if (survey.surveyMode === 'ai-template' || survey.surveyMode === 'manual-template') {
+        if (survey.templateId) {
+          // Fetch template structure
+          const template = await storage.getSurveyTemplate(survey.templateId);
+          if (template) {
+            const subjects = await storage.getTemplateSubjects(template.id);
+            
+            // For each subject, fetch subsections and texts
+            const subjectsWithData = await Promise.all(
+              subjects.map(async (subject) => {
+                const subsections = await storage.getTemplateSubsections(subject.id);
+                
+                const subsectionsWithData = await Promise.all(
+                  subsections.map(async (subsection) => {
+                    const texts = await storage.getTemplateTexts(subsection.id);
+                    return { ...subsection, texts };
+                  })
+                );
+                
+                return { ...subject, subsections: subsectionsWithData };
+              })
+            );
+            
+            // Fetch subsection responses
+            const responses = await storage.getSurveySubsectionResponses(survey.id);
+            
+            templateData = {
+              template,
+              subjects: subjectsWithData,
+              responses,
+            };
+          }
+        }
+      }
+      
       // Transform survey data to flat object
       const { transformSurveyV2DataForReport } = await import('./utils.js');
       const reportData = transformSurveyV2DataForReport({
@@ -2075,6 +2112,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         client: client || undefined,
         project: project || undefined,
         contacts,
+        templateData,
       });
       
       // Get report template and generate report

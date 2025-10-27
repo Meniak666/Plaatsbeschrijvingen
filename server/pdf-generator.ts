@@ -186,6 +186,92 @@ function generateReportHTML(report: GeneratedReport): string {
         </div>`;
       
       case 'reportData':
+        // Check if this is a template-based survey
+        const hasTemplateData = report.data.hasTemplateData && report.data.templateSurveyData;
+        
+        if (hasTemplateData) {
+          // Template-based survey rendering
+          const templateSurveyData = report.data.templateSurveyData;
+          const displayFormat = settings.displayFormat || 'sections';
+          
+          let html = '<div class="block-report-data">';
+          
+          // Render each subject
+          templateSurveyData.forEach((subject: any) => {
+            // Subject header - bold, centered, underlined
+            html += `
+              <div class="subject-header" style="text-align: center; margin: 2rem 0 1rem 0;">
+                <h2 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">
+                  ${subject.subjectName}
+                </h2>
+              </div>
+            `;
+            
+            // Render each subsection
+            subject.subsections.forEach((subsection: any) => {
+              // Subsection header
+              html += `
+                <div class="subsection-header" style="margin: 1.5rem 0 0.75rem 0;">
+                  <h3 style="font-size: 16px; font-weight: bold; margin: 0;">
+                    ${subsection.subsectionName}
+                  </h3>
+                </div>
+              `;
+              
+              // Render selected texts
+              if (subsection.selectedTexts && subsection.selectedTexts.length > 0) {
+                html += '<div class="selected-texts" style="margin-bottom: 1rem;">';
+                subsection.selectedTexts.forEach((text: string, index: number) => {
+                  html += `
+                    <div style="padding: 0.5rem; margin-bottom: 0.5rem; background: #f0fdf4; border: 1px solid #86efac; border-radius: 4px;">
+                      <p style="font-size: 12px; margin: 0;">${text}</p>
+                    </div>
+                  `;
+                });
+                html += '</div>';
+              }
+              
+              // Render custom violations
+              if (subsection.customViolations && subsection.customViolations.length > 0) {
+                html += '<div class="custom-violations" style="margin-bottom: 1rem;">';
+                subsection.customViolations.forEach((violation: string, index: number) => {
+                  html += `
+                    <div style="padding: 0.5rem; margin-bottom: 0.5rem; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 4px;">
+                      <p style="font-size: 12px; margin: 0;">${violation}</p>
+                    </div>
+                  `;
+                });
+                html += '</div>';
+              }
+              
+              // Render notes
+              if (subsection.notes) {
+                html += `
+                  <div class="subsection-notes" style="margin-bottom: 1rem; padding: 0.75rem; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 4px;">
+                    <p style="font-size: 12px; margin: 0; white-space: pre-wrap;">${subsection.notes}</p>
+                  </div>
+                `;
+              }
+              
+              // Render photos
+              if (subsection.photoUrls && subsection.photoUrls.length > 0 && settings.includePhotos !== false) {
+                html += '<div class="subsection-photos" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 1rem;">';
+                subsection.photoUrls.forEach((photoUrl: string) => {
+                  html += `
+                    <div>
+                      <img src="${makeAbsoluteUrl(photoUrl)}" alt="Subsection photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
+                    </div>
+                  `;
+                });
+                html += '</div>';
+              }
+            });
+          });
+          
+          html += '</div>';
+          return html;
+        }
+        
         // Check if this is a V2 survey (has findings instead of surveyResponses)
         const isV2Survey = report.data.totalFindings || report.data.violations || report.data.goodPractices;
         

@@ -2061,6 +2061,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get single V2 Survey by ID
+  app.get("/api/surveys-v2/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const survey = await storage.getSurveyV2(id);
+      
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      res.json(survey);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to get survey:", error);
+      res.status(500).json({ error: "Failed to retrieve survey" });
+    }
+  });
+
   // Get V2 Survey report context (for preview page)
   app.get("/api/surveys-v2/:id/report-context", async (req, res) => {
     try {

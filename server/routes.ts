@@ -2078,6 +2078,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update V2 Survey (e.g., status, reportTemplateId)
+  app.patch("/api/surveys-v2/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updateData = req.body;
+
+      // Verify survey exists
+      const existingSurvey = await storage.getSurveyV2(id);
+      if (!existingSurvey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+
+      // Update survey
+      const updatedSurvey = await storage.updateSurveyV2(id, updateData);
+      
+      if (!updatedSurvey) {
+        return res.status(500).json({ error: "Failed to update survey" });
+      }
+
+      console.log(`[SURVEYS V2] Updated survey ${id}:`, updateData);
+      res.json(updatedSurvey);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to update survey:", error);
+      res.status(500).json({ error: "Failed to update survey" });
+    }
+  });
+
   // Get V2 Survey report context (for preview page)
   app.get("/api/surveys-v2/:id/report-context", async (req, res) => {
     try {

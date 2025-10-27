@@ -87,6 +87,30 @@ export default function UserAgenda() {
     },
   });
 
+  const createSurveyMutation = useMutation({
+    mutationFn: async (data: { projectId: string; clientId: string | null; templateId: string }) => {
+      const response = await apiRequest("POST", "/api/surveys-v2", {
+        projectId: data.projectId,
+        clientId: data.clientId,
+        templateId: data.templateId,
+        surveyMode: "manual-template",
+        status: "in-progress",
+      });
+      return response.json();
+    },
+    onSuccess: (surveyData) => {
+      setShowMobileSurveyDialog(false);
+      setLocation(`/conduct-template-survey/${surveyData.id}`);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create survey",
+        variant: "destructive",
+      });
+    },
+  });
+
   const { data: user } = useQuery<User>({
     queryKey: ["/api/users", userId],
     enabled: !!userId,
@@ -299,16 +323,17 @@ export default function UserAgenda() {
     setShowMobileSurveyDialog(true);
   };
 
-  const handleOpenMobileSurvey = async () => {
+  const handleOpenMobileSurvey = () => {
     if (!selectedSurvey) return;
 
     if (surveyMode === "ai-only") {
       // AI-only mode: navigate to mobile PWA
       if (selectedSurvey.project?.id) {
+        setShowMobileSurveyDialog(false);
         setLocation(`/surveys/mobile?projectId=${selectedSurvey.project.id}`);
       }
     } else if (surveyMode === "manual-template") {
-      // Template mode: create survey and navigate to desktop conduct page
+      // Template mode: create survey using mutation
       if (!selectedTemplateId) {
         toast({
           title: "Template Required",
@@ -318,28 +343,20 @@ export default function UserAgenda() {
         return;
       }
 
-      try {
-        // Create survey with template
-        const response = await apiRequest("POST", "/api/surveys-v2", {
-          projectId: selectedSurvey.projectId,
-          clientId: selectedSurvey.clientId,
-          templateId: selectedTemplateId,
-          surveyMode: "manual-template",
-          status: "in-progress",
-        });
-
-        const surveyData = await response.json();
-        
-        // Navigate to desktop template conduct page
-        setLocation(`/conduct-template-survey/${surveyData.id}`);
-        setShowMobileSurveyDialog(false);
-      } catch (error: any) {
+      if (!selectedSurvey.projectId) {
         toast({
           title: "Error",
-          description: error.message || "Failed to create survey",
+          description: "Project ID is required",
           variant: "destructive",
         });
+        return;
       }
+
+      createSurveyMutation.mutate({
+        projectId: selectedSurvey.projectId,
+        clientId: selectedSurvey.clientId,
+        templateId: selectedTemplateId,
+      });
     }
   };
 
@@ -610,9 +627,9 @@ export default function UserAgenda() {
               <AlertDialogAction 
                 onClick={handleOpenMobileSurvey}
                 data-testid="button-start-survey"
-                disabled={surveyMode === "manual-template" && !selectedTemplateId}
+                disabled={(surveyMode === "manual-template" && !selectedTemplateId) || createSurveyMutation.isPending}
               >
-                {surveyMode === "ai-only" ? "Open Mobile Survey" : "Start Template Survey"}
+                {createSurveyMutation.isPending ? "Creating..." : surveyMode === "ai-only" ? "Open Mobile Survey" : "Start Template Survey"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

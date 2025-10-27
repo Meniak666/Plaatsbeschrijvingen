@@ -56,7 +56,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **API Endpoints:** Comprehensive RESTful API with authentication middleware protecting all routes except public auth endpoints.
 - **Project Structure:** Clear separation of concerns (`client/`, `server/`, `shared/`).
 - **Development Environment:** Vite (frontend), Express (backend).
-- **Authentication Architecture:** Passport.js with local strategy, session store in PostgreSQL, AuthProvider with TanStack Query (staleTime: 0), await refetchQueries pattern to prevent race conditions.
+- **Authentication Architecture:** Passport.js with local strategy, session-based authentication with proper session persistence (req.session.save() callback ensures Remember Me maxAge is persisted before response), AuthProvider with TanStack Query (staleTime: 0), await refetchQueries pattern to prevent race conditions.
 - **URL Generation:** Helper function `getAppUrl()` in server/routes.ts dynamically generates correct URLs based on environment (REPLIT_DOMAINS for published apps, REPLIT_DEV_DOMAIN for development, localhost:5000 fallback). Used for password reset/setup links in emails to ensure proper domain resolution across all environments.
 - **Performance Optimizations:**
   - **Database Indexing:** Comprehensive indexes on all major tables including foreign keys (clientId, projectId, userId, templateId), status fields, and date columns for optimal query performance.

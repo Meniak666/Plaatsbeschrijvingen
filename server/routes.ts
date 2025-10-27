@@ -2136,7 +2136,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (survey.surveyMode === 'ai-template' || survey.surveyMode === 'manual-template') {
         if (survey.templateId) {
           // Fetch template structure
-          const template = await storage.getSurveyTemplate(survey.templateId);
+          const template = await storage.getTemplate(survey.templateId);
           if (template) {
             const subjects = await storage.getTemplateSubjects(template.id);
             

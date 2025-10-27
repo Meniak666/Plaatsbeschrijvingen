@@ -1200,6 +1200,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get template with full structure (subjects -> subsections -> texts)
+  app.get("/api/templates/:id/with-structure", async (req, res) => {
+    try {
+      const template = await storage.getTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      const subjects = await storage.getTemplateSubjects(template.id);
+      
+      // For each subject, fetch subsections and texts
+      const subjectsWithData = await Promise.all(
+        subjects.map(async (subject) => {
+          const subsections = await storage.getTemplateSubsections(subject.id);
+          
+          const subsectionsWithData = await Promise.all(
+            subsections.map(async (subsection) => {
+              const texts = await storage.getTemplateTexts(subsection.id);
+              return { ...subsection, texts };
+            })
+          );
+          
+          return { ...subject, subsections: subsectionsWithData };
+        })
+      );
+
+      res.json({
+        template,
+        subjects: subjectsWithData,
+      });
+    } catch (error) {
+      console.error("Error fetching template with structure:", error);
+      res.status(500).json({ error: "Failed to fetch template structure" });
+    }
+  });
+
   app.post("/api/templates", async (req, res) => {
     try {
       const data = insertSurveyTemplateSchema.parse(req.body);

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, Settings } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, Settings, Sparkles, CheckSquare, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -223,6 +223,7 @@ export default function ConductSurveyMobileV2() {
   
   // State
   const [selectedProject, setSelectedProject] = useState<string>("");
+  const [surveyMode, setSurveyMode] = useState<'pure-ai' | 'ai-template' | 'manual-template' | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(0); // 0 = overview, 1 = site photos, 2 = contacts, 3 = summary
   const [isOnline, setIsOnline] = useState(true); // Default to true, test connectivity below
   const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr' | 'both'>('nl');
@@ -372,6 +373,19 @@ export default function ConductSurveyMobileV2() {
   });
 
   const projects = projectsResponse?.data;
+
+  // Fetch selected project details with client info
+  const { data: projectDetails } = useQuery<any>({
+    queryKey: ["/api/projects", selectedProject],
+    enabled: !!selectedProject,
+  });
+
+  // Fetch template structure if project's client has a template
+  const clientTemplateId = projectDetails?.client?.templateId;
+  const { data: templateData } = useQuery<any>({
+    queryKey: ["/api/templates", clientTemplateId, "structure"],
+    enabled: !!clientTemplateId,
+  });
 
   const { data: contactsResponse } = useQuery<{ data: Contact[], total: number }>({
     queryKey: selectedProject 
@@ -1861,6 +1875,85 @@ export default function ConductSurveyMobileV2() {
   }
 
   const selectedProjectData = projects?.find(p => p.id === selectedProject);
+
+  // Render mode selection (if project has template and mode not selected)
+  if (selectedProject && !surveyMode) {
+    // Auto-select Pure AI mode if no template exists
+    if (!clientTemplateId) {
+      setSurveyMode('pure-ai');
+      return null; // Will re-render with mode selected
+    }
+
+    // Show mode selection if template exists
+    return (
+      <div className="min-h-screen bg-background p-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Select Survey Mode</CardTitle>
+            <p className="text-sm text-muted-foreground mt-2">
+              Choose how you'd like to conduct this survey
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              variant="outline"
+              className="w-full h-auto py-4 px-4 flex flex-col items-start gap-2 hover-elevate"
+              onClick={() => setSurveyMode('pure-ai')}
+              data-testid="button-mode-pure-ai"
+            >
+              <div className="flex items-center gap-2">
+                <Camera className="h-5 w-5 text-primary" />
+                <span className="font-semibold">Pure AI Mode</span>
+              </div>
+              <p className="text-xs text-muted-foreground text-left">
+                Take photos and let AI detect violations automatically. Camera-first workflow.
+              </p>
+            </Button>
+
+            <Button
+              variant="outline"
+              className="w-full h-auto py-4 px-4 flex flex-col items-start gap-2 hover-elevate"
+              onClick={() => setSurveyMode('ai-template')}
+              data-testid="button-mode-ai-template"
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                <span className="font-semibold">AI + Template Mode</span>
+              </div>
+              <p className="text-xs text-muted-foreground text-left">
+                Use AI analysis, then map findings to template categories for structured reporting.
+              </p>
+            </Button>
+
+            <Button
+              variant="outline"
+              className="w-full h-auto py-4 px-4 flex flex-col items-start gap-2 hover-elevate"
+              onClick={() => setSurveyMode('manual-template')}
+              data-testid="button-mode-manual-template"
+            >
+              <div className="flex items-center gap-2">
+                <CheckSquare className="h-5 w-5 text-primary" />
+                <span className="font-semibold">Manual Template Mode</span>
+              </div>
+              <p className="text-xs text-muted-foreground text-left">
+                Skip photos. Manually select from predefined template categories and texts.
+              </p>
+            </Button>
+
+            <Button
+              variant="ghost"
+              className="w-full mt-4"
+              onClick={() => setSelectedProject("")}
+              data-testid="button-back-to-projects"
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Projects
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">

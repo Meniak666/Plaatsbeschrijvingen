@@ -1,7 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { db } from "./db";
 import { calculateSurveyScore } from "./scoring";
+import { eq } from "drizzle-orm";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail, sendPasswordResetEmail, sendPasswordSetupEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
 import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment } from "./ai-vision";
@@ -35,6 +37,7 @@ import {
   insertReportTemplateBlockSchema,
   insertReportAssetSchema,
   insertAiFeedbackSchema,
+  contacts,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -567,12 +570,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/contacts", async (req, res) => {
     try {
       const data = insertContactSchema.parse(req.body);
+      
+      // Check for duplicate email if email is provided
+      if (data.email) {
+        const existingContacts = await db
+          .select()
+          .from(contacts)
+          .where(eq(contacts.email, data.email))
+          .limit(1);
+        
+        if (existingContacts.length > 0) {
+          return res.status(409).json({ 
+            error: "A contact with this email already exists",
+            contact: existingContacts[0]
+          });
+        }
+      }
+      
       const contact = await storage.createContact(data);
       res.status(201).json(contact);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }
+      console.error("Error creating contact:", error);
       res.status(500).json({ error: "Failed to create contact" });
     }
   });

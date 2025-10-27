@@ -1070,7 +1070,7 @@ function ProjectActionDialogs({
   });
 
   const handleCreateContact = contactForm.handleSubmit((data) => {
-    if (duplicates.some(d => d.matchType === 'email')) {
+    if (Array.isArray(duplicates) && duplicates.some(d => d.matchType === 'email')) {
       toast({
         title: "Duplicate email detected",
         description: "A contact with this email already exists",

@@ -378,9 +378,9 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
                   </div>
                 )}
                 
-                {/* Notes - blue box */}
+                {/* Notes */}
                 {subsection.notes && (
-                  <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded text-sm whitespace-pre-wrap">
+                  <div className="text-sm whitespace-pre-wrap mb-3">
                     {subsection.notes}
                   </div>
                 )}

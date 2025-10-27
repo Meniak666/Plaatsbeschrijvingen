@@ -247,7 +247,7 @@ function generateReportHTML(report: GeneratedReport): string {
               // Render notes
               if (subsection.notes) {
                 html += `
-                  <div class="subsection-notes" style="margin-bottom: 1rem; padding: 0.75rem; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 4px;">
+                  <div class="subsection-notes" style="margin-bottom: 1rem;">
                     <p style="font-size: 12px; margin: 0; white-space: pre-wrap;">${subsection.notes}</p>
                   </div>
                 `;

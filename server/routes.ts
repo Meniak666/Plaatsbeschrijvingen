@@ -249,6 +249,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (err) {
           return res.status(500).json({ message: "Login failed" });
         }
+        
+        // Extend session duration if "Remember Me" is checked
+        const rememberMe = req.body.rememberMe === true;
+        if (rememberMe && req.session.cookie) {
+          // Extend session to 30 days for "Remember Me"
+          req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
+        }
+        
         res.json({ user });
       });
     })(req, res, next);

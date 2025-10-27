@@ -17,7 +17,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Button Placement:** Standardized "Add" button in the top-right header.
 
 **Technical Implementations:**
-- **Authentication System:** Production-ready Passport.js authentication with session-based login, secure password reset/setup via 24-hour expiring email tokens, comprehensive route protection, and race-condition-free auth state management using TanStack Query with await refetchQueries pattern. All auth mutations refetch user state before navigation to prevent redirect loops.
+- **Authentication System:** Production-ready Passport.js authentication with session-based login (24-hour default, 30-day with "Remember Me"), secure password reset/setup via 24-hour expiring email tokens, comprehensive route protection, and race-condition-free auth state management using TanStack Query with await refetchQueries pattern. All auth mutations refetch user state before navigation to prevent redirect loops. Test account available: agent@test.com / agent123.
 - **Hierarchical Survey Templates:** Three-level structure (Subjects → Subsections → Selectable Texts) with weighted scoring.
 - **Survey Execution:** Projects link to surveys; templates auto-select from client or are manually chosen. Supports text selection, photo uploads, and custom notes.
 - **Automated Scoring:** Weighted scoring based on selected texts; scoring configuration is client-specific.
@@ -37,7 +37,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **AI Domains:** Configurable AI inspection profiles that specialize safety analysis for different inspection types. Each domain contains a custom system prompt, category list, and analysis guidelines. Domains are selectable at the project level to ensure consistent, specialized AI analysis across all surveys for that project. Includes three default domains: General Construction Safety, Asbestos Inspection, and Location Description. Management UI provides full CRUD operations for creating and customizing AI domains.
 
 **Feature Specifications:**
-- **Authentication:** Secure login/logout, password reset via email, new user password setup via email, session management, route protection.
+- **Authentication:** Secure login/logout with "Remember Me" functionality (extends session from 24 hours to 30 days), password reset via email, new user password setup via email, session management, route protection.
 - **Client Management:** CRUD operations.
 - **Project Management:** Creation, tracking, and association with clients and templates.
 - **Contact Management:** CRUD with CSV import and duplicate detection.

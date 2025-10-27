@@ -453,6 +453,70 @@ export function transformSurveyV2DataForReport(surveyData: {
     
     data.templateSurveyData = templateSurveyData;
     data.hasTemplateData = templateSurveyData.length > 0;
+    
+    // Also convert template responses into findings format for compatibility with preview/reports
+    const templateFindings: any[] = [];
+    const templateFindingsData: any[] = [];
+    
+    templateSurveyData.forEach((subject: any) => {
+      subject.subsections.forEach((subsection: any) => {
+        // Add selected texts as findings
+        subsection.selectedTexts.forEach((text: string) => {
+          templateFindings.push({
+            category: subsection.subsectionName,
+            description: text,
+            isPositive: false,
+          });
+          
+          templateFindingsData.push({
+            category: subsection.subsectionName,
+            description: text,
+            solution: survey.aiLanguage === 'nl' 
+              ? 'Neem onmiddellijk corrigerende maatregelen om dit veiligheidsrisico te verhelpen en herhaling te voorkomen.'
+              : 'Prenez immédiatement des mesures correctives pour remédier à ce risque de sécurité et prévenir sa récurrence.',
+            isPositive: false,
+            photoUrl: '',
+          });
+        });
+        
+        // Add custom violations as findings
+        subsection.customViolations.forEach((violation: any) => {
+          const violationText = violation.text || violation.description || '';
+          if (violationText) {
+            templateFindings.push({
+              category: subsection.subsectionName,
+              description: violationText,
+              isPositive: false,
+            });
+            
+            templateFindingsData.push({
+              category: subsection.subsectionName,
+              description: violationText,
+              solution: survey.aiLanguage === 'nl' 
+                ? 'Neem onmiddellijk corrigerende maatregelen om dit veiligheidsrisico te verhelpen en herhaling te voorkomen.'
+                : 'Prenez immédiatement des mesures correctives pour remédier à ce risque de sécurité et prévenir sa récurrence.',
+              isPositive: false,
+              photoUrl: '',
+            });
+          }
+        });
+      });
+    });
+    
+    // If we have template findings and no AI findings, use template findings
+    if (templateFindings.length > 0 && (!data.findings || data.findings.length === 0)) {
+      data.findings = templateFindings;
+      data.totalFindings = templateFindings.length.toString();
+      data.totalViolations = templateFindings.length.toString();
+      data.totalGoodPractices = '0';
+      
+      data.violations = templateFindings.map((f: any, idx: number) => {
+        return `${idx + 1}. ${f.category}: ${f.description}`;
+      }).join('\n');
+      
+      data.goodPractices = '';
+      data.findingsData = templateFindingsData;
+    }
   }
   
   return data;

@@ -25,9 +25,7 @@ import Documents from "@/pages/documents";
 import Settings from "@/pages/settings";
 import ReportTemplates from "@/pages/report-templates";
 import ReportTemplateBuilder from "@/pages/report-template-builder";
-import AIFeedbackPage from "@/pages/ai-feedback";
-import AITrainingPage from "@/pages/ai-training";
-import AiDomainsPage from "@/pages/ai-domains";
+import AIManagementPage from "@/pages/ai-management";
 import SurveyTemplatesPage from "@/pages/survey-templates";
 import LoginPage from "@/pages/login";
 import ForgotPasswordPage from "@/pages/forgot-password";
@@ -58,9 +56,12 @@ function Router() {
       <Route path="/report-templates/:id/builder" component={ReportTemplateBuilder} />
       <Route path="/report-templates" component={ReportTemplates} />
       <Route path="/documents" component={Documents} />
-      <Route path="/ai-training" component={AITrainingPage} />
-      <Route path="/ai-feedback" component={AIFeedbackPage} />
-      <Route path="/ai-domains" component={AiDomainsPage} />
+      {/* AI Management - unified interface */}
+      <Route path="/ai-management/:tab?" component={AIManagementPage} />
+      {/* Backwards compatibility - redirect old URLs to new structure */}
+      <Route path="/ai-domains" component={AIManagementPage} />
+      <Route path="/ai-feedback" component={AIManagementPage} />
+      <Route path="/ai-training" component={AIManagementPage} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

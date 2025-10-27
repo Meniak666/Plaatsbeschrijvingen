@@ -1017,7 +1017,9 @@ function ProjectActionDialogs({
   useEffect(() => {
     if (!showCreateContactForm) return;
     
-    const subscription = contactForm.watch((value, { name: fieldName }) => {
+    let timeoutId: NodeJS.Timeout | undefined;
+    
+    const subscription = contactForm.watch((value) => {
       const name = value.name || "";
       const email = value.email || "";
       const phone = value.phone || "";
@@ -1025,6 +1027,11 @@ function ProjectActionDialogs({
       const hasName = name.trim().length >= 3;
       const hasEmail = email.trim().length > 0;
       const hasPhone = phone.trim().length > 0;
+
+      // Clear previous timeout
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
 
       if (!hasName && !hasEmail && !hasPhone) {
         setDuplicates([]);
@@ -1034,13 +1041,14 @@ function ProjectActionDialogs({
 
       // Debounce the API call
       setCheckingDuplicates(true);
-      const timeoutId = setTimeout(async () => {
+      timeoutId = setTimeout(async () => {
         try {
-          const matches = await apiRequest("POST", "/api/contacts/check-duplicates", {
+          const response = await apiRequest("POST", "/api/contacts/check-duplicates", {
             name: hasName ? name.trim() : undefined,
             email: hasEmail ? email.trim() : undefined,
             phone: hasPhone ? phone.trim() : undefined,
           });
+          const matches = await response.json();
           setDuplicates(matches);
         } catch (error) {
           console.error("Failed to check duplicates:", error);
@@ -1049,16 +1057,20 @@ function ProjectActionDialogs({
           setCheckingDuplicates(false);
         }
       }, 500);
-
-      return () => clearTimeout(timeoutId);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+      subscription.unsubscribe();
+    };
   }, [showCreateContactForm, contactForm]);
 
   const createContactMutation = useMutation({
     mutationFn: async (data: InsertContact) => {
-      return await apiRequest("POST", "/api/contacts", data);
+      const response = await apiRequest("POST", "/api/contacts", data);
+      return await response.json();
     },
     onSuccess: (newContact) => {
       queryClient.invalidateQueries({ queryKey: ['/api/contacts'] });
@@ -1070,7 +1082,23 @@ function ProjectActionDialogs({
       setAddContactOpen(false);
     },
     onError: (error: any) => {
-      const errorMessage = error?.message || error?.error || "Failed to create contact";
+      let errorMessage = "Failed to create contact";
+      
+      // Error message format: "409: {"error":"message"}"
+      if (error?.message) {
+        try {
+          // Extract JSON part after the status code
+          const jsonMatch = error.message.match(/\d{3}:\s*({.*})/);
+          if (jsonMatch) {
+            const errorData = JSON.parse(jsonMatch[1]);
+            errorMessage = errorData.error || errorMessage;
+          }
+        } catch (e) {
+          // If parsing fails, use the full error message
+          errorMessage = error.message;
+        }
+      }
+      
       toast({ 
         title: errorMessage,
         variant: "destructive" 

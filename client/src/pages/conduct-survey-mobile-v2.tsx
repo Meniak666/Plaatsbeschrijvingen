@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
@@ -217,6 +218,347 @@ function AddContactDialog({ projectId, onContactAdded }: { projectId: string; on
   );
 }
 
+// Manual Template Mode Component
+function ManualTemplateContent({
+  templateData,
+  templateLoading,
+  selectedTextIds,
+  setSelectedTextIds,
+  expandedSubjects,
+  setExpandedSubjects,
+  expandedSubsections,
+  setExpandedSubsections,
+  selectedContactIds,
+  setSelectedContactIds,
+  contacts,
+  projectId,
+}: {
+  templateData: any;
+  templateLoading: boolean;
+  selectedTextIds: string[];
+  setSelectedTextIds: (ids: string[]) => void;
+  expandedSubjects: string[];
+  setExpandedSubjects: (ids: string[]) => void;
+  expandedSubsections: string[];
+  setExpandedSubsections: (ids: string[]) => void;
+  selectedContactIds: string[];
+  setSelectedContactIds: (ids: string[]) => void;
+  contacts: any[];
+  projectId: string;
+}) {
+  const { toast } = useToast();
+  const [location, navigate] = useLocation();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Calculate score based on selected texts
+  const calculateScore = () => {
+    if (!templateData?.subjects || !templateData?.template?.clientScoringConfig) {
+      return null;
+    }
+
+    const scoringConfig = templateData.template.clientScoringConfig;
+    let totalScore = 0;
+    let totalWeight = 0;
+
+    // Iterate through all texts and calculate weighted score
+    templateData.subjects.forEach((subject: any) => {
+      subject.subsections?.forEach((subsection: any) => {
+        subsection.texts?.forEach((text: any) => {
+          if (selectedTextIds.includes(text.id)) {
+            const weight = text.weight || 1;
+            totalWeight += weight;
+            totalScore += (text.score || 0) * weight;
+          }
+        });
+      });
+    });
+
+    if (totalWeight === 0) return null;
+
+    const avgScore = totalScore / totalWeight;
+
+    // Determine rating based on score and config
+    let rating = 'Excellent';
+    if (avgScore < scoringConfig.bad) {
+      rating = 'Bad';
+    } else if (avgScore < scoringConfig.medium) {
+      rating = 'Medium';
+    } else if (avgScore < scoringConfig.good) {
+      rating = 'Good';
+    }
+
+    return { avgScore: avgScore.toFixed(1), rating };
+  };
+
+  const scoreData = calculateScore();
+
+  const handleTextToggle = (textId: string) => {
+    if (selectedTextIds.includes(textId)) {
+      setSelectedTextIds(selectedTextIds.filter(id => id !== textId));
+    } else {
+      setSelectedTextIds([...selectedTextIds, textId]);
+    }
+  };
+
+  const handleSubjectToggle = (subjectId: string) => {
+    if (expandedSubjects.includes(subjectId)) {
+      setExpandedSubjects(expandedSubjects.filter(id => id !== subjectId));
+    } else {
+      setExpandedSubjects([...expandedSubjects, subjectId]);
+    }
+  };
+
+  const handleSubsectionToggle = (subsectionId: string) => {
+    if (expandedSubsections.includes(subsectionId)) {
+      setExpandedSubsections(expandedSubsections.filter(id => id !== subsectionId));
+    } else {
+      setExpandedSubsections([...expandedSubsections, subsectionId]);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (selectedTextIds.length === 0) {
+      toast({
+        title: "No items selected",
+        description: "Please select at least one item from the template",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!templateData?.template?.id) {
+      toast({
+        title: "Configuration Error",
+        description: "Template data is malformed. Please refresh and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // Step 1: Create the survey
+      const surveyResponse = await apiRequest('POST', '/api/surveys-v2', {
+        projectId,
+        aiLanguage: 'nl',
+        surveyMode: 'manual-template',
+        templateId: templateData.template.id,
+        selectedContactIds,
+        status: 'completed',
+        notes: '',
+      });
+
+      const survey = await surveyResponse.json();
+      console.log('[MANUAL-TEMPLATE] Created survey:', survey.id);
+
+      // Step 2: Group selected texts by subsection
+      const subsectionMap = new Map<string, string[]>();
+      
+      templateData.subjects.forEach((subject: any) => {
+        subject.subsections?.forEach((subsection: any) => {
+          subsection.texts?.forEach((text: any) => {
+            if (selectedTextIds.includes(text.id)) {
+              if (!subsectionMap.has(subsection.id)) {
+                subsectionMap.set(subsection.id, []);
+              }
+              subsectionMap.get(subsection.id)!.push(text.id);
+            }
+          });
+        });
+      });
+
+      // Step 3: Create template responses for each subsection
+      const templateResponses = Array.from(subsectionMap.entries()).map(([subsectionId, textIds]) => ({
+        subsectionId,
+        selectedTextIds: textIds,
+        status: 'completed',
+      }));
+
+      if (templateResponses.length > 0) {
+        await apiRequest('POST', `/api/surveys-v2/${survey.id}/template-responses`, templateResponses);
+        console.log('Created template responses');
+      }
+
+      toast({
+        title: "Survey created",
+        description: "Your manual template survey has been created successfully",
+      });
+
+      navigate('/');
+    } catch (error) {
+      console.error('Error creating survey:', error);
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to create survey. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (templateLoading) {
+    return (
+      <Card>
+        <CardContent className="p-8 flex flex-col items-center justify-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Loading template...</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!templateData?.subjects || templateData.subjects.length === 0) {
+    return (
+      <Card>
+        <CardContent className="p-8 flex flex-col items-center justify-center gap-4">
+          <p className="text-sm text-muted-foreground">No template data available</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Score Display */}
+      {scoreData && (
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Current Score</p>
+                <p className="text-2xl font-bold">{scoreData.avgScore}</p>
+              </div>
+              <Badge 
+                variant={
+                  scoreData.rating === 'Excellent' ? 'default' :
+                  scoreData.rating === 'Good' ? 'default' :
+                  scoreData.rating === 'Medium' ? 'secondary' :
+                  'destructive'
+                }
+                className="text-lg px-4 py-1"
+              >
+                {scoreData.rating}
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Template Selection */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Select Items ({selectedTextIds.length} selected)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Accordion type="multiple" value={expandedSubjects} onValueChange={setExpandedSubjects}>
+            {templateData.subjects.map((subject: any) => (
+              <AccordionItem key={subject.id} value={subject.id}>
+                <AccordionTrigger className="text-left">
+                  <span className="font-semibold">{subject.name}</span>
+                </AccordionTrigger>
+                <AccordionContent>
+                  <Accordion type="multiple" value={expandedSubsections} onValueChange={setExpandedSubsections}>
+                    {subject.subsections?.map((subsection: any) => (
+                      <AccordionItem key={subsection.id} value={subsection.id} className="border-l-2 ml-2 pl-2">
+                        <AccordionTrigger className="text-left text-sm">
+                          {subsection.name}
+                        </AccordionTrigger>
+                        <AccordionContent>
+                          <div className="space-y-2 ml-2">
+                            {subsection.texts?.map((text: any) => (
+                              <label 
+                                key={text.id} 
+                                className="flex items-start gap-3 p-2 rounded hover-elevate cursor-pointer"
+                                htmlFor={`checkbox-text-${text.id}`}
+                              >
+                                <Checkbox
+                                  id={`checkbox-text-${text.id}`}
+                                  checked={selectedTextIds.includes(text.id)}
+                                  onCheckedChange={() => handleTextToggle(text.id)}
+                                  className="mt-1"
+                                  data-testid={`checkbox-text-${text.id}`}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-sm leading-relaxed">{text.text}</p>
+                                  {text.score !== undefined && (
+                                    <Badge variant="outline" className="mt-1 text-xs">
+                                      Score: {text.score}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </label>
+                            ))}
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </CardContent>
+      </Card>
+
+      {/* Contact Selection */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Select Contacts ({selectedContactIds.length} selected)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            {contacts.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No contacts available for this project
+              </p>
+            ) : (
+              contacts.map((contact) => (
+                <label
+                  key={contact.id}
+                  className="flex items-center gap-3 p-2 rounded hover-elevate cursor-pointer"
+                  htmlFor={`checkbox-contact-${contact.id}`}
+                  data-testid={`contact-item-${contact.id}`}
+                >
+                  <Checkbox
+                    id={`checkbox-contact-${contact.id}`}
+                    checked={selectedContactIds.includes(contact.id)}
+                    onCheckedChange={() => {
+                      if (selectedContactIds.includes(contact.id)) {
+                        setSelectedContactIds(selectedContactIds.filter(id => id !== contact.id));
+                      } else {
+                        setSelectedContactIds([...selectedContactIds, contact.id]);
+                      }
+                    }}
+                  />
+                  <div className="flex-1">
+                    <p className="font-medium">{contact.name}</p>
+                    <p className="text-xs text-muted-foreground">{contact.role}</p>
+                  </div>
+                </label>
+              ))
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Submit Button */}
+      <div className="sticky bottom-0 bg-background pt-4 pb-4">
+        <Button
+          onClick={handleSubmit}
+          disabled={isSubmitting || selectedTextIds.length === 0}
+          className="w-full"
+          size="lg"
+          data-testid="button-submit-survey"
+        >
+          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Create Survey
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function ConductSurveyMobileV2() {
   const { toast } = useToast();
   const [location, navigate] = useLocation();
@@ -347,6 +689,11 @@ export default function ConductSurveyMobileV2() {
   
   // Page 2: Site Photos (up to 10)
   const [sitePhotos, setSitePhotos] = useState<PhotoData[]>([]);
+  
+  // Manual Template Mode: track selected texts and accordion state
+  const [selectedTextIds, setSelectedTextIds] = useState<string[]>([]);
+  const [expandedSubjects, setExpandedSubjects] = useState<string[]>([]);
+  const [expandedSubsections, setExpandedSubsections] = useState<string[]>([]);
   
   // Learning system: track thumbs-up counts for auto-selection
   const [hazardLearning, setHazardLearning] = useState<Record<string, number>>(() => {
@@ -2022,8 +2369,24 @@ export default function ConductSurveyMobileV2() {
 
       {/* Content */}
       <div className="p-4 pb-24">
-        {currentPage === 0 ? (
-          /* PAGE 1: OVERVIEW */
+        {surveyMode === 'manual-template' ? (
+          /* MANUAL TEMPLATE MODE */
+          <ManualTemplateContent
+            templateData={templateData}
+            templateLoading={templateLoading}
+            selectedTextIds={selectedTextIds}
+            setSelectedTextIds={setSelectedTextIds}
+            expandedSubjects={expandedSubjects}
+            setExpandedSubjects={setExpandedSubjects}
+            expandedSubsections={expandedSubsections}
+            setExpandedSubsections={setExpandedSubsections}
+            selectedContactIds={selectedContactIds}
+            setSelectedContactIds={setSelectedContactIds}
+            contacts={contacts}
+            projectId={selectedProject}
+          />
+        ) : currentPage === 0 ? (
+          /* PAGE 1: OVERVIEW (Pure AI & AI+Template modes) */
           <Card>
             <CardHeader>
               <CardTitle>Take Global Picture and Picture Name Contractor</CardTitle>

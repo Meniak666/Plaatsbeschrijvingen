@@ -688,7 +688,9 @@ export type ScoringConfig = z.infer<typeof scoringConfigSchema>;
 export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true }).extend({
   scoringConfig: scoringConfigSchema.nullable().optional(),
 });
-export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true });
+export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true }).extend({
+  name: z.string().min(1, "Name is required"),
+});
 export const insertSurveyTemplateSchema = createInsertSchema(surveyTemplates).omit({ id: true, createdAt: true });
 export const insertTemplateCheckSchema = createInsertSchema(templateChecks).omit({ id: true });
 export const insertSurveySchema = createInsertSchema(surveys).omit({ id: true, createdAt: true, score: true });

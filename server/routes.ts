@@ -2360,6 +2360,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Upload photo for a survey
+  app.post("/api/surveys-v2/:surveyId/upload-photo", (req, res) => {
+    upload.single("photo")(req, res, async (err) => {
+      try {
+        if (err) {
+          if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ error: "File size exceeds 10MB limit" });
+          }
+          return res.status(400).json({ error: err.message });
+        }
+        
+        if (!req.file) {
+          return res.status(400).json({ error: "No photo uploaded" });
+        }
+        
+        const surveyId = req.params.surveyId;
+        
+        // Verify survey exists
+        const survey = await storage.getSurveyV2(surveyId);
+        if (!survey) {
+          return res.status(404).json({ error: "Survey not found" });
+        }
+        
+        // Return the uploaded photo URL
+        const photoUrl = `/uploads/${req.file.filename}`;
+        res.status(200).json({ photoUrl });
+      } catch (error) {
+        console.error("Error uploading photo:", error);
+        res.status(500).json({ error: "Failed to upload photo" });
+      }
+    });
+  });
+
   // Get template subsection responses for a survey
   app.get("/api/surveys-v2/:surveyId/template-responses", async (req, res) => {
     try {

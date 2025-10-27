@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/accordion";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { ArrowLeft, Save, Check, Upload } from "lucide-react";
+import { ArrowLeft, Save, Check, Upload, X, Camera, Image as ImageIcon } from "lucide-react";
 
 interface Template {
   id: string;
@@ -60,6 +60,14 @@ export default function ConductTemplateSurvey() {
 
   const [responses, setResponses] = useState<Map<string, SubsectionResponse>>(new Map());
   const [newCustomViolation, setNewCustomViolation] = useState<Map<string, string>>(new Map());
+  
+  // Global photo state
+  const [globalPhoto, setGlobalPhoto] = useState<{ url: string; file?: File } | null>(null);
+  const globalPhotoInputRef = useRef<HTMLInputElement>(null);
+  
+  // Contacts state
+  const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
+  const [contactsPresent, setContactsPresent] = useState<Array<{contactId: string; wasPresent: boolean}>>([]);
 
   // Fetch survey details
   const { data: survey, isLoading: surveyLoading } = useQuery<any>({
@@ -96,6 +104,12 @@ export default function ConductTemplateSurvey() {
     },
     enabled: !!surveyId,
   });
+  
+  // Fetch project contacts
+  const { data: contacts = [] } = useQuery<any[]>({
+    queryKey: [`/api/projects/${survey?.projectId}/contacts`],
+    enabled: !!survey?.projectId,
+  });
 
   // Load existing responses into state
   useEffect(() => {
@@ -113,10 +127,156 @@ export default function ConductTemplateSurvey() {
       setResponses(responseMap);
     }
   }, [existingResponses]);
+  
+  // Load global photo and contacts from survey
+  useEffect(() => {
+    if (survey) {
+      if (survey.globalPhotoUrl) {
+        setGlobalPhoto({ url: survey.globalPhotoUrl });
+      }
+      if (survey.selectedContactIds && Array.isArray(survey.selectedContactIds)) {
+        setSelectedContactIds(survey.selectedContactIds);
+      }
+      if (survey.contactsPresent && Array.isArray(survey.contactsPresent)) {
+        setContactsPresent(survey.contactsPresent);
+      }
+    }
+  }, [survey]);
+  
+  // Initialize contactsPresent when contacts are loaded
+  useEffect(() => {
+    if (contacts.length > 0) {
+      // Merge existing presence data with new contacts
+      const currentPresenceIds = contactsPresent.map(cp => cp.contactId);
+      const newContacts = contacts.filter((c: any) => !currentPresenceIds.includes(c.id));
+      
+      if (newContacts.length > 0) {
+        const newPresence = newContacts.map((contact: any) => ({
+          contactId: contact.id,
+          wasPresent: false,
+        }));
+        setContactsPresent(prev => [...prev, ...newPresence]);
+      }
+    }
+  }, [contacts, contactsPresent]);
+
+  // Photo upload handlers
+  const handleGlobalPhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setGlobalPhoto({ url, file });
+    }
+  };
+  
+  const handleGlobalPhotoRemove = () => {
+    setGlobalPhoto(null);
+    if (globalPhotoInputRef.current) {
+      globalPhotoInputRef.current.value = '';
+    }
+  };
+  
+  const handleSubsectionPhotoUpload = async (subsectionId: string, file: File) => {
+    try {
+      const formData = new FormData();
+      formData.append('photo', file);
+      
+      const res = await fetch(`/api/surveys-v2/${surveyId}/upload-photo`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      
+      if (!res.ok) throw new Error('Failed to upload photo');
+      
+      const { photoUrl } = await res.json();
+      
+      const response = getResponse(subsectionId);
+      const newResponses = new Map(responses);
+      newResponses.set(subsectionId, {
+        ...response,
+        photoUrls: [...response.photoUrls, photoUrl],
+      });
+      setResponses(newResponses);
+      
+      toast({
+        title: "Photo Uploaded",
+        description: "Photo added successfully",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Upload Failed",
+        description: error.message || "Failed to upload photo",
+        variant: "destructive",
+      });
+    }
+  };
+  
+  const removeSubsectionPhoto = (subsectionId: string, index: number) => {
+    const response = getResponse(subsectionId);
+    const newResponses = new Map(responses);
+    newResponses.set(subsectionId, {
+      ...response,
+      photoUrls: response.photoUrls.filter((_, i) => i !== index),
+    });
+    setResponses(newResponses);
+  };
+  
+  // Contact management handlers
+  const toggleContactPresence = (contactId: string) => {
+    setContactsPresent(prev =>
+      prev.map(cp =>
+        cp.contactId === contactId
+          ? { ...cp, wasPresent: !cp.wasPresent }
+          : cp
+      )
+    );
+  };
 
   // Save responses mutation
   const saveResponsesMutation = useMutation({
     mutationFn: async () => {
+      // Handle global photo upload/removal
+      let globalPhotoUrl: string | null = null;
+      
+      if (globalPhoto?.file) {
+        // Upload new photo
+        const formData = new FormData();
+        formData.append('photo', globalPhoto.file);
+        
+        const res = await fetch(`/api/surveys-v2/${surveyId}/upload-photo`, {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+        });
+        
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.error || 'Failed to upload global photo');
+        }
+        
+        const { photoUrl } = await res.json();
+        globalPhotoUrl = photoUrl;
+        
+        // Update local state to use server URL instead of blob
+        setGlobalPhoto({ url: photoUrl });
+      } else if (globalPhoto?.url) {
+        // Keep existing uploaded photo URL (not a blob)
+        globalPhotoUrl = globalPhoto.url;
+      }
+      // else: globalPhoto is null, so globalPhotoUrl will be null (photo removed)
+      
+      // Get list of contacts marked as present
+      const presentContactIds = contactsPresent.filter(cp => cp.wasPresent).map(cp => cp.contactId);
+      
+      // Update survey with global photo and contacts
+      await apiRequest("PATCH", `/api/surveys-v2/${surveyId}`, {
+        globalPhotoUrl,
+        selectedContactIds: presentContactIds,
+        contactsPresent,
+      });
+      
+      // Save template responses
       const responsesArray = Array.from(responses.values());
       return apiRequest("POST", `/api/surveys-v2/${surveyId}/template-responses`, responsesArray);
     },
@@ -139,12 +299,50 @@ export default function ConductTemplateSurvey() {
   // Complete survey mutation
   const completeSurveyMutation = useMutation({
     mutationFn: async () => {
-      // First save responses
+      // Handle global photo upload/removal
+      let globalPhotoUrl: string | null = null;
+      
+      if (globalPhoto?.file) {
+        // Upload new photo
+        const formData = new FormData();
+        formData.append('photo', globalPhoto.file);
+        
+        const res = await fetch(`/api/surveys-v2/${surveyId}/upload-photo`, {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+        });
+        
+        if (!res.ok) {
+          const error = await res.json();
+          throw new Error(error.error || 'Failed to upload global photo');
+        }
+        
+        const { photoUrl } = await res.json();
+        globalPhotoUrl = photoUrl;
+        
+        // Update local state to use server URL instead of blob
+        setGlobalPhoto({ url: photoUrl });
+      } else if (globalPhoto?.url) {
+        // Keep existing uploaded photo URL (not a blob)
+        globalPhotoUrl = globalPhoto.url;
+      }
+      // else: globalPhoto is null, so globalPhotoUrl will be null (photo removed)
+      
+      // Get list of contacts marked as present
+      const presentContactIds = contactsPresent.filter(cp => cp.wasPresent).map(cp => cp.contactId);
+      
+      // Save template responses
       const responsesArray = Array.from(responses.values());
       await apiRequest("POST", `/api/surveys-v2/${surveyId}/template-responses`, responsesArray);
 
-      // Then mark survey as completed
-      return apiRequest("PATCH", `/api/surveys-v2/${surveyId}`, { status: "completed" });
+      // Mark survey as completed and update global photo + contacts
+      return apiRequest("PATCH", `/api/surveys-v2/${surveyId}`, {
+        status: "completed",
+        globalPhotoUrl,
+        selectedContactIds: presentContactIds,
+        contactsPresent,
+      });
     },
     onSuccess: () => {
       toast({
@@ -307,6 +505,113 @@ export default function ConductTemplateSurvey() {
         </div>
       </div>
 
+      {/* Global Photo Section */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ImageIcon className="h-5 w-5" />
+            Global Overview Photo
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {globalPhoto ? (
+            <div className="relative">
+              <img
+                src={globalPhoto.url}
+                alt="Global overview"
+                className="w-full max-h-96 object-contain rounded-lg border"
+                data-testid="img-global-photo"
+              />
+              <Button
+                variant="destructive"
+                size="icon"
+                className="absolute top-2 right-2"
+                onClick={handleGlobalPhotoRemove}
+                data-testid="button-remove-global-photo"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          ) : (
+            <div>
+              <input
+                ref={globalPhotoInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleGlobalPhotoSelect}
+                className="hidden"
+                data-testid="input-global-photo"
+              />
+              <Button
+                variant="outline"
+                onClick={() => globalPhotoInputRef.current?.click()}
+                className="w-full"
+                data-testid="button-upload-global-photo"
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Upload Global Overview Photo
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Contacts Section */}
+      {contacts.length > 0 && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Contacts Present During Survey</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Select which contacts were present during this safety tour
+            </p>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {contacts.map((contact: any) => {
+                const presenceData = contactsPresent.find(cp => cp.contactId === contact.id);
+                const wasPresent = presenceData?.wasPresent || false;
+                
+                return (
+                  <div
+                    key={contact.id}
+                    className="flex items-center gap-3 p-3 rounded-lg border hover-elevate"
+                    data-testid={`contact-item-${contact.id}`}
+                  >
+                    <Checkbox
+                      id={`contact-${contact.id}`}
+                      checked={wasPresent}
+                      onCheckedChange={() => toggleContactPresence(contact.id)}
+                      data-testid={`checkbox-contact-${contact.id}`}
+                    />
+                    <Label
+                      htmlFor={`contact-${contact.id}`}
+                      className="flex-1 cursor-pointer"
+                    >
+                      <div>
+                        <p className="font-medium">{contact.name}</p>
+                        {contact.company && (
+                          <p className="text-sm text-muted-foreground">{contact.company}</p>
+                        )}
+                        {contact.email && (
+                          <p className="text-xs text-muted-foreground">{contact.email}</p>
+                        )}
+                      </div>
+                    </Label>
+                  </div>
+                );
+              })}
+            </div>
+            {contactsPresent.filter(cp => cp.wasPresent).length > 0 && (
+              <div className="mt-4 p-3 bg-primary/10 rounded-lg">
+                <p className="text-sm font-medium" data-testid="text-contacts-present-count">
+                  {contactsPresent.filter(cp => cp.wasPresent).length} contact{contactsPresent.filter(cp => cp.wasPresent).length !== 1 ? 's' : ''} marked as present
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Template Structure */}
       <Accordion type="multiple" className="space-y-4">
         {template.subjects.map((subject) => (
@@ -435,12 +740,63 @@ export default function ConductTemplateSurvey() {
                         />
                       </div>
 
-                      {/* Photo Upload Placeholder */}
+                      {/* Photo Upload */}
                       <div>
                         <Label className="text-sm font-medium mb-2">Photos:</Label>
-                        <div className="border-2 border-dashed rounded-lg p-4 text-center text-sm text-muted-foreground">
-                          <Upload className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                          <p>Photo upload coming soon</p>
+                        
+                        {/* Display uploaded photos */}
+                        {response?.photoUrls && response.photoUrls.length > 0 && (
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
+                            {response.photoUrls.map((url, index) => (
+                              <div
+                                key={index}
+                                className="relative group"
+                                data-testid={`photo-${subsection.id}-${index}`}
+                              >
+                                <img
+                                  src={url}
+                                  alt={`Photo ${index + 1}`}
+                                  className="w-full h-32 object-cover rounded-lg border"
+                                />
+                                <Button
+                                  variant="destructive"
+                                  size="icon"
+                                  className="absolute top-1 right-1 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  onClick={() => removeSubsectionPhoto(subsection.id, index)}
+                                  data-testid={`button-remove-photo-${subsection.id}-${index}`}
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        
+                        {/* Upload button */}
+                        <div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                handleSubsectionPhotoUpload(subsection.id, file);
+                                e.target.value = ''; // Reset input
+                              }
+                            }}
+                            className="hidden"
+                            id={`photo-upload-${subsection.id}`}
+                            data-testid={`input-photo-${subsection.id}`}
+                          />
+                          <Button
+                            variant="outline"
+                            onClick={() => document.getElementById(`photo-upload-${subsection.id}`)?.click()}
+                            className="w-full"
+                            data-testid={`button-upload-photo-${subsection.id}`}
+                          >
+                            <Upload className="h-4 w-4 mr-2" />
+                            Upload Photo
+                          </Button>
                         </div>
                       </div>
                     </Card>

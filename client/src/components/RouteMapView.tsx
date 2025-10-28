@@ -166,25 +166,27 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
     }
 
     return () => {
-      // Cleanup routing control
+      // Cleanup routing control properly to avoid "removeLayer" errors
       if (routingControlRef.current && mapRef.current) {
         try {
+          // Clear waypoints first to clean up internal routing state
+          if (routingControlRef.current.setWaypoints) {
+            routingControlRef.current.setWaypoints([]);
+          }
+          
+          // Remove event listeners
+          routingControlRef.current.off();
+          
+          // Now safely remove the control from the map
           mapRef.current.removeControl(routingControlRef.current);
         } catch (e) {
-          // Control already removed
+          console.log('[ROUTE MAP] Routing control cleanup error (ignored):', e);
         }
         routingControlRef.current = null;
       }
       
-      // Cleanup map instance on unmount
-      if (mapRef.current) {
-        try {
-          mapRef.current.remove();
-        } catch (e) {
-          // Map already removed
-        }
-        mapRef.current = null;
-      }
+      // Don't remove the map instance here - let it persist for dialog reopen
+      // Only clear the routing control reference
     };
   }, [surveys, startAddress, onRouteCalculated]);
 

@@ -256,10 +256,9 @@ export default function SurveyTemplates() {
   // Text mutations
   const createTextMutation = useMutation({
     mutationFn: (data: InsertTemplateText) => apiRequest("POST", "/api/texts", data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/templates/${selectedTemplate}/subjects`] });
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/subsections"] });
+    onSuccess: (_, variables) => {
+      // Invalidate the specific text list for this subsection
+      queryClient.invalidateQueries({ queryKey: [`/api/subsections/${variables.subsectionId}/texts`] });
       toast({ title: "Text created successfully" });
       setTextDialog(false);
       textForm.reset();

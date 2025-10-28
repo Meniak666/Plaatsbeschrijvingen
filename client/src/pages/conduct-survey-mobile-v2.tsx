@@ -330,78 +330,36 @@ function ManualTemplateContent({
   // Track photos by item ID (can be textId, subsectionId, or subjectId)
   const [itemPhotos, setItemPhotos] = useState<Map<string, PhotoData[]>>(new Map());
   
-  // Handle file selection from gallery
-  const handleFileSelect = (itemId: string) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.multiple = true;
-    
-    input.onchange = async (e) => {
-      const files = (e.target as HTMLInputElement).files;
-      if (!files) return;
-      
-      const currentPhotos = itemPhotos.get(itemId) || [];
-      if (currentPhotos.length >= 10) {
-        toast({
-          title: "Maximum photos reached",
-          description: "You can only add up to 10 photos per item",
-          variant: "destructive",
-        });
-        return;
-      }
-      
-      const newPhotos: PhotoData[] = [];
-      for (let i = 0; i < Math.min(files.length, 10 - currentPhotos.length); i++) {
-        const file = files[i];
-        const photoId = `photo-${Date.now()}-${Math.random()}`;
-        const url = URL.createObjectURL(file);
-        newPhotos.push({ 
-          id: photoId, 
-          url, 
-          blob: file,
-          aiAnalyzing: false,
-          aiViolations: [],
-          selectedViolationIndices: [],
-          autoSelectedIndices: [],
-          customViolations: [],
-        });
-      }
-      
-      setItemPhotos(prev => {
-        const updated = new Map(prev);
-        updated.set(itemId, [...currentPhotos, ...newPhotos]);
-        return updated;
-      });
-    };
-    
-    input.click();
-  };
+  // File input ref and target tracking for Manual Template Mode
+  const manualTemplateFileInputRef = useRef<HTMLInputElement>(null);
+  const [currentPhotoTarget, setCurrentPhotoTarget] = useState<string | null>(null);
+  const [isCamera, setIsCamera] = useState(false);
   
-  // Handle camera capture
-  const handleCameraCapture = (itemId: string) => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.capture = 'environment';
+  // Handle file input change
+  const handleManualTemplateFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || !currentPhotoTarget) return;
     
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-      
-      const currentPhotos = itemPhotos.get(itemId) || [];
-      if (currentPhotos.length >= 10) {
-        toast({
-          title: "Maximum photos reached",
-          description: "You can only add up to 10 photos per item",
-          variant: "destructive",
-        });
-        return;
-      }
-      
-      const photoId = `photo-${Date.now()}-${Math.random()}`;
+    const itemId = currentPhotoTarget;
+    const currentPhotos = itemPhotos.get(itemId) || [];
+    
+    if (currentPhotos.length >= 10) {
+      toast({
+        title: "Maximum photos reached",
+        description: "You can only add up to 10 photos per item",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const newPhotos: PhotoData[] = [];
+    const limit = isCamera ? 1 : Math.min(files.length, 10 - currentPhotos.length);
+    
+    for (let i = 0; i < limit; i++) {
+      const file = files[i];
+      const photoId = `photo-${Date.now()}-${Math.random()}-${i}`;
       const url = URL.createObjectURL(file);
-      const newPhoto: PhotoData = { 
+      newPhotos.push({ 
         id: photoId, 
         url, 
         blob: file,
@@ -410,16 +368,37 @@ function ManualTemplateContent({
         selectedViolationIndices: [],
         autoSelectedIndices: [],
         customViolations: [],
-      };
-      
-      setItemPhotos(prev => {
-        const updated = new Map(prev);
-        updated.set(itemId, [...currentPhotos, newPhoto]);
-        return updated;
       });
-    };
+    }
     
-    input.click();
+    setItemPhotos(prev => {
+      const updated = new Map(prev);
+      updated.set(itemId, [...currentPhotos, ...newPhotos]);
+      return updated;
+    });
+    
+    // Reset the input
+    if (manualTemplateFileInputRef.current) {
+      manualTemplateFileInputRef.current.value = '';
+    }
+    setCurrentPhotoTarget(null);
+  };
+  
+  // Handle file selection from gallery
+  const handleFileSelect = (itemId: string) => {
+    setCurrentPhotoTarget(itemId);
+    setIsCamera(false);
+    manualTemplateFileInputRef.current?.click();
+  };
+  
+  // Handle camera capture
+  const handleCameraCapture = (itemId: string) => {
+    setCurrentPhotoTarget(itemId);
+    setIsCamera(true);
+    if (manualTemplateFileInputRef.current) {
+      manualTemplateFileInputRef.current.setAttribute('capture', 'environment');
+    }
+    manualTemplateFileInputRef.current?.click();
   };
   
   // Delete photo
@@ -892,6 +871,17 @@ function ManualTemplateContent({
           </p>
         )}
       </div>
+
+      {/* Hidden file input for photo uploads */}
+      <input
+        ref={manualTemplateFileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={handleManualTemplateFileChange}
+        data-testid="input-manual-template-file"
+      />
     </div>
   );
 }

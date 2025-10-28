@@ -231,13 +231,26 @@ function generateReportHTML(report: GeneratedReport): string {
                 </div>
               `;
               
-              // Render selected texts
+              // Render selected texts with color coding
               if (subsection.selectedTexts && subsection.selectedTexts.length > 0) {
                 html += '<div class="selected-texts" style="margin-bottom: 1rem;">';
-                subsection.selectedTexts.forEach((text: string, index: number) => {
+                subsection.selectedTexts.forEach((textObj: { text: string; status: string }, index: number) => {
+                  // Determine color coding based on status
+                  let bgColor, borderColor;
+                  if (textObj.status === 'ok') {
+                    bgColor = '#dcfce7'; // green-100
+                    borderColor = '#4ade80'; // green-400
+                  } else if (textObj.status === 'not-ok') {
+                    bgColor = '#fee2e2'; // red-100
+                    borderColor = '#f87171'; // red-400
+                  } else {
+                    bgColor = '#f3f4f6'; // gray-100
+                    borderColor = '#9ca3af'; // gray-400
+                  }
+                  
                   html += `
-                    <div style="padding: 0.5rem; margin-bottom: 0.5rem; background: #f0fdf4; border: 1px solid #86efac; border-radius: 4px;">
-                      <p style="font-size: 12px; margin: 0;">${text}</p>
+                    <div style="padding: 0.5rem; margin-bottom: 0.5rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
+                      <p style="font-size: 12px; margin: 0;">${textObj.text}</p>
                     </div>
                   `;
                 });

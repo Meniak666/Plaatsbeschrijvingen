@@ -431,13 +431,16 @@ export function transformSurveyV2DataForReport(surveyData: {
         subsections: subject.subsections.map((subsection: any) => {
           const response = responseMap.get(subsection.id);
           
-          // Get selected text content
-          const selectedTexts: string[] = [];
+          // Get selected text content with status information
+          const selectedTexts: Array<{ text: string; status: string }> = [];
           if (response?.selectedTextIds && Array.isArray(response.selectedTextIds)) {
             response.selectedTextIds.forEach((textId: string) => {
               const text = subsection.texts.find((t: any) => t.id === textId);
               if (text) {
-                selectedTexts.push(text.text);
+                selectedTexts.push({
+                  text: text.text,
+                  status: text.status || 'neutral'
+                });
               }
             });
           }
@@ -470,16 +473,16 @@ export function transformSurveyV2DataForReport(surveyData: {
     templateSurveyData.forEach((subject: any) => {
       subject.subsections.forEach((subsection: any) => {
         // Add selected texts as findings
-        subsection.selectedTexts.forEach((text: string) => {
+        subsection.selectedTexts.forEach((textObj: { text: string; status: string }) => {
           templateFindings.push({
             category: subsection.subsectionName,
-            description: text,
+            description: textObj.text,
             isPositive: false,
           });
           
           templateFindingsData.push({
             category: subsection.subsectionName,
-            description: text,
+            description: textObj.text,
             solution: survey.aiLanguage === 'nl' 
               ? 'Neem onmiddellijk corrigerende maatregelen om dit veiligheidsrisico te verhelpen en herhaling te voorkomen.'
               : 'Prenez immédiatement des mesures correctives pour remédier à ce risque de sécurité et prévenir sa récurrence.',

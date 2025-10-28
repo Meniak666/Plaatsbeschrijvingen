@@ -488,6 +488,11 @@ function ManualTemplateContent({
   };
 
   const handleSubmit = async () => {
+    console.log('[DEBUG] handleSubmit called');
+    console.log('[DEBUG] selectedTextIds.length:', selectedTextIds.length);
+    console.log('[DEBUG] itemPhotos.size:', itemPhotos.size);
+    console.log('[DEBUG] itemPhotos keys:', Array.from(itemPhotos.keys()));
+    
     if (selectedTextIds.length === 0 && itemPhotos.size === 0) {
       toast({
         title: "No content to submit",
@@ -508,19 +513,37 @@ function ManualTemplateContent({
 
     setIsSubmitting(true);
     try {
-      // Step 1: Create the survey
-      const surveyResponse = await apiRequest('POST', '/api/surveys-v2', {
-        projectId,
-        aiLanguage: 'nl',
-        surveyMode: 'manual-template',
-        templateId: templateData.template.id,
-        selectedContactIds,
-        status: 'completed',
-        notes: '',
-      });
-
-      const survey = await surveyResponse.json();
-      console.log('[MANUAL-TEMPLATE] Created survey:', survey.id);
+      // Step 1: Create or update the survey
+      // Check if this is an assigned survey by looking at URL params
+      const urlParams = new URLSearchParams(window.location.search);
+      const hasAssignedSurveyId = urlParams.has('surveyId');
+      
+      let survey;
+      if (hasAssignedSurveyId) {
+        // Update existing assigned survey
+        const surveyResponse = await apiRequest('PATCH', `/api/surveys-v2/${surveyId}`, {
+          selectedContactIds,
+          contactsPresent: selectedContactIds, // Mark selected contacts as present
+          status: 'completed',
+          notes: '',
+        });
+        survey = await surveyResponse.json();
+        console.log('[MANUAL-TEMPLATE] Updated assigned survey:', survey.id);
+      } else {
+        // Create new survey
+        const surveyResponse = await apiRequest('POST', '/api/surveys-v2', {
+          projectId,
+          aiLanguage: 'nl',
+          surveyMode: 'manual-template',
+          templateId: templateData.template.id,
+          selectedContactIds,
+          contactsPresent: selectedContactIds, // Mark selected contacts as present
+          status: 'completed',
+          notes: '',
+        });
+        survey = await surveyResponse.json();
+        console.log('[MANUAL-TEMPLATE] Created survey:', survey.id);
+      }
 
       // Step 2: Build a map of subsectionId -> {textIds, photoUrls}
       // This handles:

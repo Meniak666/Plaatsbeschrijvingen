@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet-routing-machine";
@@ -32,13 +32,54 @@ type Survey = {
 type RouteMapViewProps = {
   surveys: Survey[];
   startAddress?: string | null;
-  onRouteCalculated?: (distance: number, duration: number, optimizedSurveyIds?: string[]) => void;
+  onRouteCalculated?: (distance: number, duration: number, optimizedSurveyIds?: string[], userLocationUsed?: boolean) => void;
+  onGeocodingError?: (error: string) => void;
 };
 
-export default function RouteMapView({ surveys, startAddress, onRouteCalculated }: RouteMapViewProps) {
+export default function RouteMapView({ surveys, startAddress, onRouteCalculated, onGeocodingError }: RouteMapViewProps) {
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const routingControlRef = useRef<any>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
+
+  // Geocode user's address
+  useEffect(() => {
+    if (!startAddress) {
+      setUserLocation(null);
+      return;
+    }
+
+    const geocodeAddress = async () => {
+      try {
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(startAddress)}&limit=1`
+        );
+        const data = await response.json();
+        
+        if (data && data.length > 0) {
+          setUserLocation({
+            lat: parseFloat(data[0].lat),
+            lon: parseFloat(data[0].lon)
+          });
+        } else {
+          const errorMsg = "Could not geocode user address. Route will start from first survey.";
+          setUserLocation(null);
+          if (onGeocodingError) {
+            onGeocodingError(errorMsg);
+          }
+        }
+      } catch (error) {
+        console.error("Geocoding error:", error);
+        const errorMsg = "Failed to geocode user address. Route will start from first survey.";
+        setUserLocation(null);
+        if (onGeocodingError) {
+          onGeocodingError(errorMsg);
+        }
+      }
+    };
+
+    geocodeAddress();
+  }, [startAddress]); // Only re-geocode when address changes, not when callback changes
 
   // Calculate distance between two coordinates (Haversine formula)
   const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
@@ -131,9 +172,12 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
     // Create waypoints array from optimized order
     const waypoints: L.LatLng[] = [];
 
-    // If there's a start address, we'd need to geocode it first
-    // For now, start from the first survey location
+    // Add user's location as the first waypoint if available
+    if (userLocation) {
+      waypoints.push(L.latLng(userLocation.lat, userLocation.lon));
+    }
     
+    // Add all survey locations
     optimizedSurveys.forEach((survey) => {
       if (survey.project?.latitude && survey.project?.longitude) {
         waypoints.push(
@@ -144,6 +188,11 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
         );
       }
     });
+
+    // Add user's location as the last waypoint to complete the round trip
+    if (userLocation) {
+      waypoints.push(L.latLng(userLocation.lat, userLocation.lon));
+    }
 
     // Remove existing routing control if any
     if (routingControlRef.current) {
@@ -161,18 +210,49 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
           styles: [{ color: "#3b82f6", weight: 4, opacity: 0.7 }],
         },
         createMarker: (i: number, waypoint: any, n: number) => {
-          const survey = optimizedSurveys[i];
+          // Check if this is the user's start location (first waypoint when user location exists)
+          const isUserStart = userLocation && i === 0;
+          // Check if this is the user's end location (last waypoint when user location exists)
+          const isUserEnd = userLocation && i === n - 1;
+          
+          if (isUserStart || isUserEnd) {
+            // User location marker with text-based icon
+            const iconLabel = isUserStart ? 'S' : 'E';
+            const iconColor = isUserStart ? 'bg-chart-2' : 'bg-chart-1';
+            const marker = L.marker(waypoint.latLng, {
+              draggable: false,
+              icon: L.divIcon({
+                className: "custom-marker",
+                html: `<div class="flex items-center justify-center w-10 h-10 rounded-full ${iconColor} text-white font-bold text-lg border-2 border-white shadow-md">${iconLabel}</div>`,
+                iconSize: [40, 40],
+                iconAnchor: [20, 20],
+              }),
+            });
+
+            marker.bindPopup(`
+              <div class="font-semibold">${isUserStart ? 'Start' : 'End'}: Your Location</div>
+              <div class="text-sm text-gray-600">${startAddress}</div>
+            `);
+
+            return marker;
+          }
+
+          // Survey location marker - adjust index to account for user start location
+          const surveyIndex = userLocation ? i - 1 : i;
+          const survey = optimizedSurveys[surveyIndex];
+          const displayNumber = surveyIndex + 1; // Number for surveys (1, 2, 3...)
+          
           const marker = L.marker(waypoint.latLng, {
             draggable: false,
             icon: L.divIcon({
               className: "custom-marker",
-              html: `<div class="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold text-sm border-2 border-white shadow-md">${i + 1}</div>`,
+              html: `<div class="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground font-bold text-sm border-2 border-white shadow-md">${displayNumber}</div>`,
               iconSize: [32, 32],
               iconAnchor: [16, 16],
             }),
           });
 
-          if (survey.project?.address) {
+          if (survey?.project?.address) {
             marker.bindPopup(`
               <div class="font-semibold">${survey.project.name || 'Project'}</div>
               <div class="text-sm text-gray-600">${survey.project.address}</div>
@@ -194,7 +274,7 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
           const duration = route.summary.totalTime; // in seconds
 
           if (onRouteCalculated) {
-            onRouteCalculated(distance, duration, optimizedSurveyIds);
+            onRouteCalculated(distance, duration, optimizedSurveyIds, !!userLocation);
           }
         }
       });
@@ -245,7 +325,7 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
       // Don't remove the map instance here - let it persist for dialog reopen
       // Only clear the routing control reference
     };
-  }, [surveys, startAddress, onRouteCalculated]);
+  }, [surveys, startAddress, onRouteCalculated, userLocation]);
 
   return (
     <div 

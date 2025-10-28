@@ -67,6 +67,7 @@ export default function UserAgenda() {
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [routeInfo, setRouteInfo] = useState<{ distance: number; duration: number } | null>(null);
   const [selectedDateForRoute, setSelectedDateForRoute] = useState<string | null>(null); // Track which date's route is being shown
+  const [isRoundTrip, setIsRoundTrip] = useState(false); // Track if user location was successfully used
   const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set()); // Track expanded date sections
   const [showMobileSurveyDialog, setShowMobileSurveyDialog] = useState(false);
   const [selectedSurvey, setSelectedSurvey] = useState<ScheduledSurveyWithRelations | null>(null);
@@ -296,8 +297,9 @@ export default function UserAgenda() {
     setShowRouteMap(true);
   };
 
-  const handleRouteCalculated = (distance: number, duration: number, optimizedSurveyIds?: string[]) => {
+  const handleRouteCalculated = (distance: number, duration: number, optimizedSurveyIds?: string[], userLocationUsed?: boolean) => {
     setRouteInfo({ distance, duration });
+    setIsRoundTrip(!!userLocationUsed);
 
     // Automatically reorder surveys based on optimized route
     if (optimizedSurveyIds && optimizedSurveyIds.length > 0 && selectedDateForRoute) {
@@ -334,9 +336,10 @@ export default function UserAgenda() {
       setEditMode(true); // Enable edit mode to show the reordering
       
       // Build toast message with warning if some surveys lack coordinates
+      const roundTripText = userLocationUsed ? " (round trip from your location)" : "";
       const toastDescription = nonGeocodedSurveys.length > 0
-        ? `${optimizedSurveyIds.length} surveys optimized. ${nonGeocodedSurveys.length} survey(s) without coordinates placed at the end. Click "Save Order" to persist changes.`
-        : `Surveys reordered for optimal route. Click "Save Order" to persist changes.`;
+        ? `${optimizedSurveyIds.length} surveys optimized${roundTripText}. ${nonGeocodedSurveys.length} survey(s) without coordinates placed at the end. Click "Save Order" to persist changes.`
+        : `Surveys reordered for optimal route${roundTripText}. Click "Save Order" to persist changes.`;
       
       toast({
         title: "Route Optimized",
@@ -344,6 +347,14 @@ export default function UserAgenda() {
         variant: nonGeocodedSurveys.length > 0 ? "default" : "default",
       });
     }
+  };
+
+  const handleGeocodingError = (error: string) => {
+    toast({
+      title: "Geocoding Warning",
+      description: error,
+      variant: "default",
+    });
   };
 
   const formatDistance = (meters: number) => {
@@ -602,6 +613,11 @@ export default function UserAgenda() {
                   </span>
                 )}
               </DialogTitle>
+              {isRoundTrip && user?.address && (
+                <p className="text-sm text-muted-foreground mt-2">
+                  Round trip starting and ending at: {user.address}
+                </p>
+              )}
             </DialogHeader>
             <div className="space-y-4">
               {routeInfo && (
@@ -621,6 +637,7 @@ export default function UserAgenda() {
                   surveys={surveysByDate.find(([dateKey]) => dateKey === selectedDateForRoute)?.[1] || []} 
                   startAddress={user?.address}
                   onRouteCalculated={handleRouteCalculated}
+                  onGeocodingError={handleGeocodingError}
                 />
               )}
             </div>

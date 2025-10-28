@@ -16,7 +16,6 @@ import Projects from "@/pages/projects";
 import Contacts from "@/pages/contacts";
 import Reports from "@/pages/reports";
 import ConductSurveyMobileV2 from "@/pages/conduct-survey-mobile-v2";
-import ConductTemplateSurvey from "@/pages/conduct-template-survey";
 import SurveyReportPreview from "@/pages/survey-report-preview";
 import Schedule from "@/pages/schedule";
 import UserAgenda from "@/pages/user-agenda";
@@ -46,7 +45,6 @@ function Router() {
       <Route path="/contacts" component={Contacts} />
       <Route path="/surveys" component={Reports} />
       <Route path="/surveys/mobile" component={ConductSurveyMobileV2} />
-      <Route path="/conduct-template-survey/:surveyId" component={ConductTemplateSurvey} />
       <Route path="/surveys/:surveyId/report/:templateId" component={SurveyReportPreview} />
       <Route path="/schedule/user/:userId" component={UserAgenda} />
       <Route path="/schedule" component={Schedule} />

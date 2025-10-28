@@ -113,11 +113,12 @@ function AddContactDialog({ projectId, onContactAdded }: { projectId: string; on
     const timeoutId = setTimeout(async () => {
       setCheckingDuplicates(true);
       try {
-        const matches = await apiRequest("POST", "/api/contacts/check-duplicates", {
+        const response = await apiRequest("POST", "/api/contacts/check-duplicates", {
           name: hasName ? name.trim() : undefined,
           email: hasEmail ? email.trim() : undefined,
           phone: hasPhone ? phone.trim() : undefined,
         });
+        const matches = await response.json();
         setDuplicates(matches);
       } catch (error) {
         console.error("Failed to check duplicates:", error);
@@ -962,10 +963,16 @@ export default function ConductSurveyMobileV2() {
     return stored ? JSON.parse(stored) : {};
   });
   
-  // Generate or retrieve survey ID
+  // Generate or retrieve survey ID from URL parameter
   const [surveyId] = useState(() => {
     const urlParams = new URLSearchParams(window.location.search);
     return urlParams.get('surveyId') || `survey-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  });
+  
+  // Check if this is an assigned survey (surveyId came from URL)
+  const [isAssignedSurvey] = useState(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.has('surveyId');
   });
   
   // Camera state
@@ -981,6 +988,17 @@ export default function ConductSurveyMobileV2() {
   });
 
   const projects = projectsResponse?.data;
+  
+  // Fetch assigned survey data if surveyId is provided
+  const { data: assignedSurveyData, isLoading: assignedSurveyLoading } = useQuery<any>({
+    queryKey: [`/api/surveys-v2/${surveyId}`],
+    enabled: isAssignedSurvey,
+    queryFn: async () => {
+      const res = await fetch(`/api/surveys-v2/${surveyId}`);
+      if (!res.ok) throw new Error("Failed to fetch assigned survey");
+      return res.json();
+    },
+  });
 
   // Fetch selected project details with client info
   const { data: projectDetails } = useQuery<any>({
@@ -1034,6 +1052,36 @@ export default function ConductSurveyMobileV2() {
   });
   
   const contacts = contactsResponse?.data || [];
+  
+  // Load assigned survey data and auto-populate fields
+  useEffect(() => {
+    if (!isAssignedSurvey || !assignedSurveyData || assignedSurveyLoading) return;
+    
+    console.log('[ASSIGNED SURVEY] Loading assigned survey:', assignedSurveyData);
+    
+    // Auto-select project
+    if (assignedSurveyData.projectId && !selectedProject) {
+      setSelectedProject(assignedSurveyData.projectId);
+      console.log('[ASSIGNED SURVEY] Auto-selected project:', assignedSurveyData.projectId);
+    }
+    
+    // Auto-select survey mode if specified
+    if (assignedSurveyData.surveyMode && !surveyMode) {
+      setSurveyMode(assignedSurveyData.surveyMode);
+      console.log('[ASSIGNED SURVEY] Auto-selected mode:', assignedSurveyData.surveyMode);
+    }
+  }, [isAssignedSurvey, assignedSurveyData, assignedSurveyLoading, selectedProject, surveyMode]);
+  
+  // Auto-select project from URL parameter (when navigating from user agenda without surveyId)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const projectIdParam = urlParams.get('projectId');
+    
+    if (projectIdParam && !selectedProject && !isAssignedSurvey) {
+      setSelectedProject(projectIdParam);
+      console.log('[URL PARAM] Auto-selected project from URL:', projectIdParam);
+    }
+  }, [selectedProject, isAssignedSurvey]);
   
   // Initialize/merge contactsPresent when project or contacts change (preserve restored drafts)
   useEffect(() => {
@@ -2646,8 +2694,24 @@ export default function ConductSurveyMobileV2() {
     }
   };
 
-  // Render project selection
+  // Render project selection (or loading state for assigned surveys)
   if (!selectedProject) {
+    // Show loading state if we're loading an assigned survey
+    if (isAssignedSurvey && assignedSurveyLoading) {
+      return (
+        <div className="min-h-screen bg-background p-4 flex items-center justify-center">
+          <Card className="w-full max-w-md">
+            <CardContent className="pt-6">
+              <div className="flex flex-col items-center gap-4">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="text-muted-foreground">Loading assigned survey...</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+    
     return (
       <div className="min-h-screen bg-background p-4">
         <Card>

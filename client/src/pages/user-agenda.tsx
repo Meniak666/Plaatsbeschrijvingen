@@ -88,19 +88,20 @@ export default function UserAgenda() {
   });
 
   const createSurveyMutation = useMutation({
-    mutationFn: async (data: { projectId: string; clientId: string | null; templateId: string }) => {
+    mutationFn: async (data: { projectId: string; clientId: string | null; templateId: string; surveyMode?: string }) => {
       const response = await apiRequest("POST", "/api/surveys-v2", {
         projectId: data.projectId,
         clientId: data.clientId,
         templateId: data.templateId,
-        surveyMode: "manual-template",
+        surveyMode: data.surveyMode || "manual-template",
         status: "in-progress",
       });
       return response.json();
     },
     onSuccess: (surveyData) => {
       setShowMobileSurveyDialog(false);
-      setLocation(`/conduct-template-survey/${surveyData.id}`);
+      // Route to new PWA with surveyId parameter
+      setLocation(`/surveys/mobile?surveyId=${surveyData.id}`);
     },
     onError: (error: any) => {
       toast({
@@ -327,13 +328,19 @@ export default function UserAgenda() {
     if (!selectedSurvey) return;
 
     if (surveyMode === "ai-only") {
-      // AI-only mode: navigate to mobile PWA
+      // AI-only mode: navigate to PWA with projectId, let user choose mode there
       if (selectedSurvey.project?.id) {
         setShowMobileSurveyDialog(false);
         setLocation(`/surveys/mobile?projectId=${selectedSurvey.project.id}`);
+      } else {
+        toast({
+          title: "Error",
+          description: "Project ID is required",
+          variant: "destructive",
+        });
       }
     } else if (surveyMode === "manual-template") {
-      // Template mode: create survey using mutation
+      // Template mode: create survey and navigate to PWA
       if (!selectedTemplateId) {
         toast({
           title: "Template Required",
@@ -356,6 +363,7 @@ export default function UserAgenda() {
         projectId: selectedSurvey.projectId,
         clientId: selectedSurvey.clientId,
         templateId: selectedTemplateId,
+        surveyMode: "manual-template",
       });
     }
   };

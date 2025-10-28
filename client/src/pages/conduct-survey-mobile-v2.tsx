@@ -327,10 +327,120 @@ function ManualTemplateContent({
   const [location, navigate] = useLocation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
-  // Track photos by text ID
-  const [textPhotos, setTextPhotos] = useState<Map<string, PhotoData[]>>(new Map());
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [currentPhotoTextId, setCurrentPhotoTextId] = useState<string | null>(null);
+  // Track photos by item ID (can be textId, subsectionId, or subjectId)
+  const [itemPhotos, setItemPhotos] = useState<Map<string, PhotoData[]>>(new Map());
+  
+  // Handle file selection from gallery
+  const handleFileSelect = (itemId: string) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    
+    input.onchange = async (e) => {
+      const files = (e.target as HTMLInputElement).files;
+      if (!files) return;
+      
+      const currentPhotos = itemPhotos.get(itemId) || [];
+      if (currentPhotos.length >= 10) {
+        toast({
+          title: "Maximum photos reached",
+          description: "You can only add up to 10 photos per item",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      const newPhotos: PhotoData[] = [];
+      for (let i = 0; i < Math.min(files.length, 10 - currentPhotos.length); i++) {
+        const file = files[i];
+        const photoId = `photo-${Date.now()}-${Math.random()}`;
+        const url = URL.createObjectURL(file);
+        newPhotos.push({ 
+          id: photoId, 
+          url, 
+          blob: file,
+          aiAnalyzing: false,
+          aiViolations: [],
+          selectedViolationIndices: [],
+          autoSelectedIndices: [],
+          customViolations: [],
+        });
+      }
+      
+      setItemPhotos(prev => {
+        const updated = new Map(prev);
+        updated.set(itemId, [...currentPhotos, ...newPhotos]);
+        return updated;
+      });
+    };
+    
+    input.click();
+  };
+  
+  // Handle camera capture
+  const handleCameraCapture = (itemId: string) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.capture = 'environment';
+    
+    input.onchange = async (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      
+      const currentPhotos = itemPhotos.get(itemId) || [];
+      if (currentPhotos.length >= 10) {
+        toast({
+          title: "Maximum photos reached",
+          description: "You can only add up to 10 photos per item",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      const photoId = `photo-${Date.now()}-${Math.random()}`;
+      const url = URL.createObjectURL(file);
+      const newPhoto: PhotoData = { 
+        id: photoId, 
+        url, 
+        blob: file,
+        aiAnalyzing: false,
+        aiViolations: [],
+        selectedViolationIndices: [],
+        autoSelectedIndices: [],
+        customViolations: [],
+      };
+      
+      setItemPhotos(prev => {
+        const updated = new Map(prev);
+        updated.set(itemId, [...currentPhotos, newPhoto]);
+        return updated;
+      });
+    };
+    
+    input.click();
+  };
+  
+  // Delete photo
+  const deletePhoto = (itemId: string, photoIndex: number) => {
+    const photos = itemPhotos.get(itemId) || [];
+    const photo = photos[photoIndex];
+    if (photo) {
+      URL.revokeObjectURL(photo.url);
+    }
+    
+    setItemPhotos(prev => {
+      const updated = new Map(prev);
+      const remaining = photos.filter((_, i) => i !== photoIndex);
+      if (remaining.length === 0) {
+        updated.delete(itemId);
+      } else {
+        updated.set(itemId, remaining);
+      }
+      return updated;
+    });
+  };
 
   // Calculate score based on selected texts
   const calculateScore = () => {
@@ -462,9 +572,14 @@ function ManualTemplateContent({
       }
 
       // Step 4: Upload photos if any
-      if (sitePhotos.length > 0) {
-        console.log(`[MANUAL-TEMPLATE] Uploading ${sitePhotos.length} photos...`);
-        const photoUploadPromises = sitePhotos.map(async (photo) => {
+      const allPhotos: PhotoData[] = [];
+      itemPhotos.forEach((photos) => {
+        allPhotos.push(...photos);
+      });
+      
+      if (allPhotos.length > 0) {
+        console.log(`[MANUAL-TEMPLATE] Uploading ${allPhotos.length} photos...`);
+        const photoUploadPromises = allPhotos.map(async (photo) => {
           const formData = new FormData();
           formData.append('file', photo.blob);
           formData.append('surveyId', survey.id);
@@ -487,7 +602,7 @@ function ManualTemplateContent({
 
       toast({
         title: "Survey created",
-        description: `Your manual template survey has been created successfully${sitePhotos.length > 0 ? ` with ${sitePhotos.length} photo(s)` : ''}`,
+        description: `Your manual template survey has been created successfully${allPhotos.length > 0 ? ` with ${allPhotos.length} photo(s)` : ''}`,
       });
 
       navigate('/');
@@ -524,6 +639,70 @@ function ManualTemplateContent({
     );
   }
 
+  // Render photo section for any item
+  const renderPhotoSection = (itemId: string, label: string) => {
+    const photos = itemPhotos.get(itemId) || [];
+    
+    return (
+      <div className="mt-3 pl-6 space-y-2">
+        <div className="flex items-center gap-2">
+          <p className="text-xs font-medium text-muted-foreground">{label} Photos ({photos.length}/10)</p>
+        </div>
+        
+        {/* Photo Upload Buttons */}
+        {photos.length < 10 && (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleCameraCapture(itemId)}
+              className="flex-1"
+              data-testid={`button-camera-${itemId}`}
+            >
+              <Camera className="h-3 w-3 mr-1" />
+              Camera
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => handleFileSelect(itemId)}
+              className="flex-1"
+              data-testid={`button-gallery-${itemId}`}
+            >
+              <ImagePlus className="h-3 w-3 mr-1" />
+              Gallery
+            </Button>
+          </div>
+        )}
+        
+        {/* Photo Grid */}
+        {photos.length > 0 && (
+          <div className="grid grid-cols-3 gap-2">
+            {photos.map((photo, index) => (
+              <div key={photo.id} className="relative">
+                <img
+                  src={photo.url}
+                  alt={`${label} ${index + 1}`}
+                  className="w-full h-20 object-cover rounded"
+                  data-testid={`img-photo-${itemId}-${index}`}
+                />
+                <Button
+                  size="icon"
+                  variant="destructive"
+                  className="absolute top-0.5 right-0.5 h-5 w-5"
+                  onClick={() => deletePhoto(itemId, index)}
+                  data-testid={`button-delete-photo-${itemId}-${index}`}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {/* Score Display */}
@@ -551,142 +730,97 @@ function ManualTemplateContent({
         </Card>
       )}
 
-      {/* Site Photos (Optional) */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Site Photos (Optional) - {sitePhotos.length} photos</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Add Photo Buttons */}
-          {sitePhotos.length < 10 && (
-            <div className="flex gap-2">
-              <Button 
-                onClick={() => startCamera('site')} 
-                variant="outline" 
-                className="flex-1"
-                data-testid="button-camera-site"
-              >
-                <Camera className="h-4 w-4 mr-2" />
-                Take Photo
-              </Button>
-              <Button 
-                onClick={() => openGallery('site')} 
-                variant="outline" 
-                className="flex-1"
-                data-testid="button-gallery-site"
-              >
-                <ImagePlus className="h-4 w-4 mr-2" />
-                Add from Gallery
-              </Button>
-            </div>
-          )}
-          
-          {/* Photo Grid */}
-          {sitePhotos.length > 0 && (
-            <div className="grid grid-cols-2 gap-2">
-              {sitePhotos.map((photo, index) => (
-                <div key={photo.id} className="relative">
-                  <img 
-                    src={photo.url} 
-                    alt={`Site ${index + 1}`} 
-                    className="w-full h-32 object-cover rounded-lg"
-                    data-testid={`img-site-photo-${index}`}
-                  />
-                  <Button
-                    size="icon"
-                    variant="destructive"
-                    className="absolute top-1 right-1 h-6 w-6"
-                    onClick={() => {
-                      URL.revokeObjectURL(photo.url);
-                      setSitePhotos(prev => prev.filter((_, i) => i !== index));
-                    }}
-                    data-testid={`button-delete-site-photo-${index}`}
-                  >
-                    <X className="h-3 w-3" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-          
-          {sitePhotos.length === 0 && (
-            <p className="text-sm text-muted-foreground text-center py-4">
-              No photos added yet. Photos are optional for manual template surveys.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Template Selection */}
+      {/* Template Selection with hierarchical photos */}
       <Card>
         <CardHeader>
           <CardTitle>Select Items ({selectedTextIds.length} selected)</CardTitle>
         </CardHeader>
         <CardContent>
           <Accordion type="multiple" value={expandedSubjects} onValueChange={setExpandedSubjects}>
-            {templateData.subjects.map((subject: any) => (
-              <AccordionItem key={subject.id} value={subject.id}>
-                <AccordionTrigger className="text-left">
-                  <span className="font-semibold">{subject.name}</span>
-                </AccordionTrigger>
-                <AccordionContent>
-                  <Accordion type="multiple" value={expandedSubsections} onValueChange={setExpandedSubsections}>
-                    {subject.subsections?.map((subsection: any) => (
-                      <AccordionItem key={subsection.id} value={subsection.id} className="border-l-2 ml-2 pl-2">
-                        <AccordionTrigger className="text-left text-sm">
-                          {subsection.name}
-                        </AccordionTrigger>
-                        <AccordionContent>
-                          <div className="space-y-2 ml-2">
-                            {subsection.texts?.map((text: any) => (
-                              <label 
-                                key={text.id} 
-                                className={`flex items-start gap-3 p-2 rounded ${text.autoShow ? 'opacity-75' : 'hover-elevate cursor-pointer'}`}
-                                htmlFor={`checkbox-text-${text.id}`}
-                              >
-                                <Checkbox
-                                  id={`checkbox-text-${text.id}`}
-                                  checked={selectedTextIds.includes(text.id)}
-                                  onCheckedChange={() => !text.autoShow && handleTextToggle(text.id)}
-                                  disabled={text.autoShow}
-                                  className="mt-1"
-                                  data-testid={`checkbox-text-${text.id}`}
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    <div 
-                                      className={`w-3 h-3 rounded-full flex-shrink-0 ${
-                                        text.status === 'ok' ? 'bg-green-500' : 
-                                        text.status === 'not-ok' ? 'bg-red-500' : 
-                                        'bg-gray-400'
-                                      }`}
-                                      title={text.status === 'ok' ? 'OK' : text.status === 'not-ok' ? 'Not OK' : 'Neutral'}
-                                    />
-                                    <p className="text-sm leading-relaxed flex-1">{text.text}</p>
+            {templateData.subjects.map((subject: any) => {
+              const hasSubsections = subject.subsections && subject.subsections.length > 0;
+              
+              return (
+                <AccordionItem key={subject.id} value={subject.id}>
+                  <AccordionTrigger className="text-left">
+                    <span className="font-semibold">{subject.name}</span>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    {hasSubsections ? (
+                      <Accordion type="multiple" value={expandedSubsections} onValueChange={setExpandedSubsections}>
+                        {subject.subsections.map((subsection: any) => {
+                          const hasTexts = subsection.texts && subsection.texts.length > 0;
+                          
+                          return (
+                            <AccordionItem key={subsection.id} value={subsection.id} className="border-l-2 ml-2 pl-2">
+                              <AccordionTrigger className="text-left text-sm">
+                                {subsection.name}
+                              </AccordionTrigger>
+                              <AccordionContent>
+                                {hasTexts ? (
+                                  <div className="space-y-4 ml-2">
+                                    {subsection.texts.map((text: any) => (
+                                      <div key={text.id}>
+                                        <label 
+                                          className={`flex items-start gap-3 p-2 rounded ${text.autoShow ? 'opacity-75' : 'hover-elevate cursor-pointer'}`}
+                                          htmlFor={`checkbox-text-${text.id}`}
+                                        >
+                                          <Checkbox
+                                            id={`checkbox-text-${text.id}`}
+                                            checked={selectedTextIds.includes(text.id)}
+                                            onCheckedChange={() => !text.autoShow && handleTextToggle(text.id)}
+                                            disabled={text.autoShow}
+                                            className="mt-1"
+                                            data-testid={`checkbox-text-${text.id}`}
+                                          />
+                                          <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2">
+                                              <div 
+                                                className={`w-3 h-3 rounded-full flex-shrink-0 ${
+                                                  text.status === 'ok' ? 'bg-green-500' : 
+                                                  text.status === 'not-ok' ? 'bg-red-500' : 
+                                                  'bg-gray-400'
+                                                }`}
+                                                title={text.status === 'ok' ? 'OK' : text.status === 'not-ok' ? 'Not OK' : 'Neutral'}
+                                              />
+                                              <p className="text-sm leading-relaxed flex-1">{text.text}</p>
+                                            </div>
+                                            <div className="flex gap-1 mt-1">
+                                              {text.autoShow && (
+                                                <Badge variant="default" className="text-xs">
+                                                  Auto-show
+                                                </Badge>
+                                              )}
+                                              {text.score !== undefined && (
+                                                <Badge variant="outline" className="text-xs">
+                                                  Score: {text.score}
+                                                </Badge>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </label>
+                                        {/* Photos under text */}
+                                        {renderPhotoSection(text.id, text.text.substring(0, 20))}
+                                      </div>
+                                    ))}
                                   </div>
-                                  <div className="flex gap-1 mt-1">
-                                    {text.autoShow && (
-                                      <Badge variant="default" className="text-xs">
-                                        Auto-show
-                                      </Badge>
-                                    )}
-                                    {text.score !== undefined && (
-                                      <Badge variant="outline" className="text-xs">
-                                        Score: {text.score}
-                                      </Badge>
-                                    )}
-                                  </div>
-                                </div>
-                              </label>
-                            ))}
-                          </div>
-                        </AccordionContent>
-                      </AccordionItem>
-                    ))}
-                  </Accordion>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
+                                ) : (
+                                  /* No texts - photos go under subsection */
+                                  renderPhotoSection(subsection.id, subsection.name)
+                                )}
+                              </AccordionContent>
+                            </AccordionItem>
+                          );
+                        })}
+                      </Accordion>
+                    ) : (
+                      /* No subsections - photos go directly under subject */
+                      renderPhotoSection(subject.id, subject.name)
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+              );
+            })}
           </Accordion>
         </CardContent>
       </Card>
@@ -3045,10 +3179,6 @@ export default function ConductSurveyMobileV2() {
             setSelectedContactIds={setSelectedContactIds}
             contacts={contacts}
             projectId={selectedProject}
-            sitePhotos={sitePhotos}
-            setSitePhotos={setSitePhotos}
-            startCamera={startCamera}
-            openGallery={openGallery}
           />
         ) : currentPage === 0 ? (
           /* PAGE 1: OVERVIEW (Pure AI & AI+Template modes) */

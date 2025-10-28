@@ -32,13 +32,66 @@ type Survey = {
 type RouteMapViewProps = {
   surveys: Survey[];
   startAddress?: string | null;
-  onRouteCalculated?: (distance: number, duration: number) => void;
+  onRouteCalculated?: (distance: number, duration: number, optimizedSurveyIds?: string[]) => void;
 };
 
 export default function RouteMapView({ surveys, startAddress, onRouteCalculated }: RouteMapViewProps) {
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const routingControlRef = useRef<any>(null);
+
+  // Calculate distance between two coordinates (Haversine formula)
+  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const R = 6371e3; // Earth's radius in meters
+    const φ1 = lat1 * Math.PI / 180;
+    const φ2 = lat2 * Math.PI / 180;
+    const Δφ = (lat2 - lat1) * Math.PI / 180;
+    const Δλ = (lon2 - lon1) * Math.PI / 180;
+
+    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+    return R * c; // Distance in meters
+  };
+
+  // Nearest neighbor algorithm for route optimization
+  const optimizeSurveyOrder = (surveysToOptimize: Survey[]): Survey[] => {
+    if (surveysToOptimize.length <= 2) return surveysToOptimize;
+
+    const unvisited = [...surveysToOptimize];
+    const optimized: Survey[] = [];
+    
+    // Start with the first survey
+    let current = unvisited.shift()!;
+    optimized.push(current);
+
+    // Keep finding the nearest unvisited survey
+    while (unvisited.length > 0) {
+      let nearestIndex = 0;
+      let nearestDistance = Infinity;
+
+      const currentLat = parseFloat(current.project!.latitude!);
+      const currentLon = parseFloat(current.project!.longitude!);
+
+      unvisited.forEach((survey, index) => {
+        const surveyLat = parseFloat(survey.project!.latitude!);
+        const surveyLon = parseFloat(survey.project!.longitude!);
+        const distance = calculateDistance(currentLat, currentLon, surveyLat, surveyLon);
+
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestIndex = index;
+        }
+      });
+
+      current = unvisited.splice(nearestIndex, 1)[0];
+      optimized.push(current);
+    }
+
+    return optimized;
+  };
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -71,13 +124,17 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
       return;
     }
 
-    // Create waypoints array
+    // Optimize survey order using nearest neighbor algorithm
+    const optimizedSurveys = optimizeSurveyOrder(validSurveys);
+    const optimizedSurveyIds = optimizedSurveys.map(s => s.id);
+
+    // Create waypoints array from optimized order
     const waypoints: L.LatLng[] = [];
 
     // If there's a start address, we'd need to geocode it first
     // For now, start from the first survey location
     
-    validSurveys.forEach((survey) => {
+    optimizedSurveys.forEach((survey) => {
       if (survey.project?.latitude && survey.project?.longitude) {
         waypoints.push(
           L.latLng(
@@ -104,7 +161,7 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
           styles: [{ color: "#3b82f6", weight: 4, opacity: 0.7 }],
         },
         createMarker: (i: number, waypoint: any, n: number) => {
-          const survey = validSurveys[i];
+          const survey = optimizedSurveys[i];
           const marker = L.marker(waypoint.latLng, {
             draggable: false,
             icon: L.divIcon({
@@ -137,7 +194,7 @@ export default function RouteMapView({ surveys, startAddress, onRouteCalculated 
           const duration = route.summary.totalTime; // in seconds
 
           if (onRouteCalculated) {
-            onRouteCalculated(distance, duration);
+            onRouteCalculated(distance, duration, optimizedSurveyIds);
           }
         }
       });

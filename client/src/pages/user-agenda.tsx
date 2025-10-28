@@ -296,8 +296,54 @@ export default function UserAgenda() {
     setShowRouteMap(true);
   };
 
-  const handleRouteCalculated = (distance: number, duration: number) => {
+  const handleRouteCalculated = (distance: number, duration: number, optimizedSurveyIds?: string[]) => {
     setRouteInfo({ distance, duration });
+
+    // Automatically reorder surveys based on optimized route
+    if (optimizedSurveyIds && optimizedSurveyIds.length > 0 && selectedDateForRoute) {
+      // Get all current survey IDs in display order
+      const currentOrder = displaySurveys.map(s => s.id);
+      
+      // Get surveys from the selected date
+      const dateSurveys = surveysByDate.find(([dateKey]) => dateKey === selectedDateForRoute)?.[1] || [];
+      const dateSurveyIds = new Set(dateSurveys.map(s => s.id));
+      const optimizedSurveyIdSet = new Set(optimizedSurveyIds);
+      
+      // Separate geocoded (optimized) and non-geocoded surveys from this date
+      const nonGeocodedSurveys = dateSurveys
+        .filter(s => !optimizedSurveyIdSet.has(s.id))
+        .map(s => s.id);
+      
+      // Build new order: remove all date surveys, keep others in place
+      const newOrder = currentOrder.filter(id => !dateSurveyIds.has(id));
+      
+      // Find the position where the first survey from this date appears
+      const firstDateSurveyIndex = currentOrder.findIndex(id => dateSurveyIds.has(id));
+      
+      // Insert optimized surveys followed by non-geocoded surveys at the original position
+      const combinedDateSurveys = [...optimizedSurveyIds, ...nonGeocodedSurveys];
+      
+      if (firstDateSurveyIndex !== -1) {
+        newOrder.splice(firstDateSurveyIndex, 0, ...combinedDateSurveys);
+      } else {
+        // If not found, append at the end
+        newOrder.push(...combinedDateSurveys);
+      }
+      
+      setManualOrder(newOrder);
+      setEditMode(true); // Enable edit mode to show the reordering
+      
+      // Build toast message with warning if some surveys lack coordinates
+      const toastDescription = nonGeocodedSurveys.length > 0
+        ? `${optimizedSurveyIds.length} surveys optimized. ${nonGeocodedSurveys.length} survey(s) without coordinates placed at the end. Click "Save Order" to persist changes.`
+        : `Surveys reordered for optimal route. Click "Save Order" to persist changes.`;
+      
+      toast({
+        title: "Route Optimized",
+        description: toastDescription,
+        variant: nonGeocodedSurveys.length > 0 ? "default" : "default",
+      });
+    }
   };
 
   const formatDistance = (meters: number) => {

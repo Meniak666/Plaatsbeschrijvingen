@@ -239,8 +239,12 @@ export default function SurveyTemplates() {
   });
 
   const deleteSubsectionMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("DELETE", `/api/subsections/${id}`, {}),
-    onSuccess: () => {
+    mutationFn: ({ id, subjectId }: { id: string; subjectId: string }) => 
+      apiRequest("DELETE", `/api/subsections/${id}`, {}),
+    onSuccess: (_, variables) => {
+      // Invalidate the specific subsection list for this subject
+      queryClient.invalidateQueries({ queryKey: [`/api/subjects/${variables.subjectId}/subsections`] });
+      // Also invalidate subjects list to update the count badge
       queryClient.invalidateQueries({ queryKey: [`/api/templates/${selectedTemplate}/subjects`] });
       toast({ title: "Subsection deleted successfully" });
     },
@@ -266,11 +270,11 @@ export default function SurveyTemplates() {
   });
 
   const deleteTextMutation = useMutation({
-    mutationFn: (id: string) => apiRequest("DELETE", `/api/texts/${id}`, {}),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/templates/${selectedTemplate}/subjects`] });
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/subsections"] });
+    mutationFn: ({ id, subsectionId }: { id: string; subsectionId: string }) => 
+      apiRequest("DELETE", `/api/texts/${id}`, {}),
+    onSuccess: (_, variables) => {
+      // Invalidate the specific text list for this subsection
+      queryClient.invalidateQueries({ queryKey: [`/api/subsections/${variables.subsectionId}/texts`] });
       toast({ title: "Text deleted successfully" });
     },
     onError: () => {
@@ -403,7 +407,7 @@ export default function SurveyTemplates() {
           <div className="pl-6 space-y-2 mt-2">
             {subsections && subsections.length > 0 ? (
               subsections.map((subsection) => (
-                <SubsectionAccordion key={subsection.id} subsection={subsection} />
+                <SubsectionAccordion key={subsection.id} subsection={subsection} subjectId={subject.id} />
               ))
             ) : (
               <p className="text-sm text-muted-foreground py-4">No subsections yet. Add one to get started.</p>
@@ -415,7 +419,7 @@ export default function SurveyTemplates() {
   };
 
   // Fetch texts for a subsection
-  const SubsectionAccordion = ({ subsection }: { subsection: TemplateSubsection }) => {
+  const SubsectionAccordion = ({ subsection, subjectId }: { subsection: TemplateSubsection; subjectId: string }) => {
     const { data: texts } = useQuery<TemplateText[]>({
       queryKey: [`/api/subsections/${subsection.id}/texts`],
       enabled: !!subsection.id,
@@ -453,8 +457,8 @@ export default function SurveyTemplates() {
                   role="button"
                   tabIndex={0}
                   className="inline-flex items-center justify-center min-h-8 px-2 rounded-md hover-elevate active-elevate-2 cursor-pointer"
-                  onClick={() => deleteSubsectionMutation.mutate(subsection.id)}
-                  onKeyDown={(e) => e.key === 'Enter' && deleteSubsectionMutation.mutate(subsection.id)}
+                  onClick={() => deleteSubsectionMutation.mutate({ id: subsection.id, subjectId })}
+                  onKeyDown={(e) => e.key === 'Enter' && deleteSubsectionMutation.mutate({ id: subsection.id, subjectId })}
                   data-testid={`button-delete-subsection-${subsection.id}`}
                 >
                   <Trash2 className="h-3 w-3" />
@@ -490,7 +494,7 @@ export default function SurveyTemplates() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => deleteTextMutation.mutate(text.id)}
+                        onClick={() => deleteTextMutation.mutate({ id: text.id, subsectionId: subsection.id })}
                         data-testid={`button-delete-text-${text.id}`}
                       >
                         <Trash2 className="h-3 w-3" />

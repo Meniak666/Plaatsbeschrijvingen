@@ -66,6 +66,7 @@ export default function UserAgenda() {
   const [manualOrder, setManualOrder] = useState<string[]>([]); // Store only IDs for order
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [routeInfo, setRouteInfo] = useState<{ distance: number; duration: number } | null>(null);
+  const [selectedDateForRoute, setSelectedDateForRoute] = useState<string | null>(null); // Track which date's route is being shown
   const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set()); // Track expanded date sections
   const [showMobileSurveyDialog, setShowMobileSurveyDialog] = useState(false);
   const [selectedSurvey, setSelectedSurvey] = useState<ScheduledSurveyWithRelations | null>(null);
@@ -274,22 +275,24 @@ export default function UserAgenda() {
     unassignSurveyMutation.mutate(surveyId);
   };
 
-  // Calculate route
-  const handleCalculateRoute = () => {
-    // Get surveys with valid coordinates
-    const validSurveys = displaySurveys.filter(s => 
+  // Calculate route for a specific date
+  const handleCalculateRoute = (dateKey: string, dateSurveys: ScheduledSurveyWithRelations[]) => {
+    // Get surveys with valid coordinates for this date
+    const validSurveys = dateSurveys.filter(s => 
       s.project?.latitude && s.project?.longitude
     );
 
     if (validSurveys.length === 0) {
       toast({ 
         title: "No geocoded locations",
-        description: "Projects need geocoded addresses to calculate routes.",
+        description: "Projects for this date need geocoded addresses to calculate routes.",
         variant: "destructive"
       });
       return;
     }
 
+    setSelectedDateForRoute(dateKey);
+    setRouteInfo(null); // Reset route info
     setShowRouteMap(true);
   };
 
@@ -388,16 +391,6 @@ export default function UserAgenda() {
             )}
           </div>
           <div className="flex gap-2">
-            {displaySurveys.length > 0 && (
-              <Button
-                onClick={handleCalculateRoute}
-                variant="outline"
-                data-testid="button-calculate-route"
-              >
-                <Navigation className="h-4 w-4 mr-2" />
-                Calculate Route
-              </Button>
-            )}
             {userSurveys.length > 0 && (
               <Button
                 onClick={editMode ? handleSaveOrder : handleEditMode}
@@ -440,11 +433,25 @@ export default function UserAgenda() {
                                 <CardTitle className="text-lg">{dateDisplay}</CardTitle>
                                 <Badge variant="secondary">{dateSurveys.length} survey{dateSurveys.length !== 1 ? 's' : ''}</Badge>
                               </div>
-                              {isExpanded ? (
-                                <ChevronUp className="h-5 w-5 text-muted-foreground" />
-                              ) : (
-                                <ChevronDown className="h-5 w-5 text-muted-foreground" />
-                              )}
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(e) => {
+                                    e.stopPropagation(); // Prevent collapsible toggle
+                                    handleCalculateRoute(dateKey, dateSurveys);
+                                  }}
+                                  data-testid={`button-calculate-route-${dateKey}`}
+                                >
+                                  <Navigation className="h-4 w-4 mr-2" />
+                                  Calculate Route
+                                </Button>
+                                {isExpanded ? (
+                                  <ChevronUp className="h-5 w-5 text-muted-foreground" />
+                                ) : (
+                                  <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                                )}
+                              </div>
                             </div>
                           </CardHeader>
                         </CollapsibleTrigger>
@@ -541,7 +548,14 @@ export default function UserAgenda() {
         <Dialog open={showRouteMap} onOpenChange={setShowRouteMap}>
           <DialogContent className="max-w-4xl max-h-[90vh]">
             <DialogHeader>
-              <DialogTitle>Optimized Route</DialogTitle>
+              <DialogTitle>
+                Optimized Route
+                {selectedDateForRoute && (
+                  <span className="text-sm font-normal text-muted-foreground ml-2">
+                    - {format(new Date(selectedDateForRoute), "EEEE, MMMM d, yyyy")}
+                  </span>
+                )}
+              </DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
               {routeInfo && (
@@ -556,11 +570,13 @@ export default function UserAgenda() {
                   </div>
                 </div>
               )}
-              <RouteMapView 
-                surveys={displaySurveys} 
-                startAddress={user?.address}
-                onRouteCalculated={handleRouteCalculated}
-              />
+              {selectedDateForRoute && (
+                <RouteMapView 
+                  surveys={surveysByDate.find(([dateKey]) => dateKey === selectedDateForRoute)?.[1] || []} 
+                  startAddress={user?.address}
+                  onRouteCalculated={handleRouteCalculated}
+                />
+              )}
             </div>
           </DialogContent>
         </Dialog>

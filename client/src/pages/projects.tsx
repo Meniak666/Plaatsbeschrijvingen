@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar, Users, CalendarClock, FolderOpen, AlertCircle, UserPlus } from "lucide-react";
+import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar, Users, CalendarClock, FolderOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,7 +47,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate, type AiDomain, insertContactSchema, type InsertContact } from "@shared/schema";
+import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,14 +73,12 @@ type Project = {
   startDate: Date | null;
   endDate: Date | null;
   clientId: string;
-  aiDomainId: string | null;
   scheduleType: string | null;
   scheduleCount: number | null;
   vgpEnabled: boolean | null;
   vgpDate: Date | null;
   createdAt: Date;
   client?: Client;
-  aiDomain?: AiDomain;
   template?: SurveyTemplate;
 };
 
@@ -105,10 +103,6 @@ export default function Projects() {
     queryKey: ["/api/clients"],
   });
 
-  const { data: aiDomains } = useQuery<AiDomain[]>({
-    queryKey: ["/api/ai-domains"],
-  });
-
   const form = useForm<InsertProject>({
     resolver: zodResolver(insertProjectSchema),
     defaultValues: {
@@ -119,7 +113,6 @@ export default function Projects() {
       startDate: undefined,
       endDate: undefined,
       clientId: "",
-      aiDomainId: undefined,
       scheduleType: "none",
       scheduleCount: undefined,
       vgpEnabled: false,
@@ -251,7 +244,6 @@ export default function Projects() {
       startDate: project.startDate ? new Date(project.startDate) : undefined,
       endDate: project.endDate ? new Date(project.endDate) : undefined,
       clientId: project.clientId,
-      aiDomainId: project.aiDomainId || undefined,
       scheduleType: project.scheduleType || "none",
       scheduleCount: project.scheduleCount || undefined,
       vgpEnabled: project.vgpEnabled || false,
@@ -354,40 +346,6 @@ export default function Projects() {
                             ))}
                           </SelectContent>
                         </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="aiDomainId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>AI Domain</FormLabel>
-                        <Select 
-                          onValueChange={(value) => field.onChange(value === "none" ? undefined : value)} 
-                          value={field.value || "none"}
-                        >
-                          <FormControl>
-                            <SelectTrigger data-testid="select-project-ai-domain">
-                              <SelectValue placeholder="Select AI inspection type (optional)" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="none" data-testid="option-ai-domain-none">
-                              None (use default)
-                            </SelectItem>
-                            {aiDomains?.filter(d => d.active).map((domain) => (
-                              <SelectItem key={domain.id} value={domain.id} data-testid={`option-ai-domain-${domain.id}`}>
-                                {domain.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          Choose an AI inspection type for specialized safety analysis
-                        </p>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -885,9 +843,6 @@ function ProjectActionDialogs({
   const [searchQuery, setSearchQuery] = useState("");
   const [requestDocumentOpen, setRequestDocumentOpen] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
-  const [showCreateContactForm, setShowCreateContactForm] = useState(false);
-  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
-  const [duplicates, setDuplicates] = useState<any[]>([]);
 
   const { data: contacts } = useQuery<any[]>({
     queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`],
@@ -992,135 +947,6 @@ function ProjectActionDialogs({
     }
   };
 
-  // Contact creation form
-  const contactForm = useForm<InsertContact>({
-    resolver: zodResolver(insertContactSchema.extend({
-      projectId: insertContactSchema.shape.projectId.optional(),
-    })),
-    defaultValues: {
-      name: "",
-      email: "",
-      phone: "",
-      role: "",
-      clientId: "",
-      projectId: projectActionDialog.projectId || undefined,
-    },
-  });
-
-  // Duplicate detection for contact creation
-  const { data: clients } = useQuery<Client[]>({
-    queryKey: ["/api/clients"],
-    enabled: showCreateContactForm,
-  });
-
-  // Check for duplicates as user types
-  useEffect(() => {
-    if (!showCreateContactForm) return;
-    
-    let timeoutId: NodeJS.Timeout | undefined;
-    
-    const subscription = contactForm.watch((value) => {
-      const name = value.name || "";
-      const email = value.email || "";
-      const phone = value.phone || "";
-
-      const hasName = name.trim().length >= 3;
-      const hasEmail = email.trim().length > 0;
-      const hasPhone = phone.trim().length > 0;
-
-      // Clear previous timeout
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-
-      if (!hasName && !hasEmail && !hasPhone) {
-        setDuplicates([]);
-        setCheckingDuplicates(false);
-        return;
-      }
-
-      // Debounce the API call
-      setCheckingDuplicates(true);
-      timeoutId = setTimeout(async () => {
-        try {
-          const response = await apiRequest("POST", "/api/contacts/check-duplicates", {
-            name: hasName ? name.trim() : undefined,
-            email: hasEmail ? email.trim() : undefined,
-            phone: hasPhone ? phone.trim() : undefined,
-          });
-          const matches = await response.json();
-          setDuplicates(matches);
-        } catch (error) {
-          console.error("Failed to check duplicates:", error);
-          setDuplicates([]);
-        } finally {
-          setCheckingDuplicates(false);
-        }
-      }, 500);
-    });
-
-    return () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-      subscription.unsubscribe();
-    };
-  }, [showCreateContactForm, contactForm]);
-
-  const createContactMutation = useMutation({
-    mutationFn: async (data: InsertContact) => {
-      const response = await apiRequest("POST", "/api/contacts", data);
-      return await response.json();
-    },
-    onSuccess: (newContact) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/contacts'] });
-      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`] });
-      toast({ title: "Contact created and added to project" });
-      contactForm.reset();
-      setShowCreateContactForm(false);
-      setDuplicates([]);
-      setAddContactOpen(false);
-    },
-    onError: (error: any) => {
-      let errorMessage = "Failed to create contact";
-      
-      // Error message format: "409: {"error":"message"}"
-      if (error?.message) {
-        try {
-          // Extract JSON part after the status code
-          const jsonMatch = error.message.match(/\d{3}:\s*({.*})/);
-          if (jsonMatch) {
-            const errorData = JSON.parse(jsonMatch[1]);
-            errorMessage = errorData.error || errorMessage;
-          }
-        } catch (e) {
-          // If parsing fails, use the full error message
-          errorMessage = error.message;
-        }
-      }
-      
-      toast({ 
-        title: errorMessage,
-        variant: "destructive" 
-      });
-    },
-  });
-
-  const handleCreateContact = contactForm.handleSubmit((data) => {
-    if (Array.isArray(duplicates) && duplicates.some(d => d.matchType === 'email')) {
-      toast({
-        title: "Duplicate email detected",
-        description: "A contact with this email already exists",
-        variant: "destructive",
-      });
-      return;
-    }
-    createContactMutation.mutate({
-      ...data,
-      projectId: projectActionDialog.projectId || undefined,
-    });
-  });
-
   const handleClose = () => setProjectActionDialog({ type: null, projectId: null });
 
   return (
@@ -1150,201 +976,53 @@ function ProjectActionDialogs({
                       {t("projects.addContactDialogDesc")}
                     </DialogDescription>
                   </DialogHeader>
-                  
-                  {/* Toggle between Select and Create */}
-                  <div className="flex gap-2 border-b">
-                    <Button
-                      variant={!showCreateContactForm ? "default" : "ghost"}
-                      size="sm"
-                      onClick={() => setShowCreateContactForm(false)}
-                      className="flex-1"
-                      data-testid="button-select-existing"
-                    >
-                      Select Existing
-                    </Button>
-                    <Button
-                      variant={showCreateContactForm ? "default" : "ghost"}
-                      size="sm"
-                      onClick={() => setShowCreateContactForm(true)}
-                      className="flex-1"
-                      data-testid="button-create-new"
-                    >
-                      <UserPlus className="h-4 w-4 mr-2" />
-                      Create New
-                    </Button>
+                  <div className="space-y-4">
+                    <Command className="border rounded-md">
+                      <CommandInput 
+                        placeholder={t("contacts.searchContacts")} 
+                        value={searchQuery}
+                        onValueChange={setSearchQuery}
+                        data-testid="input-search-contacts"
+                      />
+                      <CommandList>
+                        <CommandEmpty>{t("projects.noAvailableContacts")}</CommandEmpty>
+                        <CommandGroup>
+                          {availableContacts.map((contact: any) => {
+                            const isSelected = selectedContactIds.includes(contact.id);
+                            return (
+                              <CommandItem
+                                key={contact.id}
+                                value={`${contact.name} ${contact.email}`}
+                                onSelect={() => {
+                                  setSelectedContactIds(prev => 
+                                    isSelected 
+                                      ? prev.filter(id => id !== contact.id)
+                                      : [...prev, contact.id]
+                                  );
+                                }}
+                                data-testid={`contact-item-${contact.id}`}
+                              >
+                                <Checkbox
+                                  checked={isSelected}
+                                  className="mr-2"
+                                  data-testid={`checkbox-contact-${contact.id}`}
+                                />
+                                <div className="flex-1">
+                                  <div className="font-medium">{contact.name}</div>
+                                  <div className="text-sm text-muted-foreground">{contact.email}</div>
+                                </div>
+                              </CommandItem>
+                            );
+                          })}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                    {selectedContactIds.length > 0 && (
+                      <div className="text-sm text-muted-foreground" data-testid="text-selected-count">
+                        {selectedContactIds.length} contact{selectedContactIds.length > 1 ? 's' : ''} selected
+                      </div>
+                    )}
                   </div>
-
-                  {!showCreateContactForm ? (
-                    <div className="space-y-4">
-                      <Command className="border rounded-md">
-                        <CommandInput 
-                          placeholder={t("contacts.searchContacts")} 
-                          value={searchQuery}
-                          onValueChange={setSearchQuery}
-                          data-testid="input-search-contacts"
-                        />
-                        <CommandList>
-                          <CommandEmpty>{t("projects.noAvailableContacts")}</CommandEmpty>
-                          <CommandGroup>
-                            {availableContacts.map((contact: any) => {
-                              const isSelected = selectedContactIds.includes(contact.id);
-                              return (
-                                <CommandItem
-                                  key={contact.id}
-                                  value={`${contact.name} ${contact.email}`}
-                                  onSelect={() => {
-                                    setSelectedContactIds(prev => 
-                                      isSelected 
-                                        ? prev.filter(id => id !== contact.id)
-                                        : [...prev, contact.id]
-                                    );
-                                  }}
-                                  data-testid={`contact-item-${contact.id}`}
-                                >
-                                  <Checkbox
-                                    checked={isSelected}
-                                    className="mr-2"
-                                    data-testid={`checkbox-contact-${contact.id}`}
-                                  />
-                                  <div className="flex-1">
-                                    <div className="font-medium">{contact.name}</div>
-                                    <div className="text-sm text-muted-foreground">{contact.email}</div>
-                                  </div>
-                                </CommandItem>
-                              );
-                            })}
-                          </CommandGroup>
-                        </CommandList>
-                      </Command>
-                      {selectedContactIds.length > 0 && (
-                        <div className="text-sm text-muted-foreground" data-testid="text-selected-count">
-                          {selectedContactIds.length} contact{selectedContactIds.length > 1 ? 's' : ''} selected
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <Form {...contactForm}>
-                      <form onSubmit={handleCreateContact} className="space-y-4">
-                        <FormField
-                          control={contactForm.control}
-                          name="name"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Name *</FormLabel>
-                              <FormControl>
-                                <Input {...field} data-testid="input-contact-name" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={contactForm.control}
-                          name="email"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Email *</FormLabel>
-                              <FormControl>
-                                <Input type="email" {...field} value={field.value || ""} data-testid="input-contact-email" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={contactForm.control}
-                          name="phone"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Phone</FormLabel>
-                              <FormControl>
-                                <Input {...field} value={field.value || ""} data-testid="input-contact-phone" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={contactForm.control}
-                          name="role"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Role</FormLabel>
-                              <FormControl>
-                                <Input {...field} value={field.value || ""} data-testid="input-contact-role" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={contactForm.control}
-                          name="clientId"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Client *</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value || undefined}>
-                                <FormControl>
-                                  <SelectTrigger data-testid="select-contact-client">
-                                    <SelectValue placeholder="Select a client" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {clients?.map((client) => (
-                                    <SelectItem key={client.id} value={client.id}>
-                                      {client.name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        
-                        {/* Duplicate warning */}
-                        {(checkingDuplicates || duplicates.length > 0) && (
-                          <Card className="border-amber-500 bg-amber-50 dark:bg-amber-950/20">
-                            <CardHeader className="pb-3">
-                              <div className="flex items-center gap-2">
-                                <AlertCircle className="h-5 w-5 text-amber-600" />
-                                <CardTitle className="text-base">
-                                  {checkingDuplicates 
-                                    ? "Checking for duplicates..." 
-                                    : `${duplicates.length} Similar Contact${duplicates.length > 1 ? 's' : ''} Found`}
-                                </CardTitle>
-                              </div>
-                            </CardHeader>
-                            {duplicates.length > 0 && (
-                              <CardContent className="space-y-2">
-                                {duplicates.map((match: any, idx: number) => (
-                                  <div 
-                                    key={idx} 
-                                    className="flex items-start justify-between p-3 bg-white dark:bg-gray-900 rounded-md border"
-                                  >
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex items-center gap-2 mb-1">
-                                        <span className="font-medium">{match.contact.name}</span>
-                                        <span className="text-xs px-2 py-0.5 rounded bg-destructive/20 text-destructive">
-                                          {match.matchType === 'email' && 'Same Email'}
-                                          {match.matchType === 'phone' && 'Same Phone'}
-                                          {match.matchType === 'name' && `${match.similarity}% match`}
-                                        </span>
-                                      </div>
-                                      <div className="text-sm text-muted-foreground">
-                                        {match.contact.email}
-                                      </div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </CardContent>
-                            )}
-                          </Card>
-                        )}
-                      </form>
-                    </Form>
-                  )}
-
                   <DialogFooter>
                     <Button
                       variant="outline"
@@ -1352,31 +1030,18 @@ function ProjectActionDialogs({
                         setAddContactOpen(false);
                         setSelectedContactIds([]);
                         setSearchQuery("");
-                        setShowCreateContactForm(false);
-                        contactForm.reset();
-                        setDuplicates([]);
                       }}
                       data-testid="button-cancel-add-contact"
                     >
                       Cancel
                     </Button>
-                    {!showCreateContactForm ? (
-                      <Button
-                        onClick={handleAddContact}
-                        disabled={selectedContactIds.length === 0 || addContactMutation.isPending}
-                        data-testid="button-confirm-add-contact"
-                      >
-                        {addContactMutation.isPending ? t("common.saving") : t("projects.addContactToProject")}
-                      </Button>
-                    ) : (
-                      <Button
-                        onClick={handleCreateContact}
-                        disabled={createContactMutation.isPending}
-                        data-testid="button-confirm-create-contact"
-                      >
-                        {createContactMutation.isPending ? "Creating..." : "Create & Add to Project"}
-                      </Button>
-                    )}
+                    <Button
+                      onClick={handleAddContact}
+                      disabled={selectedContactIds.length === 0 || addContactMutation.isPending}
+                      data-testid="button-confirm-add-contact"
+                    >
+                      {addContactMutation.isPending ? t("common.saving") : t("projects.addContactToProject")}
+                    </Button>
                   </DialogFooter>
                 </DialogContent>
               </Dialog>

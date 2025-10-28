@@ -1,12 +1,11 @@
 /**
- * Compress an image by cropping to exact dimensions and reducing quality
- * All images are cropped to 4:3 aspect ratio (8cm x 6cm equivalent)
- * This ensures consistent sizing in PDFs and reduces file size for faster uploads
+ * Compress an image by resizing and reducing quality
+ * This dramatically reduces file size for faster uploads on cellular connections
  */
 export async function compressImage(
   blob: Blob,
-  targetWidth: number = 800,
-  targetHeight: number = 600,
+  maxWidth: number = 800,
+  maxHeight: number = 600,
   quality: number = 0.7
 ): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -16,23 +15,22 @@ export async function compressImage(
     img.onload = () => {
       URL.revokeObjectURL(url);
       
-      // Calculate scaling to fill target dimensions (cover, not contain)
-      const scaleX = targetWidth / img.width;
-      const scaleY = targetHeight / img.height;
-      const scale = Math.max(scaleX, scaleY); // Use larger scale to fill
+      // Calculate new dimensions while maintaining aspect ratio
+      // Scale down so BOTH dimensions fit within maxWidth x maxHeight
+      let width = img.width;
+      let height = img.height;
       
-      // Calculate scaled dimensions
-      const scaledWidth = img.width * scale;
-      const scaledHeight = img.height * scale;
+      if (width > maxWidth || height > maxHeight) {
+        // Use the smaller scaling ratio to ensure both dimensions fit
+        const ratio = Math.min(maxWidth / width, maxHeight / height, 1);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
       
-      // Calculate crop offset to center the image
-      const cropX = (scaledWidth - targetWidth) / 2;
-      const cropY = (scaledHeight - targetHeight) / 2;
-      
-      // Create canvas with exact target dimensions
+      // Create canvas and draw resized image
       const canvas = document.createElement('canvas');
-      canvas.width = targetWidth;
-      canvas.height = targetHeight;
+      canvas.width = width;
+      canvas.height = height;
       
       const ctx = canvas.getContext('2d');
       if (!ctx) {
@@ -40,16 +38,10 @@ export async function compressImage(
         return;
       }
       
-      // Draw image with high quality settings, cropped to center
+      // Draw image with high quality settings
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(
-        img,
-        -cropX, // x offset (negative to crop from left)
-        -cropY, // y offset (negative to crop from top)
-        scaledWidth,
-        scaledHeight
-      );
+      ctx.drawImage(img, 0, 0, width, height);
       
       // Convert to blob with compression
       canvas.toBlob(

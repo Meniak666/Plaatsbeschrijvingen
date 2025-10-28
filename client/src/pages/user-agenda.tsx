@@ -26,9 +26,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -66,13 +63,9 @@ export default function UserAgenda() {
   const [manualOrder, setManualOrder] = useState<string[]>([]); // Store only IDs for order
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [routeInfo, setRouteInfo] = useState<{ distance: number; duration: number } | null>(null);
-  const [selectedDateForRoute, setSelectedDateForRoute] = useState<string | null>(null); // Track which date's route is being shown
-  const [isRoundTrip, setIsRoundTrip] = useState(false); // Track if user location was successfully used
   const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set()); // Track expanded date sections
   const [showMobileSurveyDialog, setShowMobileSurveyDialog] = useState(false);
   const [selectedSurvey, setSelectedSurvey] = useState<ScheduledSurveyWithRelations | null>(null);
-  const [surveyMode, setSurveyMode] = useState<"ai-only" | "manual-template">("ai-only");
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
 
   const unassignSurveyMutation = useMutation({
     mutationFn: (id: string) =>
@@ -89,31 +82,6 @@ export default function UserAgenda() {
     },
   });
 
-  const createSurveyMutation = useMutation({
-    mutationFn: async (data: { projectId: string; clientId: string | null; templateId: string; surveyMode?: string }) => {
-      const response = await apiRequest("POST", "/api/surveys-v2", {
-        projectId: data.projectId,
-        clientId: data.clientId,
-        templateId: data.templateId,
-        surveyMode: data.surveyMode || "manual-template",
-        status: "in-progress",
-      });
-      return response.json();
-    },
-    onSuccess: (surveyData) => {
-      setShowMobileSurveyDialog(false);
-      // Route to new PWA with surveyId parameter
-      setLocation(`/surveys/mobile?surveyId=${surveyData.id}`);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to create survey",
-        variant: "destructive",
-      });
-    },
-  });
-
   const { data: user } = useQuery<User>({
     queryKey: ["/api/users", userId],
     enabled: !!userId,
@@ -121,10 +89,6 @@ export default function UserAgenda() {
 
   const { data: allSurveys = [], isLoading } = useQuery<ScheduledSurveyWithRelations[]>({
     queryKey: ["/api/scheduled-surveys"],
-  });
-
-  const { data: templates = [] } = useQuery<SurveyTemplate[]>({
-    queryKey: ["/api/templates"],
   });
 
   // Filter surveys assigned to this user
@@ -276,85 +240,27 @@ export default function UserAgenda() {
     unassignSurveyMutation.mutate(surveyId);
   };
 
-  // Calculate route for a specific date
-  const handleCalculateRoute = (dateKey: string, dateSurveys: ScheduledSurveyWithRelations[]) => {
-    // Get surveys with valid coordinates for this date
-    const validSurveys = dateSurveys.filter(s => 
+  // Calculate route
+  const handleCalculateRoute = () => {
+    // Get surveys with valid coordinates
+    const validSurveys = displaySurveys.filter(s => 
       s.project?.latitude && s.project?.longitude
     );
 
     if (validSurveys.length === 0) {
       toast({ 
         title: "No geocoded locations",
-        description: "Projects for this date need geocoded addresses to calculate routes.",
+        description: "Projects need geocoded addresses to calculate routes.",
         variant: "destructive"
       });
       return;
     }
 
-    setSelectedDateForRoute(dateKey);
-    setRouteInfo(null); // Reset route info
     setShowRouteMap(true);
   };
 
-  const handleRouteCalculated = (distance: number, duration: number, optimizedSurveyIds?: string[], userLocationUsed?: boolean) => {
+  const handleRouteCalculated = (distance: number, duration: number) => {
     setRouteInfo({ distance, duration });
-    setIsRoundTrip(!!userLocationUsed);
-
-    // Automatically reorder surveys based on optimized route
-    if (optimizedSurveyIds && optimizedSurveyIds.length > 0 && selectedDateForRoute) {
-      // Get all current survey IDs in display order
-      const currentOrder = displaySurveys.map(s => s.id);
-      
-      // Get surveys from the selected date
-      const dateSurveys = surveysByDate.find(([dateKey]) => dateKey === selectedDateForRoute)?.[1] || [];
-      const dateSurveyIds = new Set(dateSurveys.map(s => s.id));
-      const optimizedSurveyIdSet = new Set(optimizedSurveyIds);
-      
-      // Separate geocoded (optimized) and non-geocoded surveys from this date
-      const nonGeocodedSurveys = dateSurveys
-        .filter(s => !optimizedSurveyIdSet.has(s.id))
-        .map(s => s.id);
-      
-      // Build new order: remove all date surveys, keep others in place
-      const newOrder = currentOrder.filter(id => !dateSurveyIds.has(id));
-      
-      // Find the position where the first survey from this date appears
-      const firstDateSurveyIndex = currentOrder.findIndex(id => dateSurveyIds.has(id));
-      
-      // Insert optimized surveys followed by non-geocoded surveys at the original position
-      const combinedDateSurveys = [...optimizedSurveyIds, ...nonGeocodedSurveys];
-      
-      if (firstDateSurveyIndex !== -1) {
-        newOrder.splice(firstDateSurveyIndex, 0, ...combinedDateSurveys);
-      } else {
-        // If not found, append at the end
-        newOrder.push(...combinedDateSurveys);
-      }
-      
-      setManualOrder(newOrder);
-      setEditMode(true); // Enable edit mode to show the reordering
-      
-      // Build toast message with warning if some surveys lack coordinates
-      const roundTripText = userLocationUsed ? " (round trip from your location)" : "";
-      const toastDescription = nonGeocodedSurveys.length > 0
-        ? `${optimizedSurveyIds.length} surveys optimized${roundTripText}. ${nonGeocodedSurveys.length} survey(s) without coordinates placed at the end. Click "Save Order" to persist changes.`
-        : `Surveys reordered for optimal route${roundTripText}. Click "Save Order" to persist changes.`;
-      
-      toast({
-        title: "Route Optimized",
-        description: toastDescription,
-        variant: nonGeocodedSurveys.length > 0 ? "default" : "default",
-      });
-    }
-  };
-
-  const handleGeocodingError = (error: string) => {
-    toast({
-      title: "Geocoding Warning",
-      description: error,
-      variant: "default",
-    });
   };
 
   const formatDistance = (meters: number) => {
@@ -376,55 +282,12 @@ export default function UserAgenda() {
     if (editMode) return;
     
     setSelectedSurvey(survey);
-    // Default to template from client or scheduled survey if available, otherwise AI-only
-    const defaultTemplateId = survey.client?.templateId || survey.templateId || "";
-    setSelectedTemplateId(defaultTemplateId);
-    // Default mode based on whether template is available
-    setSurveyMode(defaultTemplateId ? "manual-template" : "ai-only");
     setShowMobileSurveyDialog(true);
   };
 
   const handleOpenMobileSurvey = () => {
-    if (!selectedSurvey) return;
-
-    if (surveyMode === "ai-only") {
-      // AI-only mode: navigate to PWA with projectId, let user choose mode there
-      if (selectedSurvey.project?.id) {
-        setShowMobileSurveyDialog(false);
-        setLocation(`/surveys/mobile?projectId=${selectedSurvey.project.id}`);
-      } else {
-        toast({
-          title: "Error",
-          description: "Project ID is required",
-          variant: "destructive",
-        });
-      }
-    } else if (surveyMode === "manual-template") {
-      // Template mode: create survey and navigate to PWA
-      if (!selectedTemplateId) {
-        toast({
-          title: "Template Required",
-          description: "Please select a template for template mode",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      if (!selectedSurvey.projectId) {
-        toast({
-          title: "Error",
-          description: "Project ID is required",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      createSurveyMutation.mutate({
-        projectId: selectedSurvey.projectId,
-        clientId: selectedSurvey.clientId,
-        templateId: selectedTemplateId,
-        surveyMode: "manual-template",
-      });
+    if (selectedSurvey?.project?.id) {
+      setLocation(`/surveys/mobile?projectId=${selectedSurvey.project.id}`);
     }
   };
 
@@ -448,6 +311,16 @@ export default function UserAgenda() {
             )}
           </div>
           <div className="flex gap-2">
+            {displaySurveys.length > 0 && (
+              <Button
+                onClick={handleCalculateRoute}
+                variant="outline"
+                data-testid="button-calculate-route"
+              >
+                <Navigation className="h-4 w-4 mr-2" />
+                Calculate Route
+              </Button>
+            )}
             {userSurveys.length > 0 && (
               <Button
                 onClick={editMode ? handleSaveOrder : handleEditMode}
@@ -490,25 +363,11 @@ export default function UserAgenda() {
                                 <CardTitle className="text-lg">{dateDisplay}</CardTitle>
                                 <Badge variant="secondary">{dateSurveys.length} survey{dateSurveys.length !== 1 ? 's' : ''}</Badge>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={(e) => {
-                                    e.stopPropagation(); // Prevent collapsible toggle
-                                    handleCalculateRoute(dateKey, dateSurveys);
-                                  }}
-                                  data-testid={`button-calculate-route-${dateKey}`}
-                                >
-                                  <Navigation className="h-4 w-4 mr-2" />
-                                  Calculate Route
-                                </Button>
-                                {isExpanded ? (
-                                  <ChevronUp className="h-5 w-5 text-muted-foreground" />
-                                ) : (
-                                  <ChevronDown className="h-5 w-5 text-muted-foreground" />
-                                )}
-                              </div>
+                              {isExpanded ? (
+                                <ChevronUp className="h-5 w-5 text-muted-foreground" />
+                              ) : (
+                                <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                              )}
                             </div>
                           </CardHeader>
                         </CollapsibleTrigger>
@@ -605,19 +464,7 @@ export default function UserAgenda() {
         <Dialog open={showRouteMap} onOpenChange={setShowRouteMap}>
           <DialogContent className="max-w-4xl max-h-[90vh]">
             <DialogHeader>
-              <DialogTitle>
-                Optimized Route
-                {selectedDateForRoute && (
-                  <span className="text-sm font-normal text-muted-foreground ml-2">
-                    - {format(new Date(selectedDateForRoute), "EEEE, MMMM d, yyyy")}
-                  </span>
-                )}
-              </DialogTitle>
-              {isRoundTrip && user?.address && (
-                <p className="text-sm text-muted-foreground mt-2">
-                  Round trip starting and ending at: {user.address}
-                </p>
-              )}
+              <DialogTitle>Optimized Route</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
               {routeInfo && (
@@ -632,30 +479,30 @@ export default function UserAgenda() {
                   </div>
                 </div>
               )}
-              {selectedDateForRoute && (
-                <RouteMapView 
-                  surveys={surveysByDate.find(([dateKey]) => dateKey === selectedDateForRoute)?.[1] || []} 
-                  startAddress={user?.address}
-                  onRouteCalculated={handleRouteCalculated}
-                  onGeocodingError={handleGeocodingError}
-                />
-              )}
+              <RouteMapView 
+                surveys={displaySurveys} 
+                startAddress={user?.address}
+                onRouteCalculated={handleRouteCalculated}
+              />
             </div>
           </DialogContent>
         </Dialog>
 
-        {/* Survey Start Dialog */}
+        {/* Mobile Survey Confirmation Dialog */}
         <AlertDialog open={showMobileSurveyDialog} onOpenChange={setShowMobileSurveyDialog}>
-          <AlertDialogContent data-testid="dialog-mobile-survey-confirm" className="max-w-xl">
+          <AlertDialogContent data-testid="dialog-mobile-survey-confirm">
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2">
                 <Smartphone className="h-5 w-5 text-primary" />
-                Start Survey
+                Conduct Survey on Mobile?
               </AlertDialogTitle>
               <AlertDialogDescription asChild>
-                <div className="space-y-4">
+                <div className="space-y-2">
+                  <p>
+                    Open the mobile survey app for this project?
+                  </p>
                   {selectedSurvey && (
-                    <div className="p-3 bg-muted rounded-md space-y-1 text-sm">
+                    <div className="mt-1 p-3 bg-muted rounded-md space-y-1 text-sm">
                       <div>
                         <span className="font-medium">Project:</span> {selectedSurvey.project?.name || selectedSurvey.project?.number || 'N/A'}
                       </div>
@@ -670,42 +517,6 @@ export default function UserAgenda() {
                       </div>
                     </div>
                   )}
-
-                  <div className="space-y-3">
-                    <Label>Survey Mode</Label>
-                    <RadioGroup value={surveyMode} onValueChange={(value: any) => setSurveyMode(value)} data-testid="radiogroup-survey-mode">
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="ai-only" id="ai-only" data-testid="radio-ai-only" />
-                        <Label htmlFor="ai-only" className="font-normal cursor-pointer">
-                          AI Survey (Mobile PWA)
-                        </Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="manual-template" id="manual-template" data-testid="radio-manual-template" />
-                        <Label htmlFor="manual-template" className="font-normal cursor-pointer">
-                          Template Survey (Desktop)
-                        </Label>
-                      </div>
-                    </RadioGroup>
-                  </div>
-
-                  {surveyMode === "manual-template" && (
-                    <div className="space-y-2">
-                      <Label htmlFor="template-select">Select Template</Label>
-                      <Select value={selectedTemplateId} onValueChange={setSelectedTemplateId}>
-                        <SelectTrigger id="template-select" data-testid="select-template">
-                          <SelectValue placeholder="Select a template" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {templates.map((template) => (
-                            <SelectItem key={template.id} value={template.id}>
-                              {template.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
                 </div>
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -713,10 +524,9 @@ export default function UserAgenda() {
               <AlertDialogCancel data-testid="button-cancel-mobile-survey">Cancel</AlertDialogCancel>
               <AlertDialogAction 
                 onClick={handleOpenMobileSurvey}
-                data-testid="button-start-survey"
-                disabled={(surveyMode === "manual-template" && !selectedTemplateId) || createSurveyMutation.isPending}
+                data-testid="button-open-mobile-survey"
               >
-                {createSurveyMutation.isPending ? "Creating..." : surveyMode === "ai-only" ? "Open Mobile Survey" : "Start Template Survey"}
+                Open Mobile Survey
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

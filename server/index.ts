@@ -3,7 +3,6 @@ import session from "express-session";
 import passport from "./auth";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import { seedDefaultAiDomains } from "./seed-ai-domains";
 
 const app = express();
 app.use(express.json({ limit: '10mb' })); // Increase limit for base64 image uploads
@@ -87,14 +86,7 @@ app.use((req, res, next) => {
     port,
     host: "0.0.0.0",
     reusePort: true,
-  }, async () => {
+  }, () => {
     log(`serving on port ${port}`);
-    
-    // Seed default AI domains on startup
-    try {
-      await seedDefaultAiDomains();
-    } catch (error) {
-      console.error("[STARTUP] Failed to seed AI domains:", error);
-    }
   });
 })();

@@ -78,7 +78,7 @@ function generateReportHTML(report: GeneratedReport): string {
         return `<div class="block-logo placeholder">Logo</div>`;
       
       case 'text':
-        return `<div class="block-text" style="text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap;">
+        return `<div class="block-text" style="text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px;">
           ${content.text || ''}
         </div>`;
       
@@ -110,18 +110,18 @@ function generateReportHTML(report: GeneratedReport): string {
           const caption = settings.caption || content.caption || "";
           const showCaption = settings.showCaption !== false; // Default to true
           
-          // Determine max-width based on size setting (8cm = medium, scaled proportionally)
+          // Determine max-width based on size setting (aligned with Tailwind breakpoints)
           const size = settings.size || 'medium';
-          let maxWidth = '8cm'; // default (medium = 8cm as requested)
+          let maxWidth = '672px'; // default (medium = max-w-2xl = 42rem = 672px)
           switch (size) {
             case 'small':
-              maxWidth = '6cm'; // smaller than medium
+              maxWidth = '384px'; // max-w-sm = 24rem = 384px
               break;
             case 'medium':
-              maxWidth = '8cm'; // 8cm as requested
+              maxWidth = '672px'; // max-w-2xl = 42rem = 672px
               break;
             case 'large':
-              maxWidth = '10cm'; // larger than medium
+              maxWidth = '896px'; // max-w-4xl = 56rem = 896px
               break;
             case 'full':
               maxWidth = '100%';
@@ -129,7 +129,7 @@ function generateReportHTML(report: GeneratedReport): string {
           }
           
           return `<div class="block-site-image" style="text-align: center; margin: 1rem 0;">
-            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; height: auto; border-radius: 8px;" />
+            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; width: 100%; height: auto;" />
             ${showCaption && caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${caption}</p>` : ''}
           </div>`;
         }
@@ -149,16 +149,6 @@ function generateReportHTML(report: GeneratedReport): string {
           const showEmail = settings.showEmail !== false;
           const showPhone = settings.showPhone !== false;
           
-          // Green check symbol (✓) for present contacts
-          const presenceIndicator = contact.wasPresent 
-            ? `<span style="color: #22c55e; font-weight: bold; margin-right: 0.25rem;">✓</span>` 
-            : '';
-          
-          // Presence text in Dutch or French
-          const presenceText = contact.wasPresent 
-            ? (surveyLanguage === 'fr' ? 'Présent' : 'Aanwezig')
-            : '';
-          
           if (isCompactLayout) {
             // Compact layout: truly compact with all info on same line, no boxes, no labels
             const parts = [];
@@ -168,17 +158,14 @@ function generateReportHTML(report: GeneratedReport): string {
             if (showPhone && contact.phone) parts.push(contact.phone);
             
             return `
-              <div style="margin-bottom: 0.5rem; font-size: 12px; display: flex; align-items: center;">
-                ${presenceIndicator}
-                <span>${parts.join(' - ')}</span>
-                ${contact.wasPresent ? `<span style="color: #22c55e; margin-left: 0.5rem; font-weight: 500;">${presenceText}</span>` : ''}
+              <div style="margin-bottom: 0.5rem; font-size: 12px;">
+                ${parts.join(' - ')}
               </div>
             `;
           } else {
             // Default stacked layout
             return `
-              <div style="margin-bottom: 1rem; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px; position: relative;">
-                ${contact.wasPresent ? `<div style="position: absolute; top: 0.5rem; right: 0.75rem; color: #22c55e; font-weight: 500; font-size: 12px;">${presenceIndicator}${presenceText}</div>` : ''}
+              <div style="margin-bottom: 1rem; padding: 0.75rem; border: 1px solid #e0e0e0; border-radius: 4px;">
                 ${showName && contact.name ? `<div style="font-weight: bold; margin-bottom: 0.25rem;">${contact.name}</div>` : ''}
                 ${showRole && contact.role ? `<div style="font-size: 12px; color: #666; margin-bottom: 0.25rem;">${contact.role}</div>` : ''}
                 ${showEmail && contact.email ? `<div style="font-size: 12px;">Email: ${contact.email}</div>` : ''}
@@ -192,112 +179,11 @@ function generateReportHTML(report: GeneratedReport): string {
         const defaultTitle = surveyLanguage === 'nl' ? 'Contacten' : 'Contacts';
         
         return `<div class="block-contacts">
-          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;" />
           ${content.title ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${content.title}</h3>` : `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${defaultTitle}</h3>`}
           ${contactsHTML}
-          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;" />
         </div>`;
       
       case 'reportData':
-        // Check if this is a template-based survey
-        const hasTemplateData = report.data.hasTemplateData && report.data.templateSurveyData;
-        
-        if (hasTemplateData) {
-          // Template-based survey rendering
-          const templateSurveyData = report.data.templateSurveyData;
-          const displayFormat = settings.displayFormat || 'sections';
-          
-          let html = '<div class="block-report-data">';
-          
-          // Render each subject
-          templateSurveyData.forEach((subject: any) => {
-            // Subject header - bold, centered, underlined
-            html += `
-              <div class="subject-header" style="text-align: center; margin: 2rem 0 1rem 0;">
-                <h2 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">
-                  ${subject.subjectName}
-                </h2>
-              </div>
-            `;
-            
-            // Render each subsection
-            subject.subsections.forEach((subsection: any) => {
-              // Subsection header
-              html += `
-                <div class="subsection-header" style="margin: 1.5rem 0 0.75rem 0;">
-                  <h3 style="font-size: 16px; font-weight: bold; margin: 0;">
-                    ${subsection.subsectionName}
-                  </h3>
-                </div>
-              `;
-              
-              // Render selected texts with color coding
-              if (subsection.selectedTexts && subsection.selectedTexts.length > 0) {
-                html += '<div class="selected-texts" style="margin-bottom: 1rem;">';
-                subsection.selectedTexts.forEach((textObj: { text: string; status: string }, index: number) => {
-                  // Determine color coding based on status
-                  let bgColor, borderColor;
-                  if (textObj.status === 'ok') {
-                    bgColor = '#dcfce7'; // green-100
-                    borderColor = '#4ade80'; // green-400
-                  } else if (textObj.status === 'not-ok') {
-                    bgColor = '#fee2e2'; // red-100
-                    borderColor = '#f87171'; // red-400
-                  } else {
-                    bgColor = '#f3f4f6'; // gray-100
-                    borderColor = '#9ca3af'; // gray-400
-                  }
-                  
-                  html += `
-                    <div style="padding: 0.5rem; margin-bottom: 0.5rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
-                      <p style="font-size: 12px; margin: 0;">${textObj.text}</p>
-                    </div>
-                  `;
-                });
-                html += '</div>';
-              }
-              
-              // Render custom violations
-              if (subsection.customViolations && subsection.customViolations.length > 0) {
-                html += '<div class="custom-violations" style="margin-bottom: 1rem;">';
-                subsection.customViolations.forEach((violation: string, index: number) => {
-                  html += `
-                    <div style="padding: 0.5rem; margin-bottom: 0.5rem; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 4px;">
-                      <p style="font-size: 12px; margin: 0;">${violation}</p>
-                    </div>
-                  `;
-                });
-                html += '</div>';
-              }
-              
-              // Render notes
-              if (subsection.notes) {
-                html += `
-                  <div class="subsection-notes" style="margin-bottom: 1rem;">
-                    <p style="font-size: 12px; margin: 0; white-space: pre-wrap;">${subsection.notes}</p>
-                  </div>
-                `;
-              }
-              
-              // Render photos
-              if (subsection.photoUrls && subsection.photoUrls.length > 0 && settings.includePhotos !== false) {
-                html += '<div class="subsection-photos" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 1rem;">';
-                subsection.photoUrls.forEach((photoUrl: string) => {
-                  html += `
-                    <div>
-                      <img src="${makeAbsoluteUrl(photoUrl)}" alt="Subsection photo" style="width: 8cm; height: 6cm; border-radius: 4px; object-fit: cover;" />
-                    </div>
-                  `;
-                });
-                html += '</div>';
-              }
-            });
-          });
-          
-          html += '</div>';
-          return html;
-        }
-        
         // Check if this is a V2 survey (has findings instead of surveyResponses)
         const isV2Survey = report.data.totalFindings || report.data.violations || report.data.goodPractices;
         
@@ -358,12 +244,9 @@ function generateReportHTML(report: GeneratedReport): string {
             
             // Render findings grouped by category
             Object.keys(findingsByCategory).forEach((category) => {
-              // Wrap category and its findings in a section
-              html += `<div class="category-section">`;
-              
               // Category header - bold, centered, underlined
               html += `
-                <div class="category-header" style="text-align: center; margin: 2rem 0 1rem 0;">
+                <div style="text-align: center; margin: 2rem 0 1rem 0;">
                   <h2 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">
                     ${category}
                   </h2>
@@ -377,7 +260,7 @@ function generateReportHTML(report: GeneratedReport): string {
                 const borderColor = isPositive ? '#86efac' : '#fca5a5';
                 
                 html += `
-                  <div class="finding-block" style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
+                  <div style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
                     <div style="flex: 1;">
                       <p style="font-size: 12px; line-height: 1.6; margin: 0 0 0.5rem 0;">
                         ${finding.description || ''}
@@ -389,15 +272,13 @@ function generateReportHTML(report: GeneratedReport): string {
                       ` : ''}
                     </div>
                     ${finding.photoUrl && settings.includePhotos !== false ? `
-                      <div style="flex-shrink: 0;">
-                        <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 8cm; height: 6cm; border-radius: 4px; object-fit: cover;" />
+                      <div style="flex-shrink: 0; width: 180px;">
+                        <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
                       </div>
                     ` : ''}
                   </div>
                 `;
               });
-              
-              html += `</div>`; // Close category-section
             });
             
             html += '</div>';
@@ -613,30 +494,6 @@ function generateReportHTML(report: GeneratedReport): string {
       .page {
         margin: 0;
         padding: 15mm;
-      }
-      
-      /* Prevent page breaks after headings */
-      h1, h2, h3, h4, h5, h6 {
-        page-break-after: avoid;
-        break-after: avoid-page;
-      }
-      
-      /* Prevent page breaks after category headers */
-      .category-header {
-        page-break-after: avoid;
-        break-after: avoid-page;
-      }
-      
-      /* Keep individual finding blocks together */
-      .finding-block {
-        page-break-inside: avoid;
-        break-inside: avoid;
-      }
-      
-      /* Prevent page breaks inside content blocks */
-      .block-report-data > div {
-        page-break-inside: avoid;
-        break-inside: avoid;
       }
     }
     

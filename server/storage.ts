@@ -73,9 +73,6 @@ import {
   type InsertAiFeedback,
   type AiTraining,
   type InsertAiTraining,
-  aiDomains,
-  type AiDomain,
-  type InsertAiDomain,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -230,20 +227,12 @@ export interface IStorage {
   getAiFeedback(filters?: { templateId?: string; subsectionId?: string; feedbackType?: string; limit?: number }): Promise<AiFeedback[]>;
   getAiFeedbackStats(): Promise<{ total: number; confirmations: number; corrections: number; rejections: number; accuracyRate: number }>;
   getAiFeedbackTimeSeries(days?: number): Promise<Array<{ date: string; confirmations: number; corrections: number; rejections: number; accuracyRate: number }>>;
-  getFeedbackByDomain(): Promise<Array<{ domainId: string; domainName: string; total: number; confirmations: number; corrections: number; rejections: number; accuracyRate: number }>>;
   deleteAiFeedback(id: string): Promise<void>;
   
   // AI Training - Manually added examples to teach the AI
   createAiTraining(training: InsertAiTraining): Promise<AiTraining>;
   getAiTraining(filters?: { category?: string; isGoodPractice?: boolean; language?: string; limit?: number }): Promise<AiTraining[]>;
   deleteAiTraining(id: string): Promise<void>;
-  
-  // AI Domains - Specialized AI configurations for different inspection types
-  getAiDomains(): Promise<AiDomain[]>;
-  getAiDomain(id: string): Promise<AiDomain | undefined>;
-  createAiDomain(domain: InsertAiDomain): Promise<AiDomain>;
-  updateAiDomain(id: string, domain: Partial<InsertAiDomain>): Promise<AiDomain | undefined>;
-  deleteAiDomain(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1118,84 +1107,6 @@ export class DatabaseStorage implements IStorage {
   async deleteAiFeedback(id: string): Promise<void> {
     await db.delete(aiFeedback).where(eq(aiFeedback.id, id));
   }
-
-  async getFeedbackByDomain(): Promise<Array<{
-    domainId: string;
-    domainName: string;
-    total: number;
-    confirmations: number;
-    corrections: number;
-    rejections: number;
-    accuracyRate: number;
-  }>> {
-    const { surveys: surveysTable, projects: projectsTable, aiDomains: aiDomainsTable } = await import("@shared/schema");
-    
-    // Get all feedback with associated survey, project, and domain information
-    const feedbackWithDomains = await db
-      .select({
-        feedbackId: aiFeedback.id,
-        feedbackType: aiFeedback.feedbackType,
-        domainId: aiDomainsTable.id,
-        domainName: aiDomainsTable.name,
-      })
-      .from(aiFeedback)
-      .leftJoin(surveysTable, eq(aiFeedback.surveyId, surveysTable.id))
-      .leftJoin(projectsTable, eq(surveysTable.projectId, projectsTable.id))
-      .leftJoin(aiDomainsTable, eq(projectsTable.aiDomainId, aiDomainsTable.id))
-      .where(sql`${aiDomainsTable.id} IS NOT NULL`); // Only feedback with associated domains
-
-    // Aggregate by domain
-    const domainStats: Record<string, {
-      domainId: string;
-      domainName: string;
-      total: number;
-      confirmations: number;
-      corrections: number;
-      rejections: number;
-    }> = {};
-
-    for (const feedback of feedbackWithDomains) {
-      if (!feedback.domainId || !feedback.domainName) continue;
-
-      if (!domainStats[feedback.domainId]) {
-        domainStats[feedback.domainId] = {
-          domainId: feedback.domainId,
-          domainName: feedback.domainName,
-          total: 0,
-          confirmations: 0,
-          corrections: 0,
-          rejections: 0,
-        };
-      }
-
-      const stats = domainStats[feedback.domainId];
-      stats.total++;
-
-      if (feedback.feedbackType === 'confirmation') {
-        stats.confirmations++;
-      } else if (feedback.feedbackType === 'correction') {
-        stats.corrections++;
-      } else if (feedback.feedbackType === 'rejection') {
-        stats.rejections++;
-      }
-    }
-
-    // Calculate accuracy rate and convert to array
-    const result = Object.values(domainStats).map(stats => {
-      const accuracyRate = stats.total > 0 ? (stats.confirmations / stats.total) * 100 : 0;
-      return {
-        domainId: stats.domainId,
-        domainName: stats.domainName,
-        total: stats.total,
-        confirmations: stats.confirmations,
-        corrections: stats.corrections,
-        rejections: stats.rejections,
-        accuracyRate,
-      };
-    });
-    
-    return result;
-  }
   
   // AI Training - Manually added examples to teach the AI
   async createAiTraining(training: InsertAiTraining): Promise<AiTraining> {
@@ -1245,30 +1156,6 @@ export class DatabaseStorage implements IStorage {
   async deleteAiTraining(id: string): Promise<void> {
     const { aiTraining } = await import("@shared/schema");
     await db.delete(aiTraining).where(eq(aiTraining.id, id));
-  }
-  
-  // AI Domains - Specialized AI configurations for different inspection types
-  async getAiDomains(): Promise<AiDomain[]> {
-    return await db.select().from(aiDomains).where(eq(aiDomains.active, true)).orderBy(desc(aiDomains.createdAt));
-  }
-
-  async getAiDomain(id: string): Promise<AiDomain | undefined> {
-    const [domain] = await db.select().from(aiDomains).where(eq(aiDomains.id, id));
-    return domain || undefined;
-  }
-
-  async createAiDomain(insertDomain: InsertAiDomain): Promise<AiDomain> {
-    const [domain] = await db.insert(aiDomains).values(insertDomain).returning();
-    return domain;
-  }
-
-  async updateAiDomain(id: string, insertDomain: Partial<InsertAiDomain>): Promise<AiDomain | undefined> {
-    const [domain] = await db.update(aiDomains).set(insertDomain).where(eq(aiDomains.id, id)).returning();
-    return domain || undefined;
-  }
-
-  async deleteAiDomain(id: string): Promise<void> {
-    await db.delete(aiDomains).where(eq(aiDomains.id, id));
   }
 }
 

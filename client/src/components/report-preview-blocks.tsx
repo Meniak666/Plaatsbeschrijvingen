@@ -243,9 +243,7 @@ export function SiteImageBlockPreview({ block, reportData }: BlockPreviewProps) 
         alt={caption || "Site image"}
         className={`rounded-md ${getSizeClasses()}`}
         style={{ 
-          objectFit: 'contain',
-          maxHeight: size === 'full' ? '600px' : size === 'large' ? '500px' : size === 'medium' ? '400px' : '300px',
-          width: '100%'
+          objectFit: 'cover'
         }}
       />
       {showCaption && caption && (
@@ -277,15 +275,9 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
   
   return (
     <div className="space-y-3">
-      <hr className="border-t border-border" />
       <h3 className="font-bold text-lg">{settings.title || 'Contacts'}</h3>
       <div className="space-y-3">
         {contacts.map((contact: any, idx: number) => {
-          // Determine language and presence text
-          const language = reportData?.aiLanguage || 'nl';
-          const presenceText = language === 'fr' ? 'Présent' : 'Aanwezig';
-          const wasPresent = contact.wasPresent === true;
-          
           if (isCompactLayout) {
             // Compact layout: truly compact with all info on same line, no boxes, no labels
             const parts = [];
@@ -293,27 +285,19 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
             if (showRole && contact.role) parts.push(contact.role);
             if (showEmail && contact.email) parts.push(contact.email);
             if (showPhone && contact.phone) parts.push(contact.phone);
-            if (wasPresent) parts.push(presenceText);
             
             return (
-              <div key={idx} className="text-sm flex items-center gap-2">
-                {wasPresent && <span className="text-green-600">✓</span>}
-                <span>{parts.join(' - ')}</span>
+              <div key={idx} className="text-sm">
+                {parts.join(' - ')}
               </div>
             );
           } else {
             // Default stacked layout
             return (
               <div key={idx} className="space-y-1 pb-2 border-b border-border last:border-0">
-                <div className="flex items-center gap-2">
-                  {wasPresent && <span className="text-green-600 font-bold">✓</span>}
-                  {showName && contact.name && (
-                    <div className="font-medium">{contact.name}</div>
-                  )}
-                  {wasPresent && (
-                    <span className="text-sm text-green-600 font-medium ml-auto">{presenceText}</span>
-                  )}
-                </div>
+                {showName && contact.name && (
+                  <div className="font-medium">{contact.name}</div>
+                )}
                 {showRole && contact.role && (
                   <div className="text-sm text-muted-foreground">{contact.role}</div>
                 )}
@@ -334,7 +318,6 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
           }
         })}
       </div>
-      <hr className="border-t border-border" />
     </div>
   );
 }
@@ -344,82 +327,10 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
   
   const surveyResponses = reportData?.surveyResponses;
   
-  // Check if this is a template-based survey
-  const hasTemplateData = reportData?.hasTemplateData && reportData?.templateSurveyData;
-  
   // Check if this is a V2 survey (has findings instead of surveyResponses)
   const isV2Survey = !surveyResponses && (reportData?.totalFindings || reportData?.violations || reportData?.goodPractices);
   
-  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey, 'hasTemplateData:', hasTemplateData);
-  
-  // Handle template-based surveys first
-  if (hasTemplateData && reportData?.templateSurveyData) {
-    const templateSurveyData = reportData.templateSurveyData;
-    
-    return (
-      <div className="space-y-6">
-        {templateSurveyData.map((subject: any) => (
-          <div key={subject.subjectId} className="space-y-4">
-            {/* Subject header - bold, centered, underlined */}
-            <div className="text-center my-8">
-              <h2 className="text-lg font-bold underline">{subject.subjectName}</h2>
-            </div>
-            
-            {/* Subsections */}
-            {subject.subsections.map((subsection: any) => (
-              <div key={subsection.subsectionId} className="space-y-3">
-                {/* Subsection header */}
-                <h3 className="text-base font-bold mt-6 mb-3">{subsection.subsectionName}</h3>
-                
-                {/* Selected texts - green boxes */}
-                {subsection.selectedTexts && subsection.selectedTexts.length > 0 && (
-                  <div className="space-y-2">
-                    {subsection.selectedTexts.map((text: string, idx: number) => (
-                      <div key={idx} className="p-2 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded text-sm">
-                        {text}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                
-                {/* Custom violations - red boxes */}
-                {subsection.customViolations && subsection.customViolations.length > 0 && (
-                  <div className="space-y-2">
-                    {subsection.customViolations.map((violation: any, idx: number) => (
-                      <div key={idx} className="p-2 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800 rounded text-sm">
-                        {typeof violation === 'string' ? violation : violation.text || violation.description}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                
-                {/* Notes */}
-                {subsection.notes && (
-                  <div className="text-sm whitespace-pre-wrap mb-3">
-                    {subsection.notes}
-                  </div>
-                )}
-                
-                {/* Photos */}
-                {subsection.photoUrls && subsection.photoUrls.length > 0 && settings.includePhotos !== false && (
-                  <div className="grid grid-cols-2 gap-2">
-                    {subsection.photoUrls.map((photoUrl: string, idx: number) => (
-                      <img 
-                        key={idx}
-                        src={photoUrl} 
-                        alt="Subsection photo"
-                        className="w-full h-auto rounded object-cover"
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-    );
-  }
+  console.log('[REPORT DATA BLOCK] reportData:', reportData, 'settings:', settings, 'isV2Survey:', isV2Survey);
   
   if (!surveyResponses && !isV2Survey) {
     return <div className="text-muted-foreground italic">No survey data available</div>;
@@ -608,20 +519,17 @@ export function ReportDataBlockPreview({ block, reportData }: BlockPreviewProps)
     0
   );
   const overallScore = totalSubsections > 0 ? Math.round((totalWeight / totalSubsections) * 10) / 10 : 0;
-  const isValidScore = !isNaN(overallScore) && isFinite(overallScore);
   
   return (
     <div className="space-y-4">
       <h3 className="font-bold text-lg">{settings.title || 'Survey Results'}</h3>
       
       {settings.showSummary && (
-        <div className={`grid ${isValidScore ? 'grid-cols-3' : 'grid-cols-2'} gap-4 p-4 bg-muted/30 rounded-md`}>
-          {isValidScore && (
-            <div className="text-center">
-              <div className="text-2xl font-bold">{overallScore}</div>
-              <div className="text-sm text-muted-foreground">Overall Score</div>
-            </div>
-          )}
+        <div className="grid grid-cols-3 gap-4 p-4 bg-muted/30 rounded-md">
+          <div className="text-center">
+            <div className="text-2xl font-bold">{overallScore}</div>
+            <div className="text-sm text-muted-foreground">Overall Score</div>
+          </div>
           <div className="text-center">
             <div className="text-2xl font-bold">{completedSubsections}</div>
             <div className="text-sm text-muted-foreground">Completed</div>

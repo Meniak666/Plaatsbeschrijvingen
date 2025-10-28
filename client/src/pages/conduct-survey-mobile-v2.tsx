@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, Settings, Sparkles, CheckSquare, ArrowLeft, AlertCircle } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,9 +9,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { 
@@ -22,21 +19,14 @@ import {
   getPhotosForSurveyV2,
   deleteSurveyDraftV2,
   markSurveyAsSyncedV2,
-  markSurveyAsSyncFailedV2,
-  resetSyncErrorV2,
-  getUnsyncedSurveysV2,
   OfflineSurveyV2,
-  OfflinePhotoV2,
-  cacheTemplate,
-  getCachedTemplate
+  OfflinePhotoV2
 } from "@/lib/offline-storage";
-import { SyncStatusDialog } from "@/components/SyncStatusDialog";
 
 type Project = {
   id: string;
   name: string;
   clientId: string;
-  aiDomainId?: string | null;
 };
 
 type Contact = {
@@ -87,1075 +77,18 @@ interface OverviewData {
   noActivity: boolean;
 }
 
-// Add Contact Dialog Component
-function AddContactDialog({ projectId, onContactAdded }: { projectId: string; onContactAdded: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [role, setRole] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
-  const [duplicates, setDuplicates] = useState<any[]>([]);
-  const { toast } = useToast();
-
-  // Check for duplicates as user types
-  useEffect(() => {
-    const hasName = name && name.trim().length >= 3;
-    const hasEmail = email && email.trim().length > 0;
-    const hasPhone = phone && phone.trim().length > 0;
-
-    if (!hasName && !hasEmail && !hasPhone) {
-      setDuplicates([]);
-      return;
-    }
-
-    const timeoutId = setTimeout(async () => {
-      setCheckingDuplicates(true);
-      try {
-        const response = await apiRequest("POST", "/api/contacts/check-duplicates", {
-          name: hasName ? name.trim() : undefined,
-          email: hasEmail ? email.trim() : undefined,
-          phone: hasPhone ? phone.trim() : undefined,
-        });
-        const matches = await response.json();
-        setDuplicates(matches);
-      } catch (error) {
-        console.error("Failed to check duplicates:", error);
-        setDuplicates([]);
-      } finally {
-        setCheckingDuplicates(false);
-      }
-    }, 500);
-
-    return () => clearTimeout(timeoutId);
-  }, [name, email, phone]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!name.trim()) {
-      toast({
-        title: "Error",
-        description: "Name is required",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Check for email duplicates
-    if (duplicates.some(d => d.matchType === 'email')) {
-      toast({
-        title: "Duplicate email detected",
-        description: "A contact with this email already exists",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await apiRequest('POST', `/api/contacts`, {
-        name: name.trim(),
-        role: role.trim() || null,
-        email: email.trim() || null,
-        phone: phone.trim() || null,
-        projectId: projectId,
-      });
-
-      toast({
-        title: "Success",
-        description: "Contact added successfully",
-      });
-
-      // Reset form
-      setName("");
-      setRole("");
-      setEmail("");
-      setPhone("");
-      setDuplicates([]);
-      setOpen(false);
-      
-      // Notify parent to refresh contacts
-      onContactAdded();
-    } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message || "Failed to add contact",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="icon" variant="ghost" className="h-8 w-8" data-testid="button-add-contact">
-          <Plus className="h-4 w-4" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Add Contact</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <Label htmlFor="name">Name *</Label>
-            <Input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="John Doe"
-              required
-              data-testid="input-contact-name"
-            />
-          </div>
-          <div>
-            <Label htmlFor="role">Role</Label>
-            <Input
-              id="role"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              placeholder="Safety Manager"
-              data-testid="input-contact-role"
-            />
-          </div>
-          <div>
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="john@example.com"
-              data-testid="input-contact-email"
-            />
-          </div>
-          <div>
-            <Label htmlFor="phone">Phone</Label>
-            <Input
-              id="phone"
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+32 123 456 789"
-              data-testid="input-contact-phone"
-            />
-          </div>
-          
-          {/* Duplicate warning */}
-          {(checkingDuplicates || duplicates.length > 0) && (
-            <div className="border border-amber-500 bg-amber-50 dark:bg-amber-950/20 rounded-md p-3">
-              <div className="flex items-center gap-2 mb-2">
-                <AlertCircle className="h-4 w-4 text-amber-600" />
-                <span className="font-medium text-sm">
-                  {checkingDuplicates 
-                    ? "Checking for duplicates..." 
-                    : `${duplicates.length} Similar Contact${duplicates.length > 1 ? 's' : ''} Found`}
-                </span>
-              </div>
-              {duplicates.length > 0 && (
-                <div className="space-y-2">
-                  {duplicates.map((match: any, idx: number) => (
-                    <div key={idx} className="text-xs bg-white dark:bg-gray-900 rounded p-2 border">
-                      <div className="font-medium">{match.contact.name}</div>
-                      <div className="text-muted-foreground">{match.contact.email}</div>
-                      <span className="inline-block mt-1 px-2 py-0.5 rounded bg-destructive/20 text-destructive text-xs">
-                        {match.matchType === 'email' && 'Same Email'}
-                        {match.matchType === 'phone' && 'Same Phone'}
-                        {match.matchType === 'name' && `${match.similarity}% match`}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          
-          <div className="flex gap-2 justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={loading}
-              data-testid="button-cancel"
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={loading} data-testid="button-submit">
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Add Contact
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// Manual Template Mode Component
-function ManualTemplateContent({
-  templateData,
-  templateLoading,
-  selectedTextIds,
-  setSelectedTextIds,
-  expandedSubjects,
-  setExpandedSubjects,
-  expandedSubsections,
-  setExpandedSubsections,
-  selectedContactIds,
-  setSelectedContactIds,
-  contacts,
-  projectId,
-  surveyId,
-}: {
-  templateData: any;
-  templateLoading: boolean;
-  selectedTextIds: string[];
-  setSelectedTextIds: (ids: string[]) => void;
-  expandedSubjects: string[];
-  setExpandedSubjects: (ids: string[]) => void;
-  expandedSubsections: string[];
-  setExpandedSubsections: (ids: string[]) => void;
-  selectedContactIds: string[];
-  setSelectedContactIds: (ids: string[]) => void;
-  contacts: any[];
-  projectId: string;
-  surveyId: string;
-}) {
-  const { toast } = useToast();
-  const [location, navigate] = useLocation();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  // Track photos by item ID (can be textId, subsectionId, or subjectId)
-  const [itemPhotos, setItemPhotos] = useState<Map<string, PhotoData[]>>(new Map());
-  
-  // File input ref and target tracking for Manual Template Mode
-  const manualTemplateFileInputRef = useRef<HTMLInputElement>(null);
-  const [currentPhotoTarget, setCurrentPhotoTarget] = useState<string | null>(null);
-  const [isCamera, setIsCamera] = useState(false);
-  
-  // Handle file input change
-  const handleManualTemplateFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || !currentPhotoTarget) return;
-    
-    const itemId = currentPhotoTarget;
-    const currentPhotos = itemPhotos.get(itemId) || [];
-    
-    if (currentPhotos.length >= 10) {
-      toast({
-        title: "Maximum photos reached",
-        description: "You can only add up to 10 photos per item",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    const newPhotos: PhotoData[] = [];
-    const limit = isCamera ? 1 : Math.min(files.length, 10 - currentPhotos.length);
-    
-    for (let i = 0; i < limit; i++) {
-      const file = files[i];
-      const photoId = `photo-${Date.now()}-${Math.random()}-${i}`;
-      const url = URL.createObjectURL(file);
-      newPhotos.push({ 
-        id: photoId, 
-        url, 
-        blob: file,
-        aiAnalyzing: false,
-        aiViolations: [],
-        selectedViolationIndices: [],
-        autoSelectedIndices: [],
-        customViolations: [],
-      });
-    }
-    
-    setItemPhotos(prev => {
-      const updated = new Map(prev);
-      updated.set(itemId, [...currentPhotos, ...newPhotos]);
-      return updated;
-    });
-    
-    // Reset the input
-    if (manualTemplateFileInputRef.current) {
-      manualTemplateFileInputRef.current.value = '';
-    }
-    setCurrentPhotoTarget(null);
-  };
-  
-  // Handle file selection from gallery
-  const handleFileSelect = (itemId: string) => {
-    setCurrentPhotoTarget(itemId);
-    setIsCamera(false);
-    manualTemplateFileInputRef.current?.click();
-  };
-  
-  // Handle camera capture
-  const handleCameraCapture = (itemId: string) => {
-    setCurrentPhotoTarget(itemId);
-    setIsCamera(true);
-    if (manualTemplateFileInputRef.current) {
-      manualTemplateFileInputRef.current.setAttribute('capture', 'environment');
-    }
-    manualTemplateFileInputRef.current?.click();
-  };
-  
-  // Delete photo
-  const deletePhoto = (itemId: string, photoIndex: number) => {
-    const photos = itemPhotos.get(itemId) || [];
-    const photo = photos[photoIndex];
-    if (photo) {
-      URL.revokeObjectURL(photo.url);
-    }
-    
-    setItemPhotos(prev => {
-      const updated = new Map(prev);
-      const remaining = photos.filter((_, i) => i !== photoIndex);
-      if (remaining.length === 0) {
-        updated.delete(itemId);
-      } else {
-        updated.set(itemId, remaining);
-      }
-      return updated;
-    });
-  };
-
-  // Calculate score based on selected texts
-  const calculateScore = () => {
-    if (!templateData?.subjects || !templateData?.template?.clientScoringConfig) {
-      return null;
-    }
-
-    const scoringConfig = templateData.template.clientScoringConfig;
-    let totalScore = 0;
-    let totalWeight = 0;
-
-    // Iterate through all texts and calculate weighted score
-    templateData.subjects.forEach((subject: any) => {
-      subject.subsections?.forEach((subsection: any) => {
-        subsection.texts?.forEach((text: any) => {
-          if (selectedTextIds.includes(text.id)) {
-            const weight = text.weight || 1;
-            totalWeight += weight;
-            totalScore += (text.score || 0) * weight;
-          }
-        });
-      });
-    });
-
-    if (totalWeight === 0) return null;
-
-    const avgScore = totalScore / totalWeight;
-
-    // Determine rating based on score and config
-    let rating = 'Excellent';
-    if (avgScore < scoringConfig.bad) {
-      rating = 'Bad';
-    } else if (avgScore < scoringConfig.medium) {
-      rating = 'Medium';
-    } else if (avgScore < scoringConfig.good) {
-      rating = 'Good';
-    }
-
-    return { avgScore: avgScore.toFixed(1), rating };
-  };
-
-  const scoreData = calculateScore();
-
-  const handleTextToggle = (textId: string) => {
-    if (selectedTextIds.includes(textId)) {
-      setSelectedTextIds(selectedTextIds.filter(id => id !== textId));
-    } else {
-      setSelectedTextIds([...selectedTextIds, textId]);
-    }
-  };
-
-  const handleSubjectToggle = (subjectId: string) => {
-    if (expandedSubjects.includes(subjectId)) {
-      setExpandedSubjects(expandedSubjects.filter(id => id !== subjectId));
-    } else {
-      setExpandedSubjects([...expandedSubjects, subjectId]);
-    }
-  };
-
-  const handleSubsectionToggle = (subsectionId: string) => {
-    if (expandedSubsections.includes(subsectionId)) {
-      setExpandedSubsections(expandedSubsections.filter(id => id !== subsectionId));
-    } else {
-      setExpandedSubsections([...expandedSubsections, subsectionId]);
-    }
-  };
-
-  const handleSubmit = async () => {
-    console.log('[DEBUG] handleSubmit called');
-    console.log('[DEBUG] selectedTextIds.length:', selectedTextIds.length);
-    console.log('[DEBUG] itemPhotos.size:', itemPhotos.size);
-    console.log('[DEBUG] itemPhotos keys:', Array.from(itemPhotos.keys()));
-    
-    if (selectedTextIds.length === 0 && itemPhotos.size === 0) {
-      toast({
-        title: "No content to submit",
-        description: "Please select at least one item or add photos",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!templateData?.template?.id) {
-      toast({
-        title: "Configuration Error",
-        description: "Template data is malformed. Please refresh and try again.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      // Convert selectedContactIds to contactsPresent format
-      const contactsPresentData = selectedContactIds.map(contactId => ({
-        contactId,
-        wasPresent: true
-      }));
-      
-      // Step 1: Create or update the survey
-      // Check if this is an assigned survey by looking at URL params
-      const urlParams = new URLSearchParams(window.location.search);
-      const hasAssignedSurveyId = urlParams.has('surveyId');
-      
-      let survey;
-      if (hasAssignedSurveyId) {
-        // Update existing assigned survey
-        const surveyResponse = await apiRequest('PATCH', `/api/surveys-v2/${surveyId}`, {
-          selectedContactIds,
-          contactsPresent: contactsPresentData,
-          status: 'completed',
-          notes: '',
-        });
-        survey = await surveyResponse.json();
-        console.log('[MANUAL-TEMPLATE] Updated assigned survey:', survey.id);
-      } else {
-        // Create new survey
-        const surveyResponse = await apiRequest('POST', '/api/surveys-v2', {
-          projectId,
-          aiLanguage: 'nl',
-          surveyMode: 'manual-template',
-          templateId: templateData.template.id,
-          selectedContactIds,
-          contactsPresent: contactsPresentData,
-          status: 'completed',
-          notes: '',
-        });
-        survey = await surveyResponse.json();
-        console.log('[MANUAL-TEMPLATE] Created survey:', survey.id);
-      }
-
-      // Step 2: Build a map of subsectionId -> {textIds, photoUrls}
-      // This handles:
-      // - Photos attached to texts (grouped by their subsection)
-      // - Photos attached to subsections (directly)
-      // - Photos attached to subjects (distributed to all subsections under that subject)
-      
-      interface SubsectionData {
-        textIds: string[];
-        photos: PhotoData[];
-      }
-      
-      const subsectionDataMap = new Map<string, SubsectionData>();
-      
-      // Helper to ensure subsection entry exists
-      const ensureSubsection = (subsectionId: string) => {
-        if (!subsectionDataMap.has(subsectionId)) {
-          subsectionDataMap.set(subsectionId, { textIds: [], photos: [] });
-        }
-        return subsectionDataMap.get(subsectionId)!;
-      };
-      
-      // Process selected texts
-      templateData.subjects.forEach((subject: any) => {
-        subject.subsections?.forEach((subsection: any) => {
-          subsection.texts?.forEach((text: any) => {
-            if (selectedTextIds.includes(text.id)) {
-              const data = ensureSubsection(subsection.id);
-              data.textIds.push(text.id);
-            }
-            
-            // Photos attached to this text
-            const textPhotos = itemPhotos.get(text.id);
-            if (textPhotos && textPhotos.length > 0) {
-              const data = ensureSubsection(subsection.id);
-              data.photos.push(...textPhotos);
-            }
-          });
-          
-          // Photos attached directly to this subsection
-          const subsectionPhotos = itemPhotos.get(subsection.id);
-          if (subsectionPhotos && subsectionPhotos.length > 0) {
-            const data = ensureSubsection(subsection.id);
-            data.photos.push(...subsectionPhotos);
-          }
-        });
-        
-        // Photos attached to subject - add to ALL subsections under this subject
-        const subjectPhotos = itemPhotos.get(subject.id);
-        if (subjectPhotos && subjectPhotos.length > 0) {
-          subject.subsections?.forEach((subsection: any) => {
-            const data = ensureSubsection(subsection.id);
-            data.photos.push(...subjectPhotos);
-          });
-        }
-      });
-
-      // Step 3: Upload all photos and build responses with photoUrls
-      console.log(`[MANUAL-TEMPLATE] Processing ${subsectionDataMap.size} subsections...`);
-      
-      const templateResponses = [];
-      
-      for (const [subsectionId, data] of Array.from(subsectionDataMap.entries())) {
-        const photoUrls: string[] = [];
-        
-        // Upload photos for this subsection
-        if (data.photos.length > 0) {
-          console.log(`[MANUAL-TEMPLATE] Uploading ${data.photos.length} photos for subsection ${subsectionId}...`);
-          
-          for (const photo of data.photos) {
-            const formData = new FormData();
-            formData.append('photo', photo.blob);
-            
-            const response = await fetch(`/api/surveys-v2/${survey.id}/upload-photo`, {
-              method: 'POST',
-              body: formData,
-            });
-            
-            if (!response.ok) {
-              throw new Error(`Failed to upload photo ${photo.id}`);
-            }
-            
-            const result = await response.json();
-            photoUrls.push(result.photoUrl);
-          }
-        }
-        
-        // Create response with both textIds and photoUrls
-        templateResponses.push({
-          subsectionId,
-          selectedTextIds: data.textIds,
-          photoUrls,
-          status: 'completed',
-        });
-      }
-
-      if (templateResponses.length > 0) {
-        await apiRequest('POST', `/api/surveys-v2/${survey.id}/template-responses`, templateResponses);
-        console.log('[MANUAL-TEMPLATE] Created template responses with photos');
-      }
-
-      // Count total photos
-      const totalPhotos = templateResponses.reduce((sum, response) => sum + (response.photoUrls?.length || 0), 0);
-
-      toast({
-        title: "Survey created",
-        description: `Your manual template survey has been created successfully${totalPhotos > 0 ? ` with ${totalPhotos} photo(s)` : ''}`,
-      });
-
-      navigate('/');
-    } catch (error) {
-      console.error('Error creating survey:', error);
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to create survey. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  if (templateLoading) {
-    return (
-      <Card>
-        <CardContent className="p-8 flex flex-col items-center justify-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Loading template...</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (!templateData?.subjects || templateData.subjects.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-8 flex flex-col items-center justify-center gap-4">
-          <p className="text-sm text-muted-foreground">No template data available</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // Render photo section for any item
-  const renderPhotoSection = (itemId: string, label: string) => {
-    const photos = itemPhotos.get(itemId) || [];
-    
-    return (
-      <div className="mt-3 pl-6 space-y-2">
-        <div className="flex items-center gap-2">
-          <p className="text-xs font-medium text-muted-foreground">{label} Photos ({photos.length}/10)</p>
-        </div>
-        
-        {/* Photo Upload Buttons */}
-        {photos.length < 10 && (
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => handleCameraCapture(itemId)}
-              className="flex-1"
-              data-testid={`button-camera-${itemId}`}
-            >
-              <Camera className="h-3 w-3 mr-1" />
-              Camera
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => handleFileSelect(itemId)}
-              className="flex-1"
-              data-testid={`button-gallery-${itemId}`}
-            >
-              <ImagePlus className="h-3 w-3 mr-1" />
-              Gallery
-            </Button>
-          </div>
-        )}
-        
-        {/* Photo Grid */}
-        {photos.length > 0 && (
-          <div className="grid grid-cols-3 gap-2">
-            {photos.map((photo, index) => (
-              <div key={photo.id} className="relative aspect-[4/3]">
-                <img
-                  src={photo.url}
-                  alt={`${label} ${index + 1}`}
-                  className="w-full h-full object-cover rounded"
-                  data-testid={`img-photo-${itemId}-${index}`}
-                />
-                <Button
-                  size="icon"
-                  variant="destructive"
-                  className="absolute top-0.5 right-0.5 h-5 w-5"
-                  onClick={() => deletePhoto(itemId, index)}
-                  data-testid={`button-delete-photo-${itemId}-${index}`}
-                >
-                  <X className="h-3 w-3" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  return (
-    <div className="space-y-4">
-      {/* Score Display */}
-      {scoreData && (
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Current Score</p>
-                <p className="text-2xl font-bold">{scoreData.avgScore}</p>
-              </div>
-              <Badge 
-                variant={
-                  scoreData.rating === 'Excellent' ? 'default' :
-                  scoreData.rating === 'Good' ? 'default' :
-                  scoreData.rating === 'Medium' ? 'secondary' :
-                  'destructive'
-                }
-                className="text-lg px-4 py-1"
-              >
-                {scoreData.rating}
-              </Badge>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Template Selection with hierarchical photos */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Select Items ({selectedTextIds.length} selected)</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Accordion type="multiple" value={expandedSubjects} onValueChange={setExpandedSubjects}>
-            {templateData.subjects.map((subject: any) => {
-              const hasSubsections = subject.subsections && subject.subsections.length > 0;
-              
-              return (
-                <AccordionItem key={subject.id} value={subject.id}>
-                  <AccordionTrigger className="text-left">
-                    <span className="font-semibold">{subject.name}</span>
-                  </AccordionTrigger>
-                  <AccordionContent>
-                    {hasSubsections ? (
-                      <Accordion type="multiple" value={expandedSubsections} onValueChange={setExpandedSubsections}>
-                        {subject.subsections.map((subsection: any) => {
-                          const hasTexts = subsection.texts && subsection.texts.length > 0;
-                          
-                          return (
-                            <AccordionItem key={subsection.id} value={subsection.id} className="border-l-2 ml-2 pl-2">
-                              <AccordionTrigger className="text-left text-sm">
-                                {subsection.name}
-                              </AccordionTrigger>
-                              <AccordionContent>
-                                {hasTexts ? (
-                                  <div className="space-y-4 ml-2">
-                                    {subsection.texts.map((text: any) => (
-                                      <div key={text.id}>
-                                        <label 
-                                          className={`flex items-start gap-3 p-2 rounded ${text.autoShow ? 'opacity-75' : 'hover-elevate cursor-pointer'}`}
-                                          htmlFor={`checkbox-text-${text.id}`}
-                                        >
-                                          <Checkbox
-                                            id={`checkbox-text-${text.id}`}
-                                            checked={selectedTextIds.includes(text.id)}
-                                            onCheckedChange={() => !text.autoShow && handleTextToggle(text.id)}
-                                            disabled={text.autoShow}
-                                            className="mt-1"
-                                            data-testid={`checkbox-text-${text.id}`}
-                                          />
-                                          <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2">
-                                              <div 
-                                                className={`w-3 h-3 rounded-full flex-shrink-0 ${
-                                                  text.status === 'ok' ? 'bg-green-500' : 
-                                                  text.status === 'not-ok' ? 'bg-red-500' : 
-                                                  'bg-gray-400'
-                                                }`}
-                                                title={text.status === 'ok' ? 'OK' : text.status === 'not-ok' ? 'Not OK' : 'Neutral'}
-                                              />
-                                              <p className="text-sm leading-relaxed flex-1">{text.text}</p>
-                                            </div>
-                                            <div className="flex gap-1 mt-1">
-                                              {text.autoShow && (
-                                                <Badge variant="default" className="text-xs">
-                                                  Auto-show
-                                                </Badge>
-                                              )}
-                                              {text.score !== undefined && (
-                                                <Badge variant="outline" className="text-xs">
-                                                  Score: {text.score}
-                                                </Badge>
-                                              )}
-                                            </div>
-                                          </div>
-                                        </label>
-                                        {/* Photos under text */}
-                                        {renderPhotoSection(text.id, text.text.substring(0, 20))}
-                                      </div>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  /* No texts - photos go under subsection */
-                                  renderPhotoSection(subsection.id, subsection.name)
-                                )}
-                              </AccordionContent>
-                            </AccordionItem>
-                          );
-                        })}
-                      </Accordion>
-                    ) : (
-                      /* No subsections - photos go directly under subject */
-                      renderPhotoSection(subject.id, subject.name)
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
-              );
-            })}
-          </Accordion>
-        </CardContent>
-      </Card>
-
-      {/* Contact Selection */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Select Contacts ({selectedContactIds.length} selected)</CardTitle>
-            <AddContactDialog 
-              projectId={projectId}
-              onContactAdded={() => {
-                queryClient.invalidateQueries({ queryKey: [`/api/contacts?projectId=${projectId}&limit=100`] });
-              }}
-            />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            {contacts.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">
-                No contacts available for this project
-              </p>
-            ) : (
-              contacts.map((contact) => (
-                <label
-                  key={contact.id}
-                  className="flex items-center gap-3 p-2 rounded hover-elevate cursor-pointer"
-                  htmlFor={`checkbox-contact-${contact.id}`}
-                  data-testid={`contact-item-${contact.id}`}
-                >
-                  <Checkbox
-                    id={`checkbox-contact-${contact.id}`}
-                    checked={selectedContactIds.includes(contact.id)}
-                    onCheckedChange={() => {
-                      if (selectedContactIds.includes(contact.id)) {
-                        setSelectedContactIds(selectedContactIds.filter(id => id !== contact.id));
-                      } else {
-                        setSelectedContactIds([...selectedContactIds, contact.id]);
-                      }
-                    }}
-                  />
-                  <div className="flex-1">
-                    <p className="font-medium">{contact.name}</p>
-                    <p className="text-xs text-muted-foreground">{contact.role}</p>
-                  </div>
-                </label>
-              ))
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Submit Button */}
-      <div className="sticky bottom-0 z-10 bg-background border-t pt-4 pb-4 px-4">
-        <Button
-          onClick={handleSubmit}
-          disabled={isSubmitting || (selectedTextIds.length === 0 && itemPhotos.size === 0)}
-          className="w-full"
-          size="lg"
-          data-testid="button-submit-survey"
-        >
-          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Create Survey
-        </Button>
-        {selectedTextIds.length === 0 && itemPhotos.size === 0 && !isSubmitting && (
-          <p className="text-xs text-muted-foreground text-center mt-2">
-            Select at least one item or add photos to continue
-          </p>
-        )}
-      </div>
-
-      {/* Hidden file input for photo uploads */}
-      <input
-        ref={manualTemplateFileInputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={handleManualTemplateFileChange}
-        data-testid="input-manual-template-file"
-      />
-    </div>
-  );
-}
-
-// AI+Template Mapping Component
-function AITemplateMapping({
-  sitePhotos,
-  templateData,
-  aiLanguage,
-  mappings,
-  setMappings,
-  onSubmit,
-  isSubmitting,
-}: {
-  sitePhotos: PhotoData[];
-  templateData: any;
-  aiLanguage: 'nl' | 'fr' | 'both';
-  mappings: Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>;
-  setMappings: React.Dispatch<React.SetStateAction<Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>>>;
-  onSubmit: (mappings: Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>) => void;
-  isSubmitting: boolean;
-}) {
-  
-  // Collect all violations from all photos
-  const allViolations = sitePhotos.flatMap((photo) =>
-    photo.aiViolations
-      .map((violation, originalIdx) => {
-        if (!photo.selectedViolationIndices.includes(originalIdx)) return null;
-        return {
-          id: `${photo.id}-${originalIdx}`,
-          photoId: photo.id,
-          originalIdx, // Track the original index for reconciliation
-          category: typeof violation.category === 'string' ? violation.category : violation.category.nl,
-          description: typeof violation.description === 'string' ? violation.description : violation.description.nl,
-          severity: violation.severity,
-          isPositive: violation.isPositive,
-        };
-      })
-      .filter((v): v is NonNullable<typeof v> => v !== null)
-  );
-  
-  // Flatten template structure into selectable options
-  const templateOptions: Array<{ value: string; label: string; subjectName: string; subsectionName: string }> = [];
-  
-  if (templateData?.subjects) {
-    templateData.subjects.forEach((subject: any) => {
-      subject.subsections?.forEach((subsection: any) => {
-        subsection.texts?.forEach((text: any) => {
-          templateOptions.push({
-            value: text.id,
-            label: text.text,
-            subjectName: subject.name,
-            subsectionName: subsection.name,
-          });
-        });
-      });
-    });
-  }
-  
-  const handleMapping = (violationId: string, photoId: string, originalIdx: number, textId: string, violationText: string) => {
-    setMappings((prev) => {
-      const existing = prev.find((m) => m.violationId === violationId);
-      if (existing) {
-        // Update existing mapping
-        return prev.map((m) => (m.violationId === violationId ? { ...m, textId, violationText } : m));
-      } else {
-        // Add new mapping
-        return [...prev, { violationId, photoId, originalIdx, textId, violationText }];
-      }
-    });
-  };
-  
-  const handleRemoveMapping = (violationId: string) => {
-    setMappings((prev) => prev.filter((m) => m.violationId !== violationId));
-  };
-  
-  const handleSubmit = () => {
-    onSubmit(mappings);
-  };
-  
-  return (
-    <div className="space-y-4 pb-24">
-      <Card>
-        <CardHeader>
-          <CardTitle>Map AI Findings to Template</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Link each AI-detected finding to a template category. Unmapped findings will be saved as custom violations.
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {allViolations.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">
-              No AI findings detected. You can still submit the survey.
-            </p>
-          ) : (
-            allViolations.map((violation) => {
-              const mapping = mappings.find((m) => m.violationId === violation.id);
-              
-              return (
-                <div key={violation.id} className="space-y-3 border-b pb-4 last:border-0">
-                  {/* Violation Details */}
-                  <div className="space-y-1">
-                    <div className="flex items-start gap-2">
-                      <Badge variant={violation.isPositive ? "default" : "destructive"} className="mt-0.5">
-                        {violation.isPositive ? "Good Practice" : violation.severity}
-                      </Badge>
-                      <div className="flex-1">
-                        <p className="font-medium text-sm">{violation.category}</p>
-                        <p className="text-sm text-muted-foreground">{violation.description}</p>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  {/* Mapping Selection */}
-                  {mapping ? (
-                    <div className="bg-accent/20 rounded p-3 space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1">
-                          <p className="text-xs text-muted-foreground">Mapped to:</p>
-                          <p className="text-sm font-medium">
-                            {templateOptions.find((opt) => opt.value === mapping.textId)?.label}
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleRemoveMapping(violation.id)}
-                          data-testid={`button-remove-mapping-${violation.id}`}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <Select
-                      onValueChange={(textId) =>
-                        handleMapping(violation.id, violation.photoId, violation.originalIdx, textId, violation.description)
-                      }
-                    >
-                      <SelectTrigger className="w-full" data-testid={`select-template-${violation.id}`}>
-                        <SelectValue placeholder="Select template category..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {templateOptions.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            <div className="flex flex-col items-start">
-                              <span className="text-xs text-muted-foreground">
-                                {option.subjectName} › {option.subsectionName}
-                              </span>
-                              <span className="text-sm">{option.label}</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </CardContent>
-      </Card>
-      
-      {/* Submit Button */}
-      <div className="fixed bottom-0 left-0 right-0 bg-background border-t p-4">
-        <Button
-          onClick={handleSubmit}
-          disabled={isSubmitting}
-          className="w-full"
-          size="lg"
-          data-testid="button-submit-ai-template"
-        >
-          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Submit Survey ({mappings.length} mapped, {allViolations.length - mappings.length} unmapped)
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 export default function ConductSurveyMobileV2() {
   const { toast } = useToast();
   const [location, navigate] = useLocation();
   
   // State
   const [selectedProject, setSelectedProject] = useState<string>("");
-  const [surveyMode, setSurveyMode] = useState<'pure-ai' | 'ai-template' | 'manual-template' | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(0); // 0 = overview, 1 = site photos, 2 = contacts, 3 = summary
   const [isOnline, setIsOnline] = useState(true); // Default to true, test connectivity below
   const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr' | 'both'>('nl');
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
-  const [contactsPresent, setContactsPresent] = useState<{contactId: string; wasPresent: boolean}[]>([]);
   const [contactSearchQuery, setContactSearchQuery] = useState("");
   const [pendingOfflineSurveys, setPendingOfflineSurveys] = useState<number>(0);
-  const [syncStatusDialogOpen, setSyncStatusDialogOpen] = useState(false);
-  const [unsyncedSurveys, setUnsyncedSurveys] = useState<OfflineSurveyV2[]>([]);
-  const [isManualSyncing, setIsManualSyncing] = useState(false);
   
   // Helper function to get string from dual-language field
   function getStringValue(value: string | { nl: string; fr: string }, lang: 'nl' | 'fr' = 'nl'): string {
@@ -1270,36 +203,16 @@ export default function ConductSurveyMobileV2() {
   // Page 2: Site Photos (up to 10)
   const [sitePhotos, setSitePhotos] = useState<PhotoData[]>([]);
   
-  // Manual Template Mode: track selected texts and accordion state
-  const [selectedTextIds, setSelectedTextIds] = useState<string[]>([]);
-  const [expandedSubjects, setExpandedSubjects] = useState<string[]>([]);
-  const [expandedSubsections, setExpandedSubsections] = useState<string[]>([]);
-  
-  // AI+Template Mode: track violation-to-template mappings
-  const [aiTemplateMappings, setAiTemplateMappings] = useState<Array<{
-    violationId: string;
-    photoId: string;
-    originalIdx: number;
-    textId: string;
-    violationText: string;
-  }>>([]);
-  
   // Learning system: track thumbs-up counts for auto-selection
   const [hazardLearning, setHazardLearning] = useState<Record<string, number>>(() => {
     const stored = localStorage.getItem('hazard_learning');
     return stored ? JSON.parse(stored) : {};
   });
   
-  // Generate or retrieve survey ID from URL parameter
+  // Generate or retrieve survey ID
   const [surveyId] = useState(() => {
     const urlParams = new URLSearchParams(window.location.search);
     return urlParams.get('surveyId') || `survey-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  });
-  
-  // Check if this is an assigned survey (surveyId came from URL)
-  const [isAssignedSurvey] = useState(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.has('surveyId');
   });
   
   // Camera state
@@ -1315,61 +228,6 @@ export default function ConductSurveyMobileV2() {
   });
 
   const projects = projectsResponse?.data;
-  
-  // Fetch assigned survey data if surveyId is provided
-  const { data: assignedSurveyData, isLoading: assignedSurveyLoading } = useQuery<any>({
-    queryKey: [`/api/surveys-v2/${surveyId}`],
-    enabled: isAssignedSurvey,
-    queryFn: async () => {
-      const res = await fetch(`/api/surveys-v2/${surveyId}`);
-      if (!res.ok) throw new Error("Failed to fetch assigned survey");
-      return res.json();
-    },
-  });
-
-  // Fetch selected project details with client info
-  const { data: projectDetails } = useQuery<any>({
-    queryKey: ["/api/projects", selectedProject],
-    enabled: !!selectedProject,
-  });
-
-  // Fetch template structure if project's client has a template
-  const clientTemplateId = projectDetails?.client?.templateId;
-  const { data: templateData, isLoading: templateLoading } = useQuery<any>({
-    queryKey: [`/api/templates/${clientTemplateId}/with-structure`],
-    enabled: !!clientTemplateId,
-    queryFn: async () => {
-      // Try to fetch from API first
-      try {
-        const response = await fetch(`/api/templates/${clientTemplateId}/with-structure`, {
-          credentials: 'include',
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          // Cache the template for offline use
-          await cacheTemplate(data);
-          console.log('[OFFLINE] Template cached for offline use');
-          return data;
-        }
-        
-        throw new Error('Failed to fetch template');
-      } catch (error) {
-        console.log('[OFFLINE] Failed to fetch template, trying cache:', error);
-        // If fetch fails, try to get from cache
-        const cached = await getCachedTemplate(clientTemplateId);
-        if (cached) {
-          console.log('[OFFLINE] Using cached template');
-          return {
-            template: cached.template,
-            subjects: cached.subjects,
-          };
-        }
-        
-        throw error;
-      }
-    },
-  });
 
   const { data: contactsResponse } = useQuery<{ data: Contact[], total: number }>({
     queryKey: selectedProject 
@@ -1379,91 +237,6 @@ export default function ConductSurveyMobileV2() {
   });
   
   const contacts = contactsResponse?.data || [];
-  
-  // Load assigned survey data and auto-populate fields
-  useEffect(() => {
-    if (!isAssignedSurvey || !assignedSurveyData || assignedSurveyLoading) return;
-    
-    console.log('[ASSIGNED SURVEY] Loading assigned survey:', assignedSurveyData);
-    
-    // Auto-select project
-    if (assignedSurveyData.projectId && !selectedProject) {
-      setSelectedProject(assignedSurveyData.projectId);
-      console.log('[ASSIGNED SURVEY] Auto-selected project:', assignedSurveyData.projectId);
-    }
-    
-    // Auto-select survey mode if specified
-    if (assignedSurveyData.surveyMode && !surveyMode) {
-      setSurveyMode(assignedSurveyData.surveyMode);
-      console.log('[ASSIGNED SURVEY] Auto-selected mode:', assignedSurveyData.surveyMode);
-    }
-  }, [isAssignedSurvey, assignedSurveyData, assignedSurveyLoading, selectedProject, surveyMode]);
-  
-  // Auto-select project from URL parameter (when navigating from user agenda without surveyId)
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const projectIdParam = urlParams.get('projectId');
-    
-    if (projectIdParam && !selectedProject && !isAssignedSurvey) {
-      setSelectedProject(projectIdParam);
-      console.log('[URL PARAM] Auto-selected project from URL:', projectIdParam);
-    }
-  }, [selectedProject, isAssignedSurvey]);
-  
-  // Initialize/merge contactsPresent when project or contacts change (preserve restored drafts)
-  useEffect(() => {
-    if (!selectedProject) return;
-    
-    if (contacts.length > 0) {
-      const contactIds = contacts.map(c => c.id);
-      const currentPresenceIds = contactsPresent.map(cp => cp.contactId);
-      
-      // Check if IDs match exactly
-      const idsMatch = contactIds.length === currentPresenceIds.length &&
-                      contactIds.every(id => currentPresenceIds.includes(id)) &&
-                      currentPresenceIds.every(id => contactIds.includes(id));
-      
-      if (!idsMatch) {
-        // Merge: preserve existing presence flags and add new contacts as not present
-        const merged = contacts.map(c => {
-          const existing = contactsPresent.find(cp => cp.contactId === c.id);
-          return existing || { contactId: c.id, wasPresent: false };
-        });
-        setContactsPresent(merged);
-      }
-    } else if (contacts.length === 0 && contactsPresent.length > 0) {
-      // Clear contactsPresent if no contacts for this project
-      setContactsPresent([]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedProject, contacts.map(c => c.id).join(',')]);
-
-  // Pre-select auto-show texts when template loads (Manual Template Mode only)
-  useEffect(() => {
-    if (!templateData || !templateData.subjects || surveyMode !== 'manual-template') return;
-    
-    const autoShowTextIds: string[] = [];
-    templateData.subjects.forEach((subject: any) => {
-      subject.subsections?.forEach((subsection: any) => {
-        subsection.texts?.forEach((text: any) => {
-          if (text.autoShow) {
-            autoShowTextIds.push(text.id);
-          }
-        });
-      });
-    });
-    
-    if (autoShowTextIds.length > 0) {
-      // Merge with existing selected texts (avoid duplicates)
-      setSelectedTextIds((prev) => {
-        const uniqueIds = new Set(prev);
-        autoShowTextIds.forEach(id => uniqueIds.add(id));
-        const combined = Array.from(uniqueIds);
-        console.log('[AUTO-SHOW] Pre-selected auto-show texts:', autoShowTextIds.length);
-        return combined;
-      });
-    }
-  }, [templateData, surveyMode]);
 
   // Restore draft on mount
   useEffect(() => {
@@ -1482,9 +255,6 @@ export default function ConductSurveyMobileV2() {
         }
         if (draft.selectedContactIds) {
           setSelectedContactIds(draft.selectedContactIds);
-        }
-        if (draft.contactsPresent) {
-          setContactsPresent(draft.contactsPresent);
         }
         
         // Restore overview photos
@@ -1542,14 +312,6 @@ export default function ConductSurveyMobileV2() {
           }));
         }
         
-        // Restore AI+Template mode data
-        if (draft.surveyMode) {
-          setSurveyMode(draft.surveyMode);
-        }
-        if (draft.templateMappings) {
-          setAiTemplateMappings(draft.templateMappings);
-        }
-        
         // Restore site photos
         const restoredPhotos: PhotoData[] = [];
         for (const photoId of draft.sitePhotoIds) {
@@ -1603,13 +365,8 @@ export default function ConductSurveyMobileV2() {
           },
           sitePhotoIds: sitePhotos.map(p => p.id),
           selectedContactIds,
-          contactsPresent,
           timestamp: Date.now(),
-          synced: true, // Mark as synced - this is just a work-in-progress draft, not a failed submission
-          // AI+Template mode data
-          surveyMode: surveyMode || undefined,
-          templateId: templateData?.template?.id,
-          templateMappings: aiTemplateMappings.length > 0 ? aiTemplateMappings : undefined,
+          synced: false,
         };
         await saveSurveyDraftV2(surveyDraft);
         
@@ -1666,7 +423,7 @@ export default function ConductSurveyMobileV2() {
     }, 1000);
     
     return () => clearTimeout(timeoutId);
-  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds, contactsPresent, surveyMode, aiTemplateMappings, templateData?.template?.id]);
+  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds]);
 
   // Auto-select project from URL
   useEffect(() => {
@@ -1740,14 +497,17 @@ export default function ConductSurveyMobileV2() {
 
   // Helper function to retry a single offline survey
   async function retrySingleSurvey(surveyId: string) {
-    // Reset any previous error state before retry
-    await resetSyncErrorV2(surveyId);
+    const { 
+      getSurveyDraftV2,
+      getPhotosForSurveyV2,
+      markSurveyAsSyncedV2,
+      deleteSurveyDraftV2
+    } = await import('@/lib/offline-storage');
     
     // Load draft
     const draft = await getSurveyDraftV2(surveyId);
     if (!draft) {
       console.warn('[SYNC] Draft not found:', surveyId);
-      await markSurveyAsSyncFailedV2(surveyId, 'Draft not found');
       return { success: false, error: 'Draft not found' };
     }
     
@@ -1759,8 +519,7 @@ export default function ConductSurveyMobileV2() {
     
     if (!globalPhoto || !contractorPhoto) {
       console.warn('[SYNC] Missing overview photos for:', surveyId);
-      await markSurveyAsSyncFailedV2(surveyId, 'Missing overview photos');
-      return { success: false, error: 'Missing overview photos' };
+      return { success: false, error: 'Missing photos' };
     }
     
     try {
@@ -1881,9 +640,6 @@ export default function ConductSurveyMobileV2() {
         const errorMessage = errorData.error || `Server responded with ${response.status}`;
         const isValidationError = response.status >= 400 && response.status < 500;
         
-        // Mark the error in the database
-        await markSurveyAsSyncFailedV2(surveyId, errorMessage);
-        
         // For validation errors, mark as needing manual attention (don't retry)
         if (isValidationError) {
           console.warn('[SYNC] Validation error, marking survey for manual review:', surveyId, errorMessage);
@@ -1902,12 +658,11 @@ export default function ConductSurveyMobileV2() {
       
     } catch (error: any) {
       console.error('[SYNC] Failed to sync survey:', surveyId, error);
-      await markSurveyAsSyncFailedV2(surveyId, error.message);
       return { success: false, error: error.message };
     }
   }
 
-  // Background sync for offline surveys (silent - no toast notifications)
+  // Background sync for offline surveys
   useEffect(() => {
     async function syncOfflineSurveys() {
       if (!isOnline) return;
@@ -1923,13 +678,19 @@ export default function ConductSurveyMobileV2() {
         
         console.log(`[SYNC] Found ${unsyncedSurveys.length} offline surveys to sync`);
         
-        // Attempt to sync each survey silently (no user notifications for background sync)
+        // Attempt to sync each survey
         let successCount = 0;
+        let validationErrorCount = 0;
+        let networkErrorCount = 0;
         
         for (const survey of unsyncedSurveys) {
           const result = await retrySingleSurvey(survey.id);
           if (result.success) {
             successCount++;
+          } else if ((result as any).skipRetry) {
+            validationErrorCount++;
+          } else {
+            networkErrorCount++;
           }
         }
         
@@ -1937,9 +698,24 @@ export default function ConductSurveyMobileV2() {
         const remainingUnsyncedSurveys = await getUnsyncedSurveysV2();
         setPendingOfflineSurveys(remainingUnsyncedSurveys.length);
         
-        // Log results silently - no toast notifications for background sync
+        // Notify user of results
         if (successCount > 0) {
-          console.log(`[SYNC] Background sync completed: ${successCount} survey(s) synced, ${remainingUnsyncedSurveys.length} remaining`);
+          toast({
+            title: "Surveys Synced",
+            description: `Successfully synced ${successCount} survey(s).${validationErrorCount > 0 ? ` ${validationErrorCount} require manual review.` : ''}`,
+          });
+        } else if (validationErrorCount > 0) {
+          toast({
+            title: "Validation Errors",
+            description: `${validationErrorCount} survey(s) have validation errors and need manual review.`,
+            variant: "destructive",
+          });
+        } else if (networkErrorCount > 0) {
+          toast({
+            title: "Sync Failed",
+            description: `${networkErrorCount} survey(s) failed to sync. Will retry next time.`,
+            variant: "destructive",
+          });
         }
       } catch (error) {
         console.error('[SYNC] Background sync error:', error);
@@ -1950,7 +726,7 @@ export default function ConductSurveyMobileV2() {
     if (isOnline) {
       syncOfflineSurveys();
     }
-  }, [isOnline, projects]);
+  }, [isOnline, toast, projects]);
   
   // Update pending count on mount
   useEffect(() => {
@@ -2056,9 +832,9 @@ export default function ConductSurveyMobileV2() {
         console.log('[UPLOAD] Contractor photo URL:', contractorPhotoUrl);
       }
       
-      // Guard: Require at least global photo
-      if (!globalPhotoUrl) {
-        throw new Error("Failed to upload global photo");
+      // Guard: Require both overview photos
+      if (!globalPhotoUrl || !contractorPhotoUrl) {
+        throw new Error("Failed to upload overview photos");
       }
       
       // Upload site photos
@@ -2135,12 +911,6 @@ export default function ConductSurveyMobileV2() {
       // Get client ID from project
       const project = projects?.find(p => p.id === selectedProject);
       
-      // Convert selectedContactIds to contactsPresent format
-      const contactsPresentData = selectedContactIds.map(contactId => ({
-        contactId,
-        wasPresent: true
-      }));
-      
       // Create survey record on server
       const response = await apiRequest('POST', '/api/surveys-v2', {
         projectId: selectedProject,
@@ -2153,8 +923,7 @@ export default function ConductSurveyMobileV2() {
         sitePhotoUrls,
         findings: findingsData,
         sitePhotosData,
-        contactsPresent: contactsPresentData,
-        selectedContactIds, // Also send for backward compatibility
+        selectedContactIds,
         notes: surveyNotes,
       });
       
@@ -2192,193 +961,25 @@ export default function ConductSurveyMobileV2() {
     } catch (error: any) {
       console.error("Survey submission error:", error);
       
-      // Extract error message and type
-      const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      const isValidationError = error.isValidation === true;
-      
-      // For validation errors, don't save for retry - they need manual fixing
-      if (isValidationError) {
-        // Mark as failed so it appears in the sync status dialog
-        await markSurveyAsSyncFailedV2(surveyId, errorMessage);
-        
-        toast({
-          title: "Configuration Error",
-          description: errorMessage + " Please fix this issue before submitting surveys.",
-          variant: "destructive",
-          duration: 8000, // Longer duration for important errors
-        });
-      } else {
-        // Network/server errors: save offline for later sync
-        const currentDraft = await getSurveyDraftV2(surveyId);
-        if (currentDraft) {
-          currentDraft.synced = false;
-          await saveSurveyDraftV2(currentDraft);
-        }
-        
-        toast({
-          title: "Submission Failed",
-          description: "Survey saved offline. Will sync when online.",
-          variant: "destructive",
-        });
+      // Save offline for later sync
+      const currentDraft = await getSurveyDraftV2(surveyId);
+      if (currentDraft) {
+        currentDraft.synced = false;
+        await saveSurveyDraftV2(currentDraft);
       }
       
       // Update pending count
       const { getUnsyncedSurveysV2 } = await import('@/lib/offline-storage');
       const unsyncedSurveys = await getUnsyncedSurveysV2();
       setPendingOfflineSurveys(unsyncedSurveys.length);
-    }
-  }
-
-  // AI+Template Submission Handler
-  async function handleSubmitAITemplate(mappings: Array<{ violationId: string; photoId: string; originalIdx: number; textId: string; violationText: string }>) {
-    if (!selectedProject || !templateData?.template?.id) return;
-    
-    try {
-      toast({
-        title: "Submitting Survey",
-        description: "Uploading photos and creating survey...",
-      });
       
-      // Upload photos (same as Pure AI)
-      let globalPhotoUrl: string | undefined;
-      let contractorPhotoUrl: string | undefined;
-      const sitePhotoUrls: string[] = [];
-      
-      const ensureBlob = async (photo: PhotoData): Promise<Blob> => {
-        if (photo.blob && photo.blob instanceof Blob) {
-          return photo.blob;
-        }
-        if (photo.url) {
-          return await (await fetch(photo.url)).blob();
-        }
-        throw new Error("Photo has no blob or dataUrl");
-      };
-      
-      // Upload overview photos
-      if (overview.globalPhoto) {
-        const blob = await ensureBlob(overview.globalPhoto);
-        const formData = new FormData();
-        formData.append('file', blob, `global-${Date.now()}.jpg`);
-        const response = await apiRequest('POST', '/api/upload', formData);
-        const result = await response.json();
-        globalPhotoUrl = result.url;
-      }
-      
-      if (overview.contractorPhoto) {
-        const blob = await ensureBlob(overview.contractorPhoto);
-        const formData = new FormData();
-        formData.append('file', blob, `contractor-${Date.now()}.jpg`);
-        const response = await apiRequest('POST', '/api/upload', formData);
-        const result = await response.json();
-        contractorPhotoUrl = result.url;
-      }
-      
-      if (!globalPhotoUrl) {
-        throw new Error("Failed to upload global photo");
-      }
-      
-      // Upload site photos
-      for (let i = 0; i < sitePhotos.length; i++) {
-        const photo = sitePhotos[i];
-        const blob = await ensureBlob(photo);
-        const formData = new FormData();
-        formData.append('file', blob, `site-${i + 1}-${Date.now()}.jpg`);
-        const response = await apiRequest('POST', '/api/upload', formData);
-        const result = await response.json();
-        sitePhotoUrls.push(result.url);
-      }
-      
-      // Prepare site photos data with AI predictions
-      const sitePhotosData = sitePhotos.map((photo, photoIndex) => ({
-        photoUrl: sitePhotoUrls[photoIndex],
-        aiPrediction: photo.aiViolations.map((v) => ({
-          category: v.category,
-          description: v.description,
-          isPositive: v.isPositive || false,
-          severity: v.severity,
-          confidence: v.confidence || 0.8,
-        })),
-        selectedIndices: photo.selectedViolationIndices,
-        customViolations: photo.customViolations,
-      }));
-      
-      // Get client ID from project
-      const project = projects?.find(p => p.id === selectedProject);
-      
-      // Convert selectedContactIds to contactsPresent format
-      const contactsPresentData = selectedContactIds.map(contactId => ({
-        contactId,
-        wasPresent: true
-      }));
-      
-      // Create survey with AI+Template mode
-      const surveyResponse = await apiRequest('POST', '/api/surveys-v2', {
-        projectId: selectedProject,
-        clientId: project?.clientId,
-        aiLanguage,
-        surveyMode: 'ai-template',
-        templateId: templateData.template.id,
-        selectedContactIds,
-        contactsPresent: contactsPresentData,
-        globalPhotoUrl,
-        contractorPhotoUrl,
-        sitePhotos: sitePhotosData,
-        streetAddress: overview.streetAddress,
-        noActivity: overview.noActivity,
-        status: 'completed',
-        notes: '',
-      });
-      
-      const createdSurvey = await surveyResponse.json();
-      
-      // Save template mappings if any
-      if (mappings.length > 0) {
-        // Group mappings by subsection
-        const subsectionMap = new Map<string, string[]>();
-        
-        // Find which subsection each textId belongs to
-        templateData.subjects.forEach((subject: any) => {
-          subject.subsections?.forEach((subsection: any) => {
-            subsection.texts?.forEach((text: any) => {
-              const mapping = mappings.find((m) => m.textId === text.id);
-              if (mapping) {
-                const existing = subsectionMap.get(subsection.id) || [];
-                if (!existing.includes(text.id)) {
-                  subsectionMap.set(subsection.id, [...existing, text.id]);
-                }
-              }
-            });
-          });
-        });
-        
-        // Save each subsection's template responses
-        for (const [subsectionId, selectedTextIds] of Array.from(subsectionMap.entries())) {
-          await apiRequest('POST', `/api/surveys-v2/${createdSurvey.id}/template-responses`, {
-            subsectionId,
-            selectedTextIds,
-          });
-        }
-      }
-      
-      // Clean up
-      await markSurveyAsSyncedV2(surveyId);
-      await deleteSurveyDraftV2(surveyId);
-      localStorage.setItem('hazard_learning', JSON.stringify(hazardLearning));
+      // Extract error message and type
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
+      const isValidationError = error.isValidation === true;
       
       toast({
-        title: "Survey Submitted!",
-        description: `Successfully uploaded ${2 + sitePhotoUrls.length} photos with ${mappings.length} template mappings`,
-      });
-      
-      setTimeout(() => {
-        window.location.href = '/schedule';
-      }, 1500);
-    } catch (error: any) {
-      console.error("AI+Template submission error:", error);
-      
-      toast({
-        title: "Submission Failed",
-        description: error.message || "Failed to submit survey",
+        title: isValidationError ? "Validation Error" : "Submission Failed",
+        description: isValidationError ? errorMessage : "Survey saved offline. Will sync when online.",
         variant: "destructive",
       });
     }
@@ -2388,40 +989,35 @@ export default function ConductSurveyMobileV2() {
   async function analyzeOverviewPhotos(
     globalPhoto: PhotoData | null, 
     contractorPhoto: PhotoData | null,
-    streetAddress: string | null,
-    aiDomainId?: string | null
+    streetAddress: string | null
   ) {
-    if (!globalPhoto) return;
+    if (!globalPhoto || !contractorPhoto) return;
     
     setOverview(prev => ({ ...prev, analyzing: true }));
     
     try {
-      // Convert global photo to base64
+      // Convert both photos to base64
       const reader1 = new FileReader();
+      const reader2 = new FileReader();
+      
       const base64Global = await new Promise<string>((resolve, reject) => {
         reader1.onloadend = () => resolve((reader1.result as string).split(",")[1]);
         reader1.onerror = reject;
         reader1.readAsDataURL(globalPhoto.blob);
       });
       
-      // Convert contractor photo to base64 if available
-      let base64Contractor: string | undefined;
-      if (contractorPhoto) {
-        const reader2 = new FileReader();
-        base64Contractor = await new Promise<string>((resolve, reject) => {
-          reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
-          reader2.onerror = reject;
-          reader2.readAsDataURL(contractorPhoto.blob);
-        });
-      }
+      const base64Contractor = await new Promise<string>((resolve, reject) => {
+        reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
+        reader2.onerror = reject;
+        reader2.readAsDataURL(contractorPhoto.blob);
+      });
       
-      // Analyze photos with AI to generate intro text
+      // Analyze both photos with AI to generate intro text
       const response = await apiRequest("POST", "/api/ai/analyze-overview", {
         globalImageBase64: base64Global,
         contractorImageBase64: base64Contractor,
         language: aiLanguage === 'both' ? 'nl' : aiLanguage,
         streetAddress: streetAddress || undefined,
-        aiDomainId: aiDomainId || undefined,
       });
       
       const result = await response.json();
@@ -2437,7 +1033,7 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
-  async function analyzeSitePhoto(photo: PhotoData, photoIndex: number, aiDomainId?: string | null) {
+  async function analyzeSitePhoto(photo: PhotoData, photoIndex: number) {
     try {
       // Set analyzing state for this specific photo
       setSitePhotos(prev => prev.map((p, i) => 
@@ -2471,7 +1067,6 @@ export default function ConductSurveyMobileV2() {
         imageBase64: base64,
         subsectionName: `Site Photo ${photoIndex + 1}`,
         language: lang,
-        aiDomainId: aiDomainId || undefined,
       });
       
       const result: AIAnalysisResult = await response.json();
@@ -2811,15 +1406,39 @@ export default function ConductSurveyMobileV2() {
           
           if (cameraTarget === 'global') {
             console.log('[CAMERA] Setting global photo');
-            setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
+            setOverview(prev => {
+              const newState = { ...prev, globalPhoto: photoData, streetAddress };
+              // Trigger AI analysis if both photos are now available
+              if (newState.globalPhoto && newState.contractorPhoto) {
+                console.log('[CAMERA] Both photos available, analyzing...');
+                // Use setTimeout to avoid blocking state update
+                setTimeout(() => {
+                  analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
+                }, 0);
+              }
+              return newState;
+            });
           } else {
             console.log('[CAMERA] Setting contractor photo');
-            setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
+            setOverview(prev => {
+              const newState = { ...prev, contractorPhoto: photoData, streetAddress };
+              // Trigger AI analysis if both photos are now available
+              if (newState.globalPhoto && newState.contractorPhoto) {
+                console.log('[CAMERA] Both photos available, analyzing...');
+                // Use setTimeout to avoid blocking state update
+                setTimeout(() => {
+                  analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
+                }, 0);
+              }
+              return newState;
+            });
           }
         } else if (cameraTarget === 'site') {
           if (sitePhotos.length < 10) {
             const newPhoto = photoData;
             setSitePhotos(prev => [...prev, newPhoto]);
+            // Trigger AI analysis for this site photo
+            analyzeSitePhoto(newPhoto, sitePhotos.length);
           } else {
             toast({
               title: "Maximum Photos Reached",
@@ -2882,9 +1501,27 @@ export default function ConductSurveyMobileV2() {
         }
         
         if (cameraTarget === 'global') {
-          setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
+          setOverview(prev => {
+            const newState = { ...prev, globalPhoto: photoData, streetAddress };
+            if (newState.globalPhoto && newState.contractorPhoto) {
+              console.log('[GALLERY] Both photos available, analyzing...');
+              setTimeout(() => {
+                analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
+              }, 0);
+            }
+            return newState;
+          });
         } else {
-          setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
+          setOverview(prev => {
+            const newState = { ...prev, contractorPhoto: photoData, streetAddress };
+            if (newState.globalPhoto && newState.contractorPhoto) {
+              console.log('[GALLERY] Both photos available, analyzing...');
+              setTimeout(() => {
+                analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
+              }, 0);
+            }
+            return newState;
+          });
         }
       } 
       // For site photos, process multiple files
@@ -2928,7 +1565,17 @@ export default function ConductSurveyMobileV2() {
         const newPhotos = await Promise.all(photoPromises);
         
         // Add all photos at once
-        setSitePhotos(prev => [...prev, ...newPhotos]);
+        setSitePhotos(prev => {
+          const updatedPhotos = [...prev, ...newPhotos];
+          
+          // Trigger AI analysis for each new photo
+          newPhotos.forEach((photo, index) => {
+            const photoIndex = prev.length + index;
+            analyzeSitePhoto(photo, photoIndex);
+          });
+          
+          return updatedPhotos;
+        });
         
         toast({
           title: "Photos Added",
@@ -2948,117 +1595,8 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
-  // Load unsynced surveys for status dialog
-  const loadUnsyncedSurveys = async () => {
-    try {
-      const surveys = await getUnsyncedSurveysV2();
-      setUnsyncedSurveys(surveys);
-      setPendingOfflineSurveys(surveys.length);
-    } catch (error) {
-      console.error('[SYNC STATUS] Failed to load unsynced surveys:', error);
-    }
-  };
-
-  // Manual sync function
-  const handleManualSync = async () => {
-    if (!isOnline) {
-      toast({
-        title: "Offline",
-        description: "Cannot sync while offline. Please connect to the internet.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsManualSyncing(true);
-    try {
-      const surveys = await getUnsyncedSurveysV2();
-      
-      if (surveys.length === 0) {
-        toast({
-          title: "Nothing to Sync",
-          description: "All surveys are already synced.",
-        });
-        return;
-      }
-
-      let successCount = 0;
-      let failedCount = 0;
-
-      for (const survey of surveys) {
-        const result = await retrySingleSurvey(survey.id);
-        if (result.success) {
-          successCount++;
-        } else {
-          failedCount++;
-        }
-      }
-
-      await loadUnsyncedSurveys();
-
-      if (successCount > 0) {
-        toast({
-          title: "Sync Complete",
-          description: `${successCount} survey(s) synced successfully.${failedCount > 0 ? ` ${failedCount} failed.` : ''}`,
-        });
-      } else {
-        toast({
-          title: "Sync Failed",
-          description: `All ${failedCount} survey(s) failed to sync. Check details for more information.`,
-          variant: "destructive",
-        });
-      }
-    } catch (error: any) {
-      toast({
-        title: "Sync Error",
-        description: error.message || "Failed to sync surveys",
-        variant: "destructive",
-      });
-    } finally {
-      setIsManualSyncing(false);
-    }
-  };
-
-  // Handle delete survey from dialog
-  const handleDeleteSurvey = async (surveyId: string) => {
-    try {
-      await deleteSurveyDraftV2(surveyId);
-      await loadUnsyncedSurveys();
-    } catch (error: any) {
-      throw new Error(error.message || "Failed to delete survey");
-    }
-  };
-
-  // Handle retry single survey from dialog
-  const handleRetrySurvey = async (surveyId: string) => {
-    if (!isOnline) {
-      throw new Error("Cannot sync while offline");
-    }
-    
-    const result = await retrySingleSurvey(surveyId);
-    if (!result.success) {
-      throw new Error(result.error);
-    }
-  };
-
-  // Render project selection (or loading state for assigned surveys)
+  // Render project selection
   if (!selectedProject) {
-    // Show loading state if we're loading an assigned survey
-    if (isAssignedSurvey && assignedSurveyLoading) {
-      return (
-        <div className="min-h-screen bg-background p-4 flex items-center justify-center">
-          <Card className="w-full max-w-md">
-            <CardContent className="pt-6">
-              <div className="flex flex-col items-center gap-4">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                <p className="text-muted-foreground">Loading assigned survey...</p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      );
-    }
-    
     return (
       <div className="min-h-screen bg-background p-4">
         <Card>
@@ -3086,103 +1624,6 @@ export default function ConductSurveyMobileV2() {
 
   const selectedProjectData = projects?.find(p => p.id === selectedProject);
 
-  // Render mode selection (if project selected and mode not selected)
-  if (selectedProject && !surveyMode) {
-    // Always show mode selection - let user choose between Pure AI, AI+Template, or Manual Template
-    return (
-      <div className="min-h-screen bg-background p-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Select Survey Mode</CardTitle>
-            <p className="text-sm text-muted-foreground mt-2">
-              Choose how you'd like to conduct this survey
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Button
-              variant="outline"
-              className="w-full h-auto py-4 px-4 flex flex-col items-start gap-2 hover-elevate"
-              onClick={() => setSurveyMode('pure-ai')}
-              data-testid="button-mode-pure-ai"
-            >
-              <div className="flex items-center gap-2">
-                <Camera className="h-5 w-5 text-primary" />
-                <span className="font-semibold">Pure AI Mode</span>
-              </div>
-              <p className="text-xs text-muted-foreground text-left">
-                Take photos and let AI detect violations automatically. Camera-first workflow.
-              </p>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="w-full h-auto py-4 px-4 flex flex-col items-start gap-2 hover-elevate"
-              onClick={() => {
-                if (!clientTemplateId) {
-                  toast({
-                    title: "Template Required",
-                    description: "AI + Template Mode requires a survey template. Please assign a template to this client or use Pure AI Mode instead.",
-                    variant: "destructive",
-                  });
-                  return;
-                }
-                setSurveyMode('ai-template');
-              }}
-              data-testid="button-mode-ai-template"
-              disabled={!clientTemplateId}
-            >
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" />
-                <span className="font-semibold">AI + Template Mode</span>
-                {!clientTemplateId && <span className="text-xs text-muted-foreground">(No template)</span>}
-              </div>
-              <p className="text-xs text-muted-foreground text-left">
-                Use AI analysis, then map findings to template categories for structured reporting.
-              </p>
-            </Button>
-
-            <Button
-              variant="outline"
-              className="w-full h-auto py-4 px-4 flex flex-col items-start gap-2 hover-elevate"
-              onClick={() => {
-                if (!clientTemplateId) {
-                  toast({
-                    title: "Template Required",
-                    description: "Manual Template Mode requires a survey template. Please assign a template to this client or use Pure AI Mode instead.",
-                    variant: "destructive",
-                  });
-                  return;
-                }
-                setSurveyMode('manual-template');
-              }}
-              data-testid="button-mode-manual-template"
-              disabled={!clientTemplateId}
-            >
-              <div className="flex items-center gap-2">
-                <CheckSquare className="h-5 w-5 text-primary" />
-                <span className="font-semibold">Manual Template Mode</span>
-                {!clientTemplateId && <span className="text-xs text-muted-foreground">(No template)</span>}
-              </div>
-              <p className="text-xs text-muted-foreground text-left">
-                Skip photos. Manually select from predefined template categories and texts.
-              </p>
-            </Button>
-
-            <Button
-              variant="ghost"
-              className="w-full mt-4"
-              onClick={() => setSelectedProject("")}
-              data-testid="button-back-to-projects"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Projects
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -3205,33 +1646,9 @@ export default function ConductSurveyMobileV2() {
                 <WifiOff className="h-4 w-4 text-destructive" />
               )}
               {pendingOfflineSurveys > 0 && (
-                <>
-                  <Badge variant="destructive" className="h-5 px-1.5 text-xs" data-testid="badge-offline-surveys">
-                    {pendingOfflineSurveys}
-                  </Badge>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8"
-                    onClick={handleManualSync}
-                    disabled={!isOnline || isManualSyncing}
-                    data-testid="button-manual-sync"
-                  >
-                    <RefreshCw className={`h-4 w-4 ${isManualSyncing ? 'animate-spin' : ''}`} />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8"
-                    onClick={async () => {
-                      await loadUnsyncedSurveys();
-                      setSyncStatusDialogOpen(true);
-                    }}
-                    data-testid="button-sync-status"
-                  >
-                    <Settings className="h-4 w-4" />
-                  </Button>
-                </>
+                <Badge variant="destructive" className="h-5 px-1.5 text-xs" data-testid="badge-offline-surveys">
+                  {pendingOfflineSurveys}
+                </Badge>
               )}
             </div>
             <Select value={aiLanguage} onValueChange={(val) => setAiLanguage(val as 'nl' | 'fr' | 'both')}>
@@ -3250,25 +1667,8 @@ export default function ConductSurveyMobileV2() {
 
       {/* Content */}
       <div className="p-4 pb-24">
-        {surveyMode === 'manual-template' ? (
-          /* MANUAL TEMPLATE MODE */
-          <ManualTemplateContent
-            templateData={templateData}
-            templateLoading={templateLoading}
-            selectedTextIds={selectedTextIds}
-            setSelectedTextIds={setSelectedTextIds}
-            expandedSubjects={expandedSubjects}
-            setExpandedSubjects={setExpandedSubjects}
-            expandedSubsections={expandedSubsections}
-            setExpandedSubsections={setExpandedSubsections}
-            selectedContactIds={selectedContactIds}
-            setSelectedContactIds={setSelectedContactIds}
-            contacts={contacts}
-            projectId={selectedProject}
-            surveyId={surveyId}
-          />
-        ) : currentPage === 0 ? (
-          /* PAGE 1: OVERVIEW (Pure AI & AI+Template modes) */
+        {currentPage === 0 ? (
+          /* PAGE 1: OVERVIEW */
           <Card>
             <CardHeader>
               <CardTitle>Take Global Picture and Picture Name Contractor</CardTitle>
@@ -3307,20 +1707,7 @@ export default function ConductSurveyMobileV2() {
 
               {/* Contractor Photo */}
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-sm font-medium">Contractor Name Board (Optional)</p>
-                  {!overview.contractorPhoto && overview.globalPhoto && (
-                    <Button 
-                      variant="ghost" 
-                      size="sm"
-                      onClick={() => setCurrentPage(1)}
-                      data-testid="button-skip-contractor"
-                    >
-                      Skip
-                      <ChevronRight className="h-4 w-4 ml-1" />
-                    </Button>
-                  )}
-                </div>
+                <p className="text-sm font-medium mb-2">Contractor Name Board</p>
                 {overview.contractorPhoto ? (
                   <div className="space-y-2">
                     <img src={overview.contractorPhoto.url} alt="Contractor" className="w-full rounded-lg" />
@@ -3332,14 +1719,6 @@ export default function ConductSurveyMobileV2() {
                       <Button variant="outline" size="sm" onClick={() => openGallery('contractor')} className="flex-1">
                         <ImagePlus className="h-4 w-4 mr-2" />
                         Choose
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => setOverview(prev => ({ ...prev, contractorPhoto: null }))}
-                        data-testid="button-remove-contractor"
-                      >
-                        <X className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
@@ -3356,18 +1735,6 @@ export default function ConductSurveyMobileV2() {
                   </div>
                 )}
               </div>
-              
-              {/* Manual Analyze Button */}
-              {overview.globalPhoto && !overview.analyzing && !overview.aiIntroText && (
-                <Button 
-                  onClick={() => analyzeOverviewPhotos(overview.globalPhoto, overview.contractorPhoto, overview.streetAddress, selectedProjectData?.aiDomainId)}
-                  className="w-full"
-                  data-testid="button-analyze-overview"
-                >
-                  <Loader2 className="h-4 w-4 mr-2" />
-                  Analyze Overview
-                </Button>
-              )}
 
               {/* AI Analyzing Indicator */}
               {overview.analyzing && (
@@ -3446,24 +1813,6 @@ export default function ConductSurveyMobileV2() {
               <CardTitle>Take 10 Photos of the Site</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Analyze All Photos Button */}
-              {sitePhotos.length > 0 && sitePhotos.some(p => !p.aiAnalyzing && p.aiViolations.length === 0) && (
-                <Button 
-                  onClick={() => {
-                    sitePhotos.forEach((photo, index) => {
-                      if (!photo.aiAnalyzing && photo.aiViolations.length === 0) {
-                        analyzeSitePhoto(photo, index, selectedProjectData?.aiDomainId);
-                      }
-                    });
-                  }}
-                  className="w-full"
-                  data-testid="button-analyze-all-photos"
-                >
-                  <Loader2 className="h-4 w-4 mr-2" />
-                  Analyze All Photos
-                </Button>
-              )}
-              
               {/* Add Photo Buttons */}
               {sitePhotos.length < 10 && (
                 <div className="flex gap-2">
@@ -3667,98 +2016,88 @@ export default function ConductSurveyMobileV2() {
           /* PAGE 3: CONTACTS */
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Mark Contacts Present</CardTitle>
-                <AddContactDialog 
-                  projectId={selectedProject}
-                  onContactAdded={() => {
-                    queryClient.invalidateQueries({ queryKey: [`/api/contacts?projectId=${selectedProject}&limit=100`] });
-                  }}
-                />
-              </div>
+              <CardTitle>Add Contacts to Report</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Check the boxes for contacts who were present during this survey.
-              </p>
-              
+              {/* Search Bar */}
+              <div>
+                <Input
+                  placeholder="Search contacts by name, role, or email..."
+                  value={contactSearchQuery}
+                  onChange={(e) => setContactSearchQuery(e.target.value)}
+                  data-testid="input-contact-search"
+                />
+              </div>
+
               {/* Contacts List */}
               {contacts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  <p className="text-sm mb-3">No contacts available for this project yet.</p>
-                  <p className="text-xs">Tap the + button above to add contacts.</p>
+                  <p>No contacts available for this project.</p>
+                  <p className="text-sm mt-2">Contacts can be added from the desktop version.</p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                  {contacts.map((contact) => {
-                    const contactPresence = contactsPresent.find(cp => cp.contactId === contact.id);
-                    const isPresent = contactPresence?.wasPresent || false;
-                    return (
-                      <div
-                        key={contact.id}
-                        onClick={() => {
-                          setContactsPresent(prev => {
-                            const existing = prev.find(cp => cp.contactId === contact.id);
-                            if (existing) {
-                              return prev.map(cp => 
-                                cp.contactId === contact.id 
-                                  ? { ...cp, wasPresent: !cp.wasPresent }
-                                  : cp
-                              );
-                            } else {
-                              return [...prev, { contactId: contact.id, wasPresent: true }];
-                            }
-                          });
-                        }}
-                        className="p-3 border rounded-lg cursor-pointer hover-elevate active-elevate-2"
-                        data-testid={`contact-${contact.id}`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <Checkbox
-                            checked={isPresent}
-                            className="mt-1"
-                            data-testid={`checkbox-contact-present-${contact.id}`}
-                          />
-                          <div className="flex-1">
-                            <p className="font-medium">{contact.name}</p>
-                            <p className="text-sm text-muted-foreground">{contact.role}</p>
-                            {contact.email && (
-                              <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
-                            )}
-                            {contact.phone && (
-                              <p className="text-xs text-muted-foreground">{contact.phone}</p>
-                            )}
+                <div className="space-y-2 max-h-[500px] overflow-y-auto">
+                  {contacts
+                    .filter(contact => {
+                      if (!contactSearchQuery) return true;
+                      const query = contactSearchQuery.toLowerCase();
+                      return (
+                        contact.name.toLowerCase().includes(query) ||
+                        contact.role.toLowerCase().includes(query) ||
+                        contact.email?.toLowerCase().includes(query) ||
+                        contact.phone?.toLowerCase().includes(query)
+                      );
+                    })
+                    .map((contact) => {
+                      const isSelected = selectedContactIds.includes(contact.id);
+                      return (
+                        <div
+                          key={contact.id}
+                          onClick={() => {
+                            setSelectedContactIds(prev =>
+                              isSelected
+                                ? prev.filter(id => id !== contact.id)
+                                : [...prev, contact.id]
+                            );
+                          }}
+                          className="p-3 border rounded-lg cursor-pointer hover-elevate active-elevate-2"
+                          data-testid={`contact-${contact.id}`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <Checkbox
+                              checked={isSelected}
+                              className="mt-1"
+                              data-testid={`checkbox-contact-${contact.id}`}
+                            />
+                            <div className="flex-1">
+                              <p className="font-medium">{contact.name}</p>
+                              <p className="text-sm text-muted-foreground">{contact.role}</p>
+                              {contact.email && (
+                                <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
+                              )}
+                              {contact.phone && (
+                                <p className="text-xs text-muted-foreground">{contact.phone}</p>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                 </div>
               )}
 
-              {/* Present Count */}
-              {contactsPresent.filter(cp => cp.wasPresent).length > 0 && (
+              {/* Selected Count */}
+              {selectedContactIds.length > 0 && (
                 <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
                   <p className="text-sm font-medium">
-                    {contactsPresent.filter(cp => cp.wasPresent).length} contact{contactsPresent.filter(cp => cp.wasPresent).length !== 1 ? 's' : ''} marked as present
+                    {selectedContactIds.length} contact{selectedContactIds.length !== 1 ? 's' : ''} selected
                   </p>
                 </div>
               )}
             </CardContent>
           </Card>
-        ) : surveyMode === 'ai-template' ? (
-          /* PAGE 4: AI+TEMPLATE MAPPING */
-          <AITemplateMapping
-            sitePhotos={sitePhotos}
-            templateData={templateData}
-            aiLanguage={aiLanguage}
-            mappings={aiTemplateMappings}
-            setMappings={setAiTemplateMappings}
-            onSubmit={handleSubmitAITemplate}
-            isSubmitting={false}
-          />
         ) : (
-          /* PAGE 4: SUMMARY (Pure AI Mode) */
+          /* PAGE 4: SUMMARY */
           <Card>
             <CardHeader>
               <CardTitle>Survey Summary</CardTitle>
@@ -3907,11 +2246,11 @@ export default function ConductSurveyMobileV2() {
           )}
           {currentPage === 2 && (
             <Button onClick={() => setCurrentPage(3)} className="flex-1" data-testid="button-next-page3">
-              {surveyMode === 'ai-template' ? 'Map to Template' : 'Review Summary'}
+              Review Summary
               <ChevronRight className="h-4 w-4 ml-2" />
             </Button>
           )}
-          {currentPage === 3 && surveyMode !== 'ai-template' && (
+          {currentPage === 3 && (
             <Button onClick={handleSubmitSurvey} className="flex-1" data-testid="button-submit-survey">
               <Check className="h-4 w-4 mr-2" />
               Submit Survey
@@ -3971,17 +2310,6 @@ export default function ConductSurveyMobileV2() {
         multiple
         className="hidden"
         onChange={handleFileSelect}
-      />
-
-      {/* Sync Status Dialog */}
-      <SyncStatusDialog
-        open={syncStatusDialogOpen}
-        onOpenChange={setSyncStatusDialogOpen}
-        unsyncedSurveys={unsyncedSurveys}
-        onRefresh={loadUnsyncedSurveys}
-        onRetrySync={handleRetrySurvey}
-        onDeleteSurvey={handleDeleteSurvey}
-        projects={projects}
       />
     </div>
   );

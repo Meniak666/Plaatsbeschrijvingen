@@ -24,8 +24,8 @@ import Documents from "@/pages/documents";
 import Settings from "@/pages/settings";
 import ReportTemplates from "@/pages/report-templates";
 import ReportTemplateBuilder from "@/pages/report-template-builder";
-import AIManagementPage from "@/pages/ai-management";
-import SurveyTemplatesPage from "@/pages/survey-templates";
+import AIFeedbackPage from "@/pages/ai-feedback";
+import AITrainingPage from "@/pages/ai-training";
 import LoginPage from "@/pages/login";
 import ForgotPasswordPage from "@/pages/forgot-password";
 import ResetPasswordPage from "@/pages/reset-password";
@@ -48,18 +48,13 @@ function Router() {
       <Route path="/surveys/:surveyId/report/:templateId" component={SurveyReportPreview} />
       <Route path="/schedule/user/:userId" component={UserAgenda} />
       <Route path="/schedule" component={Schedule} />
-      <Route path="/survey-templates" component={SurveyTemplatesPage} />
       <Route path="/email-templates" component={EmailTemplates} />
       <Route path="/document-templates" component={EmailTemplates} />
       <Route path="/report-templates/:id/builder" component={ReportTemplateBuilder} />
       <Route path="/report-templates" component={ReportTemplates} />
       <Route path="/documents" component={Documents} />
-      {/* AI Management - unified interface */}
-      <Route path="/ai-management/:tab?" component={AIManagementPage} />
-      {/* Backwards compatibility - redirect old URLs to new structure */}
-      <Route path="/ai-domains" component={AIManagementPage} />
-      <Route path="/ai-feedback" component={AIManagementPage} />
-      <Route path="/ai-training" component={AIManagementPage} />
+      <Route path="/ai-training" component={AITrainingPage} />
+      <Route path="/ai-feedback" component={AIFeedbackPage} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

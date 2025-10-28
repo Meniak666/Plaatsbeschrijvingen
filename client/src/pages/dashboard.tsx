@@ -109,7 +109,7 @@ export default function Dashboard() {
             </CardHeader>
             <CardContent className="space-y-2">
               <a
-                href="/surveys/mobile"
+                href="/surveys/new"
                 className="flex items-center gap-2 p-3 rounded-md hover-elevate border bg-card text-card-foreground"
                 data-testid="link-new-survey"
               >

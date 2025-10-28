@@ -75,36 +75,21 @@ const menuItems = [
     icon: FolderOpen,
     testId: "documents",
   },
-];
-
-const aiManagementItems = [
   {
-    titleKey: "nav.aiDomains",
-    url: "/ai-management/domains",
+    titleKey: "nav.aiTraining",
+    url: "/ai-training",
     icon: Brain,
-    testId: "ai-domains",
+    testId: "ai-training",
   },
   {
     titleKey: "nav.aiFeedback",
-    url: "/ai-management/feedback",
+    url: "/ai-feedback",
     icon: Brain,
     testId: "ai-feedback",
-  },
-  {
-    titleKey: "nav.aiTraining",
-    url: "/ai-management/training",
-    icon: Brain,
-    testId: "ai-training",
   },
 ];
 
 const templateItems = [
-  {
-    titleKey: "nav.surveyTemplates",
-    url: "/survey-templates",
-    icon: ClipboardList,
-    testId: "survey-templates",
-  },
   {
     titleKey: "nav.emailTemplates",
     url: "/email-templates",
@@ -139,9 +124,6 @@ export function AppSidebar() {
   
   // Check if we're on any schedule page
   const isScheduleActive = location === "/schedule" || location.startsWith("/schedule/");
-  
-  // Check if we're on any AI management page
-  const isAIManagementActive = location.startsWith("/ai-management/") || aiManagementItems.some((item) => location === item.url);
 
   return (
     <Sidebar>
@@ -176,37 +158,6 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               ))}
               
-              {/* AI Management Collapsible Menu */}
-              <SidebarMenuItem>
-                <Collapsible defaultOpen={isAIManagementActive} className="group/collapsible">
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton data-testid="link-ai-management">
-                      <Brain className="h-4 w-4" />
-                      <span>{t('nav.aiManagement')}</span>
-                      <ChevronRight className="ml-auto h-4 w-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      {aiManagementItems.map((subItem) => (
-                        <SidebarMenuSubItem key={subItem.titleKey}>
-                          <SidebarMenuSubButton
-                            asChild
-                            isActive={location === subItem.url}
-                            data-testid={`link-${subItem.testId}`}
-                          >
-                            <a href={subItem.url}>
-                              <subItem.icon className="h-4 w-4" />
-                              <span>{t(subItem.titleKey)}</span>
-                            </a>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      ))}
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </Collapsible>
-              </SidebarMenuItem>
-
               {/* Schedule Collapsible Menu */}
               <SidebarMenuItem>
                 <Collapsible defaultOpen={isScheduleActive} className="group/collapsible">

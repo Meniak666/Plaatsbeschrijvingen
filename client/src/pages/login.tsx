@@ -4,7 +4,6 @@ import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -16,11 +15,10 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string>("");
 
   const loginMutation = useMutation({
-    mutationFn: async (credentials: { email: string; password: string; rememberMe: boolean }) => {
+    mutationFn: async (credentials: { email: string; password: string }) => {
       const response = await apiRequest('POST', '/api/auth/login', credentials);
       return response.json();
     },
@@ -48,7 +46,7 @@ export default function LoginPage() {
       return;
     }
 
-    loginMutation.mutate({ email, password, rememberMe });
+    loginMutation.mutate({ email, password });
   };
 
   return (
@@ -116,22 +114,6 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 data-testid="input-password"
               />
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="remember-me"
-                checked={rememberMe}
-                onCheckedChange={(checked) => setRememberMe(checked === true)}
-                disabled={loginMutation.isPending}
-                data-testid="checkbox-remember-me"
-              />
-              <Label
-                htmlFor="remember-me"
-                className="text-sm font-normal cursor-pointer"
-              >
-                Remember me for 30 days
-              </Label>
             </div>
           </CardContent>
 

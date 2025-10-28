@@ -123,20 +123,6 @@ export interface ReportDataContext {
   aiIntroTextNl?: string; // Dutch intro
   aiIntroTextFr?: string; // French intro
   aiLanguage?: string; // Language of the survey ('nl' or 'fr')
-  // Template survey data (structured format for PDF generation)
-  hasTemplateData?: boolean;
-  templateSurveyData?: Array<{
-    subjectId: string;
-    subjectName: string;
-    subsections: Array<{
-      subsectionId: string;
-      subsectionName: string;
-      selectedTexts: string[];
-      customViolations: string[];
-      notes: string;
-      photoUrls: string[];
-    }>;
-  }>;
   // Photo URLs
   siteImage?: string;
   globalPhotoUrl?: string;

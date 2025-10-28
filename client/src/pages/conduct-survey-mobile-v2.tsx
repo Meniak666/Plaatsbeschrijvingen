@@ -309,6 +309,7 @@ function ManualTemplateContent({
   setSelectedContactIds,
   contacts,
   projectId,
+  surveyId,
 }: {
   templateData: any;
   templateLoading: boolean;
@@ -322,6 +323,7 @@ function ManualTemplateContent({
   setSelectedContactIds: (ids: string[]) => void;
   contacts: any[];
   projectId: string;
+  surveyId: string;
 }) {
   const { toast } = useToast();
   const [location, navigate] = useLocation();
@@ -3243,6 +3245,7 @@ export default function ConductSurveyMobileV2() {
             setSelectedContactIds={setSelectedContactIds}
             contacts={contacts}
             projectId={selectedProject}
+            surveyId={surveyId}
           />
         ) : currentPage === 0 ? (
           /* PAGE 1: OVERVIEW (Pure AI & AI+Template modes) */

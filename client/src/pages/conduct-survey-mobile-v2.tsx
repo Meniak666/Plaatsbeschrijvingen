@@ -515,6 +515,12 @@ function ManualTemplateContent({
 
     setIsSubmitting(true);
     try {
+      // Convert selectedContactIds to contactsPresent format
+      const contactsPresentData = selectedContactIds.map(contactId => ({
+        contactId,
+        wasPresent: true
+      }));
+      
       // Step 1: Create or update the survey
       // Check if this is an assigned survey by looking at URL params
       const urlParams = new URLSearchParams(window.location.search);
@@ -525,7 +531,7 @@ function ManualTemplateContent({
         // Update existing assigned survey
         const surveyResponse = await apiRequest('PATCH', `/api/surveys-v2/${surveyId}`, {
           selectedContactIds,
-          contactsPresent: selectedContactIds, // Mark selected contacts as present
+          contactsPresent: contactsPresentData,
           status: 'completed',
           notes: '',
         });
@@ -539,7 +545,7 @@ function ManualTemplateContent({
           surveyMode: 'manual-template',
           templateId: templateData.template.id,
           selectedContactIds,
-          contactsPresent: selectedContactIds, // Mark selected contacts as present
+          contactsPresent: contactsPresentData,
           status: 'completed',
           notes: '',
         });
@@ -2129,6 +2135,12 @@ export default function ConductSurveyMobileV2() {
       // Get client ID from project
       const project = projects?.find(p => p.id === selectedProject);
       
+      // Convert selectedContactIds to contactsPresent format
+      const contactsPresentData = selectedContactIds.map(contactId => ({
+        contactId,
+        wasPresent: true
+      }));
+      
       // Create survey record on server
       const response = await apiRequest('POST', '/api/surveys-v2', {
         projectId: selectedProject,
@@ -2141,7 +2153,8 @@ export default function ConductSurveyMobileV2() {
         sitePhotoUrls,
         findings: findingsData,
         sitePhotosData,
-        contactsPresent,
+        contactsPresent: contactsPresentData,
+        selectedContactIds, // Also send for backward compatibility
         notes: surveyNotes,
       });
       
@@ -2292,6 +2305,12 @@ export default function ConductSurveyMobileV2() {
       // Get client ID from project
       const project = projects?.find(p => p.id === selectedProject);
       
+      // Convert selectedContactIds to contactsPresent format
+      const contactsPresentData = selectedContactIds.map(contactId => ({
+        contactId,
+        wasPresent: true
+      }));
+      
       // Create survey with AI+Template mode
       const surveyResponse = await apiRequest('POST', '/api/surveys-v2', {
         projectId: selectedProject,
@@ -2300,6 +2319,7 @@ export default function ConductSurveyMobileV2() {
         surveyMode: 'ai-template',
         templateId: templateData.template.id,
         selectedContactIds,
+        contactsPresent: contactsPresentData,
         globalPhotoUrl,
         contractorPhotoUrl,
         sitePhotos: sitePhotosData,

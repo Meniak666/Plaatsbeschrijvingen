@@ -110,18 +110,18 @@ function generateReportHTML(report: GeneratedReport): string {
           const caption = settings.caption || content.caption || "";
           const showCaption = settings.showCaption !== false; // Default to true
           
-          // Determine max-width based on size setting (aligned with Tailwind breakpoints)
+          // Determine max-width based on size setting (8cm = medium, scaled proportionally)
           const size = settings.size || 'medium';
-          let maxWidth = '672px'; // default (medium = max-w-2xl = 42rem = 672px)
+          let maxWidth = '8cm'; // default (medium = 8cm as requested)
           switch (size) {
             case 'small':
-              maxWidth = '384px'; // max-w-sm = 24rem = 384px
+              maxWidth = '6cm'; // smaller than medium
               break;
             case 'medium':
-              maxWidth = '672px'; // max-w-2xl = 42rem = 672px
+              maxWidth = '8cm'; // 8cm as requested
               break;
             case 'large':
-              maxWidth = '896px'; // max-w-4xl = 56rem = 896px
+              maxWidth = '10cm'; // larger than medium
               break;
             case 'full':
               maxWidth = '100%';
@@ -285,7 +285,7 @@ function generateReportHTML(report: GeneratedReport): string {
                 subsection.photoUrls.forEach((photoUrl: string) => {
                   html += `
                     <div>
-                      <img src="${makeAbsoluteUrl(photoUrl)}" alt="Subsection photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
+                      <img src="${makeAbsoluteUrl(photoUrl)}" alt="Subsection photo" style="width: 8cm; height: 6cm; border-radius: 4px; object-fit: cover;" />
                     </div>
                   `;
                 });
@@ -389,8 +389,8 @@ function generateReportHTML(report: GeneratedReport): string {
                       ` : ''}
                     </div>
                     ${finding.photoUrl && settings.includePhotos !== false ? `
-                      <div style="flex-shrink: 0; width: 180px;">
-                        <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 100%; height: auto; border-radius: 4px; object-fit: cover;" />
+                      <div style="flex-shrink: 0;">
+                        <img src="${makeAbsoluteUrl(finding.photoUrl)}" alt="Finding photo" style="width: 8cm; height: 6cm; border-radius: 4px; object-fit: cover;" />
                       </div>
                     ` : ''}
                   </div>

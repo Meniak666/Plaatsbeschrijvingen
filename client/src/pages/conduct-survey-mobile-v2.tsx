@@ -309,10 +309,6 @@ function ManualTemplateContent({
   setSelectedContactIds,
   contacts,
   projectId,
-  sitePhotos,
-  setSitePhotos,
-  startCamera,
-  openGallery,
 }: {
   templateData: any;
   templateLoading: boolean;
@@ -326,14 +322,15 @@ function ManualTemplateContent({
   setSelectedContactIds: (ids: string[]) => void;
   contacts: any[];
   projectId: string;
-  sitePhotos: PhotoData[];
-  setSitePhotos: (photos: PhotoData[]) => void;
-  startCamera: (target: 'global' | 'contractor' | 'site') => void;
-  openGallery: (target: 'global' | 'contractor' | 'site') => void;
 }) {
   const { toast } = useToast();
   const [location, navigate] = useLocation();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // Track photos by text ID
+  const [textPhotos, setTextPhotos] = useState<Map<string, PhotoData[]>>(new Map());
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [currentPhotoTextId, setCurrentPhotoTextId] = useState<string | null>(null);
 
   // Calculate score based on selected texts
   const calculateScore = () => {

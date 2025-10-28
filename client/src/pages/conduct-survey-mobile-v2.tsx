@@ -1553,7 +1553,7 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
-  // Background sync for offline surveys
+  // Background sync for offline surveys (silent - no toast notifications)
   useEffect(() => {
     async function syncOfflineSurveys() {
       if (!isOnline) return;
@@ -1569,19 +1569,13 @@ export default function ConductSurveyMobileV2() {
         
         console.log(`[SYNC] Found ${unsyncedSurveys.length} offline surveys to sync`);
         
-        // Attempt to sync each survey
+        // Attempt to sync each survey silently (no user notifications for background sync)
         let successCount = 0;
-        let validationErrorCount = 0;
-        let networkErrorCount = 0;
         
         for (const survey of unsyncedSurveys) {
           const result = await retrySingleSurvey(survey.id);
           if (result.success) {
             successCount++;
-          } else if ((result as any).skipRetry) {
-            validationErrorCount++;
-          } else {
-            networkErrorCount++;
           }
         }
         
@@ -1589,24 +1583,9 @@ export default function ConductSurveyMobileV2() {
         const remainingUnsyncedSurveys = await getUnsyncedSurveysV2();
         setPendingOfflineSurveys(remainingUnsyncedSurveys.length);
         
-        // Notify user of results
+        // Log results silently - no toast notifications for background sync
         if (successCount > 0) {
-          toast({
-            title: "Surveys Synced",
-            description: `Successfully synced ${successCount} survey(s).${validationErrorCount > 0 ? ` ${validationErrorCount} require manual review.` : ''}`,
-          });
-        } else if (validationErrorCount > 0) {
-          toast({
-            title: "Validation Errors",
-            description: `${validationErrorCount} survey(s) have validation errors and need manual review.`,
-            variant: "destructive",
-          });
-        } else if (networkErrorCount > 0) {
-          toast({
-            title: "Sync Failed",
-            description: `${networkErrorCount} survey(s) failed to sync. Will retry next time.`,
-            variant: "destructive",
-          });
+          console.log(`[SYNC] Background sync completed: ${successCount} survey(s) synced, ${remainingUnsyncedSurveys.length} remaining`);
         }
       } catch (error) {
         console.error('[SYNC] Background sync error:', error);
@@ -1617,7 +1596,7 @@ export default function ConductSurveyMobileV2() {
     if (isOnline) {
       syncOfflineSurveys();
     }
-  }, [isOnline, toast, projects]);
+  }, [isOnline, projects]);
   
   // Update pending count on mount
   useEffect(() => {

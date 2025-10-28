@@ -309,6 +309,10 @@ function ManualTemplateContent({
   setSelectedContactIds,
   contacts,
   projectId,
+  sitePhotos,
+  setSitePhotos,
+  startCamera,
+  openGallery,
 }: {
   templateData: any;
   templateLoading: boolean;
@@ -322,6 +326,10 @@ function ManualTemplateContent({
   setSelectedContactIds: (ids: string[]) => void;
   contacts: any[];
   projectId: string;
+  sitePhotos: PhotoData[];
+  setSitePhotos: (photos: PhotoData[]) => void;
+  startCamera: (target: 'global' | 'contractor' | 'site') => void;
+  openGallery: (target: 'global' | 'contractor' | 'site') => void;
 }) {
   const { toast } = useToast();
   const [location, navigate] = useLocation();
@@ -453,12 +461,36 @@ function ManualTemplateContent({
 
       if (templateResponses.length > 0) {
         await apiRequest('POST', `/api/surveys-v2/${survey.id}/template-responses`, templateResponses);
-        console.log('Created template responses');
+        console.log('[MANUAL-TEMPLATE] Created template responses');
+      }
+
+      // Step 4: Upload photos if any
+      if (sitePhotos.length > 0) {
+        console.log(`[MANUAL-TEMPLATE] Uploading ${sitePhotos.length} photos...`);
+        const photoUploadPromises = sitePhotos.map(async (photo) => {
+          const formData = new FormData();
+          formData.append('file', photo.blob);
+          formData.append('surveyId', survey.id);
+          
+          const response = await fetch('/api/upload-survey-photo', {
+            method: 'POST',
+            body: formData,
+          });
+          
+          if (!response.ok) {
+            throw new Error(`Failed to upload photo ${photo.id}`);
+          }
+          
+          return response.json();
+        });
+        
+        await Promise.all(photoUploadPromises);
+        console.log('[MANUAL-TEMPLATE] All photos uploaded successfully');
       }
 
       toast({
         title: "Survey created",
-        description: "Your manual template survey has been created successfully",
+        description: `Your manual template survey has been created successfully${sitePhotos.length > 0 ? ` with ${sitePhotos.length} photo(s)` : ''}`,
       });
 
       navigate('/');
@@ -521,6 +553,72 @@ function ManualTemplateContent({
           </CardContent>
         </Card>
       )}
+
+      {/* Site Photos (Optional) */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Site Photos (Optional) - {sitePhotos.length} photos</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Add Photo Buttons */}
+          {sitePhotos.length < 10 && (
+            <div className="flex gap-2">
+              <Button 
+                onClick={() => startCamera('site')} 
+                variant="outline" 
+                className="flex-1"
+                data-testid="button-camera-site"
+              >
+                <Camera className="h-4 w-4 mr-2" />
+                Take Photo
+              </Button>
+              <Button 
+                onClick={() => openGallery('site')} 
+                variant="outline" 
+                className="flex-1"
+                data-testid="button-gallery-site"
+              >
+                <ImagePlus className="h-4 w-4 mr-2" />
+                Add from Gallery
+              </Button>
+            </div>
+          )}
+          
+          {/* Photo Grid */}
+          {sitePhotos.length > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              {sitePhotos.map((photo, index) => (
+                <div key={photo.id} className="relative">
+                  <img 
+                    src={photo.url} 
+                    alt={`Site ${index + 1}`} 
+                    className="w-full h-32 object-cover rounded-lg"
+                    data-testid={`img-site-photo-${index}`}
+                  />
+                  <Button
+                    size="icon"
+                    variant="destructive"
+                    className="absolute top-1 right-1 h-6 w-6"
+                    onClick={() => {
+                      URL.revokeObjectURL(photo.url);
+                      setSitePhotos(prev => prev.filter((_, i) => i !== index));
+                    }}
+                    data-testid={`button-delete-site-photo-${index}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          
+          {sitePhotos.length === 0 && (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              No photos added yet. Photos are optional for manual template surveys.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Template Selection */}
       <Card>
@@ -599,7 +697,15 @@ function ManualTemplateContent({
       {/* Contact Selection */}
       <Card>
         <CardHeader>
-          <CardTitle>Select Contacts ({selectedContactIds.length} selected)</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle>Select Contacts ({selectedContactIds.length} selected)</CardTitle>
+            <AddContactDialog 
+              projectId={projectId}
+              onContactAdded={() => {
+                queryClient.invalidateQueries({ queryKey: [`/api/contacts?projectId=${projectId}&limit=100`] });
+              }}
+            />
+          </div>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
@@ -2942,6 +3048,10 @@ export default function ConductSurveyMobileV2() {
             setSelectedContactIds={setSelectedContactIds}
             contacts={contacts}
             projectId={selectedProject}
+            sitePhotos={sitePhotos}
+            setSitePhotos={setSitePhotos}
+            startCamera={startCamera}
+            openGallery={openGallery}
           />
         ) : currentPage === 0 ? (
           /* PAGE 1: OVERVIEW (Pure AI & AI+Template modes) */

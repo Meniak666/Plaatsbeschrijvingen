@@ -522,66 +522,112 @@ function ManualTemplateContent({
       const survey = await surveyResponse.json();
       console.log('[MANUAL-TEMPLATE] Created survey:', survey.id);
 
-      // Step 2: Group selected texts by subsection
-      const subsectionMap = new Map<string, string[]>();
+      // Step 2: Build a map of subsectionId -> {textIds, photoUrls}
+      // This handles:
+      // - Photos attached to texts (grouped by their subsection)
+      // - Photos attached to subsections (directly)
+      // - Photos attached to subjects (distributed to all subsections under that subject)
       
+      interface SubsectionData {
+        textIds: string[];
+        photos: PhotoData[];
+      }
+      
+      const subsectionDataMap = new Map<string, SubsectionData>();
+      
+      // Helper to ensure subsection entry exists
+      const ensureSubsection = (subsectionId: string) => {
+        if (!subsectionDataMap.has(subsectionId)) {
+          subsectionDataMap.set(subsectionId, { textIds: [], photos: [] });
+        }
+        return subsectionDataMap.get(subsectionId)!;
+      };
+      
+      // Process selected texts
       templateData.subjects.forEach((subject: any) => {
         subject.subsections?.forEach((subsection: any) => {
           subsection.texts?.forEach((text: any) => {
             if (selectedTextIds.includes(text.id)) {
-              if (!subsectionMap.has(subsection.id)) {
-                subsectionMap.set(subsection.id, []);
-              }
-              subsectionMap.get(subsection.id)!.push(text.id);
+              const data = ensureSubsection(subsection.id);
+              data.textIds.push(text.id);
+            }
+            
+            // Photos attached to this text
+            const textPhotos = itemPhotos.get(text.id);
+            if (textPhotos && textPhotos.length > 0) {
+              const data = ensureSubsection(subsection.id);
+              data.photos.push(...textPhotos);
             }
           });
+          
+          // Photos attached directly to this subsection
+          const subsectionPhotos = itemPhotos.get(subsection.id);
+          if (subsectionPhotos && subsectionPhotos.length > 0) {
+            const data = ensureSubsection(subsection.id);
+            data.photos.push(...subsectionPhotos);
+          }
         });
+        
+        // Photos attached to subject - add to ALL subsections under this subject
+        const subjectPhotos = itemPhotos.get(subject.id);
+        if (subjectPhotos && subjectPhotos.length > 0) {
+          subject.subsections?.forEach((subsection: any) => {
+            const data = ensureSubsection(subsection.id);
+            data.photos.push(...subjectPhotos);
+          });
+        }
       });
 
-      // Step 3: Create template responses for each subsection
-      const templateResponses = Array.from(subsectionMap.entries()).map(([subsectionId, textIds]) => ({
-        subsectionId,
-        selectedTextIds: textIds,
-        status: 'completed',
-      }));
+      // Step 3: Upload all photos and build responses with photoUrls
+      console.log(`[MANUAL-TEMPLATE] Processing ${subsectionDataMap.size} subsections...`);
+      
+      const templateResponses = [];
+      
+      for (const [subsectionId, data] of Array.from(subsectionDataMap.entries())) {
+        const photoUrls: string[] = [];
+        
+        // Upload photos for this subsection
+        if (data.photos.length > 0) {
+          console.log(`[MANUAL-TEMPLATE] Uploading ${data.photos.length} photos for subsection ${subsectionId}...`);
+          
+          for (const photo of data.photos) {
+            const formData = new FormData();
+            formData.append('photo', photo.blob);
+            
+            const response = await fetch(`/api/surveys-v2/${survey.id}/upload-photo`, {
+              method: 'POST',
+              body: formData,
+            });
+            
+            if (!response.ok) {
+              throw new Error(`Failed to upload photo ${photo.id}`);
+            }
+            
+            const result = await response.json();
+            photoUrls.push(result.photoUrl);
+          }
+        }
+        
+        // Create response with both textIds and photoUrls
+        templateResponses.push({
+          subsectionId,
+          selectedTextIds: data.textIds,
+          photoUrls,
+          status: 'completed',
+        });
+      }
 
       if (templateResponses.length > 0) {
         await apiRequest('POST', `/api/surveys-v2/${survey.id}/template-responses`, templateResponses);
-        console.log('[MANUAL-TEMPLATE] Created template responses');
+        console.log('[MANUAL-TEMPLATE] Created template responses with photos');
       }
 
-      // Step 4: Upload photos if any
-      const allPhotos: PhotoData[] = [];
-      itemPhotos.forEach((photos) => {
-        allPhotos.push(...photos);
-      });
-      
-      if (allPhotos.length > 0) {
-        console.log(`[MANUAL-TEMPLATE] Uploading ${allPhotos.length} photos...`);
-        const photoUploadPromises = allPhotos.map(async (photo) => {
-          const formData = new FormData();
-          formData.append('file', photo.blob);
-          formData.append('surveyId', survey.id);
-          
-          const response = await fetch('/api/upload-survey-photo', {
-            method: 'POST',
-            body: formData,
-          });
-          
-          if (!response.ok) {
-            throw new Error(`Failed to upload photo ${photo.id}`);
-          }
-          
-          return response.json();
-        });
-        
-        await Promise.all(photoUploadPromises);
-        console.log('[MANUAL-TEMPLATE] All photos uploaded successfully');
-      }
+      // Count total photos
+      const totalPhotos = templateResponses.reduce((sum, response) => sum + (response.photoUrls?.length || 0), 0);
 
       toast({
         title: "Survey created",
-        description: `Your manual template survey has been created successfully${allPhotos.length > 0 ? ` with ${allPhotos.length} photo(s)` : ''}`,
+        description: `Your manual template survey has been created successfully${totalPhotos > 0 ? ` with ${totalPhotos} photo(s)` : ''}`,
       });
 
       navigate('/');

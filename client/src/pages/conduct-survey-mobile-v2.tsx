@@ -509,10 +509,10 @@ function ManualTemplateContent({
   };
 
   const handleSubmit = async () => {
-    if (selectedTextIds.length === 0) {
+    if (selectedTextIds.length === 0 && itemPhotos.size === 0) {
       toast({
-        title: "No items selected",
-        description: "Please select at least one item from the template",
+        title: "No content to submit",
+        description: "Please select at least one item or add photos",
         variant: "destructive",
       });
       return;
@@ -679,11 +679,11 @@ function ManualTemplateContent({
         {photos.length > 0 && (
           <div className="grid grid-cols-3 gap-2">
             {photos.map((photo, index) => (
-              <div key={photo.id} className="relative">
+              <div key={photo.id} className="relative aspect-[4/3]">
                 <img
                   src={photo.url}
                   alt={`${label} ${index + 1}`}
-                  className="w-full h-20 object-cover rounded"
+                  className="w-full h-full object-cover rounded"
                   data-testid={`img-photo-${itemId}-${index}`}
                 />
                 <Button
@@ -875,10 +875,10 @@ function ManualTemplateContent({
       </Card>
 
       {/* Submit Button */}
-      <div className="sticky bottom-0 bg-background pt-4 pb-4">
+      <div className="sticky bottom-0 z-10 bg-background border-t pt-4 pb-4 px-4">
         <Button
           onClick={handleSubmit}
-          disabled={isSubmitting || selectedTextIds.length === 0}
+          disabled={isSubmitting || (selectedTextIds.length === 0 && itemPhotos.size === 0)}
           className="w-full"
           size="lg"
           data-testid="button-submit-survey"
@@ -886,6 +886,11 @@ function ManualTemplateContent({
           {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Create Survey
         </Button>
+        {selectedTextIds.length === 0 && itemPhotos.size === 0 && !isSubmitting && (
+          <p className="text-xs text-muted-foreground text-center mt-2">
+            Select at least one item or add photos to continue
+          </p>
+        )}
       </div>
     </div>
   );

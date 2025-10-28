@@ -204,6 +204,8 @@ export const templateTexts = pgTable("template_texts", {
   text: text("text").notNull(),
   weight: numeric("weight").default("1").notNull(),
   order: integer("order").notNull(),
+  status: text("status").default("neutral").notNull(), // "ok", "not-ok", or "neutral"
+  autoShow: boolean("auto_show").default(false).notNull(), // Whether to automatically show this text in surveys
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   subsectionIdIdx: index("template_texts_subsection_id_idx").on(table.subsectionId),

@@ -546,23 +546,41 @@ function ManualTemplateContent({
                             {subsection.texts?.map((text: any) => (
                               <label 
                                 key={text.id} 
-                                className="flex items-start gap-3 p-2 rounded hover-elevate cursor-pointer"
+                                className={`flex items-start gap-3 p-2 rounded ${text.autoShow ? 'opacity-75' : 'hover-elevate cursor-pointer'}`}
                                 htmlFor={`checkbox-text-${text.id}`}
                               >
                                 <Checkbox
                                   id={`checkbox-text-${text.id}`}
                                   checked={selectedTextIds.includes(text.id)}
-                                  onCheckedChange={() => handleTextToggle(text.id)}
+                                  onCheckedChange={() => !text.autoShow && handleTextToggle(text.id)}
+                                  disabled={text.autoShow}
                                   className="mt-1"
                                   data-testid={`checkbox-text-${text.id}`}
                                 />
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-sm leading-relaxed">{text.text}</p>
-                                  {text.score !== undefined && (
-                                    <Badge variant="outline" className="mt-1 text-xs">
-                                      Score: {text.score}
-                                    </Badge>
-                                  )}
+                                  <div className="flex items-center gap-2">
+                                    <div 
+                                      className={`w-3 h-3 rounded-full flex-shrink-0 ${
+                                        text.status === 'ok' ? 'bg-green-500' : 
+                                        text.status === 'not-ok' ? 'bg-red-500' : 
+                                        'bg-gray-400'
+                                      }`}
+                                      title={text.status === 'ok' ? 'OK' : text.status === 'not-ok' ? 'Not OK' : 'Neutral'}
+                                    />
+                                    <p className="text-sm leading-relaxed flex-1">{text.text}</p>
+                                  </div>
+                                  <div className="flex gap-1 mt-1">
+                                    {text.autoShow && (
+                                      <Badge variant="default" className="text-xs">
+                                        Auto-show
+                                      </Badge>
+                                    )}
+                                    {text.score !== undefined && (
+                                      <Badge variant="outline" className="text-xs">
+                                        Score: {text.score}
+                                      </Badge>
+                                    )}
+                                  </div>
                                 </div>
                               </label>
                             ))}
@@ -1110,6 +1128,33 @@ export default function ConductSurveyMobileV2() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProject, contacts.map(c => c.id).join(',')]);
+
+  // Pre-select auto-show texts when template loads (Manual Template Mode only)
+  useEffect(() => {
+    if (!templateData || !templateData.subjects || surveyMode !== 'manual-template') return;
+    
+    const autoShowTextIds: string[] = [];
+    templateData.subjects.forEach((subject: any) => {
+      subject.subsections?.forEach((subsection: any) => {
+        subsection.texts?.forEach((text: any) => {
+          if (text.autoShow) {
+            autoShowTextIds.push(text.id);
+          }
+        });
+      });
+    });
+    
+    if (autoShowTextIds.length > 0) {
+      // Merge with existing selected texts (avoid duplicates)
+      setSelectedTextIds((prev) => {
+        const uniqueIds = new Set(prev);
+        autoShowTextIds.forEach(id => uniqueIds.add(id));
+        const combined = Array.from(uniqueIds);
+        console.log('[AUTO-SHOW] Pre-selected auto-show texts:', autoShowTextIds.length);
+        return combined;
+      });
+    }
+  }, [templateData, surveyMode]);
 
   // Restore draft on mount
   useEffect(() => {

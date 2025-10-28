@@ -38,6 +38,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { 
@@ -130,6 +132,8 @@ export default function SurveyTemplates() {
       subsectionId: "",
       order: 0,
       weight: "1",
+      status: "neutral",
+      autoShow: false,
     },
   });
 
@@ -220,7 +224,10 @@ export default function SurveyTemplates() {
   // Subsection mutations
   const createSubsectionMutation = useMutation({
     mutationFn: (data: InsertTemplateSubsection) => apiRequest("POST", "/api/subsections", data),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      // Invalidate the subsections list for the parent subject
+      queryClient.invalidateQueries({ queryKey: [`/api/subjects/${variables.subjectId}/subsections`] });
+      // Also invalidate the subjects list to update the count badge
       queryClient.invalidateQueries({ queryKey: [`/api/templates/${selectedTemplate}/subjects`] });
       toast({ title: "Subsection created successfully" });
       setSubsectionDialog(false);
@@ -320,6 +327,8 @@ export default function SurveyTemplates() {
       subsectionId: subsectionId,
       order: currentCount + 1,
       weight: "1",
+      status: "neutral",
+      autoShow: false,
     });
     setTextDialog(true);
   };
@@ -367,22 +376,26 @@ export default function SurveyTemplates() {
               </Badge>
             </div>
             <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-              <Button
-                size="sm"
-                variant="ghost"
+              <div
+                role="button"
+                tabIndex={0}
+                className="inline-flex items-center justify-center min-h-8 px-2 rounded-md hover-elevate active-elevate-2 cursor-pointer"
                 onClick={() => handleNewSubsection(subject.id, subsections?.length || 0)}
+                onKeyDown={(e) => e.key === 'Enter' && handleNewSubsection(subject.id, subsections?.length || 0)}
                 data-testid={`button-add-subsection-${subject.id}`}
               >
                 <Plus className="h-4 w-4" />
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
+              </div>
+              <div
+                role="button"
+                tabIndex={0}
+                className="inline-flex items-center justify-center min-h-8 px-2 rounded-md hover-elevate active-elevate-2 cursor-pointer"
                 onClick={() => deleteSubjectMutation.mutate(subject.id)}
+                onKeyDown={(e) => e.key === 'Enter' && deleteSubjectMutation.mutate(subject.id)}
                 data-testid={`button-delete-subject-${subject.id}`}
               >
                 <Trash2 className="h-4 w-4" />
-              </Button>
+              </div>
             </div>
           </div>
         </AccordionTrigger>
@@ -426,22 +439,26 @@ export default function SurveyTemplates() {
                 )}
               </div>
               <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                <Button
-                  size="sm"
-                  variant="ghost"
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className="inline-flex items-center justify-center min-h-8 px-2 rounded-md hover-elevate active-elevate-2 cursor-pointer"
                   onClick={() => handleNewText(subsection.id, texts?.length || 0)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleNewText(subsection.id, texts?.length || 0)}
                   data-testid={`button-add-text-${subsection.id}`}
                 >
                   <Plus className="h-3 w-3" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
+                </div>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className="inline-flex items-center justify-center min-h-8 px-2 rounded-md hover-elevate active-elevate-2 cursor-pointer"
                   onClick={() => deleteSubsectionMutation.mutate(subsection.id)}
+                  onKeyDown={(e) => e.key === 'Enter' && deleteSubsectionMutation.mutate(subsection.id)}
                   data-testid={`button-delete-subsection-${subsection.id}`}
                 >
                   <Trash2 className="h-3 w-3" />
-                </Button>
+                </div>
               </div>
             </div>
           </AccordionTrigger>
@@ -450,8 +467,23 @@ export default function SurveyTemplates() {
               {texts && texts.length > 0 ? (
                 texts.map((text) => (
                   <div key={text.id} className="flex items-center justify-between p-2 hover-elevate rounded border">
-                    <span className="text-sm">{text.text}</span>
+                    <div className="flex items-center gap-2 flex-1">
+                      <div 
+                        className={`w-3 h-3 rounded-full flex-shrink-0 ${
+                          text.status === 'ok' ? 'bg-green-500' : 
+                          text.status === 'not-ok' ? 'bg-red-500' : 
+                          'bg-gray-400'
+                        }`}
+                        title={text.status === 'ok' ? 'OK' : text.status === 'not-ok' ? 'Not OK' : 'Neutral'}
+                      />
+                      <span className="text-sm">{text.text}</span>
+                    </div>
                     <div className="flex items-center gap-2">
+                      {text.autoShow && (
+                        <Badge variant="default" className="text-xs">
+                          Auto-show
+                        </Badge>
+                      )}
                       <Badge variant="outline" className="text-xs">
                         weight: {text.weight}
                       </Badge>
@@ -806,6 +838,66 @@ export default function SurveyTemplates() {
                         />
                       </FormControl>
                       <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={textForm.control}
+                  name="status"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Status</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-text-status">
+                            <SelectValue placeholder="Select status" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="ok" data-testid="option-status-ok">
+                            <div className="flex items-center gap-2">
+                              <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                              <span>OK</span>
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="not-ok" data-testid="option-status-not-ok">
+                            <div className="flex items-center gap-2">
+                              <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                              <span>Not OK</span>
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="neutral" data-testid="option-status-neutral">
+                            <div className="flex items-center gap-2">
+                              <div className="w-3 h-3 rounded-full bg-gray-400"></div>
+                              <span>Neutral</span>
+                            </div>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={textForm.control}
+                  name="autoShow"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-auto-show"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>
+                          Auto-show in surveys
+                        </FormLabel>
+                        <p className="text-sm text-muted-foreground">
+                          This text will automatically appear in every survey using this template
+                        </p>
+                      </div>
                     </FormItem>
                   )}
                 />

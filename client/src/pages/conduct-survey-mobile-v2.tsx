@@ -2739,15 +2739,9 @@ export default function ConductSurveyMobileV2() {
 
   const selectedProjectData = projects?.find(p => p.id === selectedProject);
 
-  // Render mode selection (if project has template and mode not selected)
+  // Render mode selection (if project selected and mode not selected)
   if (selectedProject && !surveyMode) {
-    // Auto-select Pure AI mode if no template exists
-    if (!clientTemplateId) {
-      setSurveyMode('pure-ai');
-      return null; // Will re-render with mode selected
-    }
-
-    // Show mode selection if template exists
+    // Always show mode selection - let user choose between Pure AI, AI+Template, or Manual Template
     return (
       <div className="min-h-screen bg-background p-4">
         <Card>
@@ -2776,12 +2770,24 @@ export default function ConductSurveyMobileV2() {
             <Button
               variant="outline"
               className="w-full h-auto py-4 px-4 flex flex-col items-start gap-2 hover-elevate"
-              onClick={() => setSurveyMode('ai-template')}
+              onClick={() => {
+                if (!clientTemplateId) {
+                  toast({
+                    title: "Template Required",
+                    description: "AI + Template Mode requires a survey template. Please assign a template to this client or use Pure AI Mode instead.",
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                setSurveyMode('ai-template');
+              }}
               data-testid="button-mode-ai-template"
+              disabled={!clientTemplateId}
             >
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-primary" />
                 <span className="font-semibold">AI + Template Mode</span>
+                {!clientTemplateId && <span className="text-xs text-muted-foreground">(No template)</span>}
               </div>
               <p className="text-xs text-muted-foreground text-left">
                 Use AI analysis, then map findings to template categories for structured reporting.
@@ -2791,12 +2797,24 @@ export default function ConductSurveyMobileV2() {
             <Button
               variant="outline"
               className="w-full h-auto py-4 px-4 flex flex-col items-start gap-2 hover-elevate"
-              onClick={() => setSurveyMode('manual-template')}
+              onClick={() => {
+                if (!clientTemplateId) {
+                  toast({
+                    title: "Template Required",
+                    description: "Manual Template Mode requires a survey template. Please assign a template to this client or use Pure AI Mode instead.",
+                    variant: "destructive",
+                  });
+                  return;
+                }
+                setSurveyMode('manual-template');
+              }}
               data-testid="button-mode-manual-template"
+              disabled={!clientTemplateId}
             >
               <div className="flex items-center gap-2">
                 <CheckSquare className="h-5 w-5 text-primary" />
                 <span className="font-semibold">Manual Template Mode</span>
+                {!clientTemplateId && <span className="text-xs text-muted-foreground">(No template)</span>}
               </div>
               <p className="text-xs text-muted-foreground text-left">
                 Skip photos. Manually select from predefined template categories and texts.

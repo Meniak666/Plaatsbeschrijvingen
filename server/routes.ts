@@ -878,7 +878,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!project) {
         return res.status(404).json({ error: "Project not found" });
       }
-      res.json(project);
+      
+      // Include client relationship with template info
+      const clients = await storage.getClients();
+      const templates = await storage.getTemplates();
+      const aiDomains = await storage.getAiDomains();
+      
+      const client = project.clientId ? clients.find(c => c.id === project.clientId) : undefined;
+      const template = client?.templateId ? templates.find(t => t.id === client.templateId) : undefined;
+      const aiDomain = project.aiDomainId ? aiDomains.find(d => d.id === project.aiDomainId) : undefined;
+      
+      res.json({
+        ...project,
+        client,
+        template,
+        aiDomain,
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch project" });
     }

@@ -627,6 +627,26 @@ export const scoringConfigSchema = z.object({
 export type ScoringSubject = z.infer<typeof scoringSubjectSchema>;
 export type ScoringConfig = z.infer<typeof scoringConfigSchema>;
 
+// PDF Header/Footer Configuration Zod Schemas
+export const headerConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  showLogo: z.boolean().default(false),
+  logoUrl: z.string().optional(),
+  showCompanyInfo: z.boolean().default(false),
+  companyInfoTable: z.string().optional(), // Multi-line text with variable support
+  customText: z.string().optional(), // Additional custom text with variable support
+});
+
+export const footerConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  footerText: z.string().optional(), // Footer text with variable support
+  showPageNumbers: z.boolean().default(true),
+});
+
+// Header/Footer Configuration Types
+export type HeaderConfig = z.infer<typeof headerConfigSchema>;
+export type FooterConfig = z.infer<typeof footerConfigSchema>;
+
 // Insert schemas
 export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true }).extend({
   scoringConfig: scoringConfigSchema.nullable().optional(),
@@ -656,7 +676,10 @@ export const insertProjectSchema = createInsertSchema(projects).omit({ id: true,
   endDate: z.coerce.date().optional().nullable(),
   vgpDate: z.coerce.date().optional().nullable(),
 });
-export const insertReportTemplateSchema = createInsertSchema(reportTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertReportTemplateSchema = createInsertSchema(reportTemplates).omit({ id: true, createdAt: true, updatedAt: true }).extend({
+  headerConfig: headerConfigSchema.nullable().optional(),
+  footerConfig: footerConfigSchema.nullable().optional(),
+});
 export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZones).omit({ id: true, createdAt: true });
 export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true });
 export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });

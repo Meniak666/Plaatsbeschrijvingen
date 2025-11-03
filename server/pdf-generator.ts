@@ -544,10 +544,80 @@ function generateReportHTML(report: GeneratedReport): string {
 }
 
 /**
+ * Generates header template HTML for Puppeteer PDF with repeating headers
+ */
+function generateHeaderTemplate(template: any, data: any): string {
+  const headerConfig = template.headerConfig as any;
+  
+  if (!headerConfig || !headerConfig.enabled) {
+    return '';
+  }
+  
+  let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm; border-bottom: 1px solid #e0e0e0;">';
+  
+  // Logo
+  if (headerConfig.showLogo && headerConfig.logoUrl) {
+    const absoluteLogoUrl = makeAbsoluteUrl(headerConfig.logoUrl);
+    headerHTML += `<img src="${absoluteLogoUrl}" style="height: 20mm; margin-bottom: 5mm;" />`;
+  }
+  
+  // Company info table
+  if (headerConfig.showCompanyInfo && headerConfig.companyInfoTable) {
+    const replacedText = replaceVariables(headerConfig.companyInfoTable, data);
+    headerHTML += `<div style="white-space: pre-wrap; margin-bottom: 5mm; line-height: 1.4;">${replacedText}</div>`;
+  }
+  
+  // Custom text
+  if (headerConfig.customText) {
+    const replacedText = replaceVariables(headerConfig.customText, data);
+    headerHTML += `<div style="white-space: pre-wrap; line-height: 1.4;">${replacedText}</div>`;
+  }
+  
+  headerHTML += '</div>';
+  return headerHTML;
+}
+
+/**
+ * Generates footer template HTML for Puppeteer PDF with page numbers
+ */
+function generateFooterTemplate(template: any, data: any): string {
+  const footerConfig = template.footerConfig as any;
+  
+  if (!footerConfig || !footerConfig.enabled) {
+    return '';
+  }
+  
+  let footerHTML = '<div style="width: 100%; font-size: 9px; padding: 5mm 15mm; border-top: 1px solid #e0e0e0; display: flex; justify-content: space-between; align-items: center;">';
+  
+  // Footer text (left side)
+  if (footerConfig.footerText) {
+    const replacedText = replaceVariables(footerConfig.footerText, data);
+    footerHTML += `<div style="flex: 1; white-space: pre-wrap; line-height: 1.3;">${replacedText}</div>`;
+  }
+  
+  // Page numbers (right side)
+  if (footerConfig.showPageNumbers) {
+    footerHTML += '<div style="text-align: right;"><span class="pageNumber"></span> / <span class="totalPages"></span></div>';
+  }
+  
+  footerHTML += '</div>';
+  return footerHTML;
+}
+
+/**
  * Generates a PDF from a report using Puppeteer
  */
 export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   const html = generateReportHTML(report);
+  
+  // Generate header and footer templates if configured
+  const headerTemplate = generateHeaderTemplate(report.template, report.data);
+  const footerTemplate = generateFooterTemplate(report.template, report.data);
+  const displayHeaderFooter = !!headerTemplate || !!footerTemplate;
+  
+  // Calculate margins based on header/footer presence
+  const topMargin = headerTemplate ? '30mm' : '0mm';
+  const bottomMargin = footerTemplate ? '20mm' : '0mm';
   
   // Find the Chromium binary path installed by Nix
   let chromiumPath: string | undefined;
@@ -579,14 +649,17 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
       timeout: 60000,
     });
     
-    // Generate PDF
+    // Generate PDF with optional headers/footers
     const pdf = await page.pdf({
       format: 'A4',
       printBackground: true,
+      displayHeaderFooter,
+      headerTemplate: headerTemplate || '<div></div>',
+      footerTemplate: footerTemplate || '<div></div>',
       margin: {
-        top: '0mm',
+        top: topMargin,
         right: '0mm',
-        bottom: '0mm',
+        bottom: bottomMargin,
         left: '0mm',
       },
     });

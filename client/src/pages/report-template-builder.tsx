@@ -94,7 +94,7 @@ export default function ReportTemplateBuilder() {
   });
 
   // Fetch all projects to extract custom field names for dynamic variables
-  const { data: projects = [] } = useQuery<any[]>({
+  const { data: projectsResponse } = useQuery<{ data: any[] }>({
     queryKey: ["/api/projects"],
   });
 
@@ -116,6 +116,8 @@ export default function ReportTemplateBuilder() {
     
     // Extract all unique custom field names from all projects
     const customFieldNames = new Set<string>();
+    const projects = projectsResponse?.data || [];
+    
     projects.forEach((project: any) => {
       if (project.customFields && typeof project.customFields === 'object') {
         Object.keys(project.customFields).forEach(fieldName => {
@@ -129,7 +131,7 @@ export default function ReportTemplateBuilder() {
     
     // Remove duplicates and return
     return Array.from(new Set(allVariables));
-  }, [template?.allowedVariables, projects]);
+  }, [template?.allowedVariables, projectsResponse]);
 
   // Generate live preview data whenever blocks change
   const livePreviewData = useMemo(() => {

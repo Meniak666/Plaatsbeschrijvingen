@@ -13,6 +13,7 @@ import path from "path";
 import crypto from "crypto";
 import bcrypt from "bcrypt";
 import fs from "fs";
+import { compressImage } from "./image-compressor";
 import { 
   insertClientSchema,
   insertContactSchema,
@@ -2372,9 +2373,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return res.status(404).json({ error: "Survey not found" });
         }
         
-        // Return the uploaded photo URL
-        const photoUrl = `/uploads/${req.file.filename}`;
-        res.status(200).json({ photoUrl });
+        // Compress the uploaded photo
+        const filePath = req.file.path;
+        const compressionResult = await compressImage(filePath, {
+          width: 800,
+          height: 600,
+          quality: 70,
+          format: "jpeg",
+        });
+        
+        // Extract filename from compressed path
+        const compressedFilename = path.basename(compressionResult.path);
+        
+        // Return the compressed photo URL
+        const photoUrl = `/uploads/${compressedFilename}`;
+        res.status(200).json({ 
+          photoUrl,
+          compressionInfo: {
+            originalSize: compressionResult.originalSize,
+            compressedSize: compressionResult.compressedSize,
+            compressionRatio: ((1 - compressionResult.compressedSize / compressionResult.originalSize) * 100).toFixed(1) + "%"
+          }
+        });
       } catch (error) {
         console.error("Error uploading photo:", error);
         res.status(500).json({ error: "Failed to upload photo" });

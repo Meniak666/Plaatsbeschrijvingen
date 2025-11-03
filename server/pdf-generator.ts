@@ -468,9 +468,10 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   try {
     const page = await browser.newPage();
     
-    // Set content
+    // Set content with faster loading and timeout
     await page.setContent(html, {
-      waitUntil: 'networkidle0',
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
     });
     
     // Generate PDF

@@ -50,6 +50,24 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
 
+// Default variables available for location survey PDF templates
+const DEFAULT_LOCATION_SURVEY_VARIABLES = [
+  "client.name",
+  "client.address",
+  "client.email",
+  "client.phone",
+  "project.name",
+  "project.number",
+  "project.address",
+  "project.description",
+  "project.startDate",
+  "project.endDate",
+  "survey.name",
+  "survey.date",
+  "survey.conductedBy",
+  "survey.notes",
+];
+
 export default function ReportTemplates() {
   const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
@@ -68,7 +86,7 @@ export default function ReportTemplates() {
       name: "",
       description: "",
       defaultLocale: "en",
-      allowedVariables: [],
+      allowedVariables: DEFAULT_LOCATION_SURVEY_VARIABLES.join(', ') as any,
     },
   });
 
@@ -157,7 +175,7 @@ export default function ReportTemplates() {
       name: "",
       description: "",
       defaultLocale: "en",
-      allowedVariables: [],
+      allowedVariables: DEFAULT_LOCATION_SURVEY_VARIABLES.join(', ') as any,
     });
     setOpen(true);
   };
@@ -277,15 +295,19 @@ export default function ReportTemplates() {
                       <FormItem>
                         <FormLabel>{t("reportTemplates.allowedVariables")}</FormLabel>
                         <FormControl>
-                          <Input 
+                          <Textarea 
                             value={typeof field.value === 'string' ? field.value : (Array.isArray(field.value) ? field.value.join(', ') : "")}
                             onChange={(e) => field.onChange(e.target.value)}
-                            placeholder="projectName, clientName, address, date"
+                            placeholder="client.name, project.address, survey.date, etc."
                             data-testid="input-variables"
+                            rows={3}
                           />
                         </FormControl>
-                        <FormDescription>
-                          {t("reportTemplates.allowedVariablesDesc")}
+                        <FormDescription className="space-y-1">
+                          <p>Comma-separated list of variables available in text blocks.</p>
+                          <p className="text-xs">
+                            <strong>Note:</strong> Add custom project fields (e.g., siteId) to your variables list as <code className="bg-muted px-1 rounded">project.fieldName</code> to use them in PDFs.
+                          </p>
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

@@ -533,3 +533,116 @@ export function transformSurveyV2DataForReport(surveyData: {
   
   return data;
 }
+
+/**
+ * Transforms location survey data into a flat data object for report generation
+ * @param surveyData - Object containing location survey and related entities
+ * @returns Flat object with all variables for template substitution
+ */
+export function transformLocationSurveyDataForReport(surveyData: {
+  survey: any;
+  client?: any;
+  contacts?: any[];
+}): Record<string, any> {
+  const { survey, client, contacts } = surveyData;
+  
+  // Create flat data object with all available variables
+  const data: Record<string, any> = {
+    // Survey fields
+    surveyId: survey?.id || '',
+    surveyName: survey?.name || '',
+    surveyDate: survey?.date ? new Date(survey.date).toLocaleDateString() : '',
+    
+    // Client fields
+    clientId: client?.id || '',
+    clientName: client?.name || '',
+    clientNumber: client?.number || '',
+    clientAddress: client?.address || '',
+    clientEmail: client?.email || '',
+    clientPhone: client?.phone || '',
+    
+    // Company info (from environment or config)
+    companyName: process.env.COMPANY_NAME || 'SafetyPro Inspections Inc.',
+    companyAddress: process.env.COMPANY_ADDRESS || '',
+    companyPhone: process.env.COMPANY_PHONE || '',
+    companyEmail: process.env.COMPANY_EMAIL || '',
+    
+    // Date fields
+    currentDate: new Date().toLocaleDateString(),
+    currentYear: new Date().getFullYear().toString(),
+  };
+  
+  // Add contacts as array
+  data.contacts = (contacts && contacts.length > 0) 
+    ? contacts.map(contact => ({
+        name: contact.name || '',
+        email: contact.email || '',
+        phone: contact.phone || '',
+        role: contact.role || '',
+      }))
+    : [];
+  
+  // Add first contact as primary contact if exists
+  if (contacts && contacts.length > 0) {
+    data.primaryContactName = contacts[0].name || '';
+    data.primaryContactEmail = contacts[0].email || '';
+    data.primaryContactPhone = contacts[0].phone || '';
+    data.primaryContactRole = contacts[0].role || '';
+  }
+  
+  // Process location items
+  if (survey.items && Array.isArray(survey.items)) {
+    // Total counts
+    data.totalLocations = survey.items.length.toString();
+    
+    let totalPhotos = 0;
+    const allPhotoUrls: string[] = [];
+    const locationsData: any[] = [];
+    
+    survey.items.forEach((item: any) => {
+      const itemPhotos = item.photos || [];
+      totalPhotos += itemPhotos.length;
+      
+      // Collect photo URLs
+      itemPhotos.forEach((photo: any) => {
+        if (photo.url) {
+          allPhotoUrls.push(photo.url);
+        }
+      });
+      
+      // Create location data object
+      locationsData.push({
+        title: item.title || '',
+        description: item.description || '',
+        photoUrls: itemPhotos.map((p: any) => p.url || ''),
+        photoCount: itemPhotos.length,
+      });
+    });
+    
+    data.totalPhotos = totalPhotos.toString();
+    data.photoUrls = allPhotoUrls;
+    data.locationsData = locationsData;
+    
+    // Create text summary of all locations
+    const locationSummaries = locationsData.map((loc: any, idx: number) => {
+      let summary = `${idx + 1}. ${loc.title}`;
+      if (loc.description) {
+        summary += `\n   ${loc.description}`;
+      }
+      if (loc.photoCount > 0) {
+        summary += `\n   (${loc.photoCount} photo${loc.photoCount === 1 ? '' : 's'})`;
+      }
+      return summary;
+    });
+    
+    data.locationsList = locationSummaries.join('\n\n');
+  } else {
+    data.totalLocations = '0';
+    data.totalPhotos = '0';
+    data.photoUrls = [];
+    data.locationsData = [];
+    data.locationsList = '';
+  }
+  
+  return data;
+}

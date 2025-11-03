@@ -29,32 +29,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { Survey, Client, SurveyTemplate, ReportTemplate, Project } from "@shared/schema";
+import type { LocationSurvey, Client, ReportTemplate } from "@shared/schema";
 import { format } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
-type SurveyWithRelations = Survey & {
-  client?: Client;
-  template?: SurveyTemplate;
-  project?: Project;
-};
-
 export default function Reports() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
-  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [clientFilter, setClientFilter] = useState<string>("all");
-  const [selectedSurvey, setSelectedSurvey] = useState<Survey | null>(null);
+  const [selectedSurvey, setSelectedSurvey] = useState<LocationSurvey | null>(null);
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [surveyToDelete, setSurveyToDelete] = useState<Survey | null>(null);
+  const [surveyToDelete, setSurveyToDelete] = useState<LocationSurvey | null>(null);
 
-  const { data: surveysResponse, isLoading } = useQuery<{ data: SurveyWithRelations[], total: number, page: number, limit: number, totalPages: number }>({
-    queryKey: ["/api/surveys-v2/all"],
+  const { data: surveysResponse, isLoading } = useQuery<{ data: LocationSurvey[], total: number, page: number, totalPages: number }>({
+    queryKey: ["/api/location-surveys"],
   });
 
   const surveys = surveysResponse?.data;
@@ -69,13 +62,13 @@ export default function Reports() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      await apiRequest("DELETE", `/api/surveys-v2/${id}`, {});
+      await apiRequest("DELETE", `/api/location-surveys/${id}`, {});
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/surveys-v2/all"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/location-surveys"] });
       toast({
-        title: "Report deleted",
-        description: "The report has been successfully deleted.",
+        title: "Survey deleted",
+        description: "The survey has been successfully deleted.",
       });
       setDeleteDialogOpen(false);
       setSurveyToDelete(null);
@@ -83,24 +76,66 @@ export default function Reports() {
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to delete the report. Please try again.",
+        description: "Failed to delete the survey. Please try again.",
         variant: "destructive",
       });
     },
   });
 
-  const handleGenerateReport = (survey: Survey) => {
+  const handleGenerateReport = (survey: LocationSurvey) => {
     setSelectedSurvey(survey);
     setTemplateDialogOpen(true);
   };
 
+  const downloadReportMutation = useMutation({
+    mutationFn: async ({ surveyId, templateId }: { surveyId: string; templateId: string }) => {
+      const response = await fetch(`/api/location-surveys/${surveyId}/download-report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ templateId }),
+        credentials: "include",
+      });
+      
+      if (!response.ok) {
+        throw new Error("Failed to generate report");
+      }
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `report-${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    },
+    onSuccess: () => {
+      setTemplateDialogOpen(false);
+      toast({
+        title: "Report downloaded",
+        description: "Your PDF report has been generated and downloaded.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to generate the report. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleTemplateSelect = (templateId: string) => {
     if (selectedSurvey) {
-      setLocation(`/surveys/${selectedSurvey.id}/report/${templateId}`);
+      downloadReportMutation.mutate({
+        surveyId: selectedSurvey.id,
+        templateId,
+      });
     }
   };
 
-  const handleDeleteClick = (survey: Survey) => {
+  const handleDeleteClick = (survey: LocationSurvey) => {
     setSurveyToDelete(survey);
     setDeleteDialogOpen(true);
   };
@@ -112,27 +147,9 @@ export default function Reports() {
   };
 
   const filteredSurveys = surveys?.filter((survey) => {
-    if (statusFilter !== "all" && survey.status !== statusFilter) return false;
     if (clientFilter !== "all" && survey.clientId !== clientFilter) return false;
     return true;
   });
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "completed":
-        return "bg-chart-2 text-white";
-      case "draft":
-        return "bg-chart-3 text-white";
-      default:
-        return "bg-muted text-muted-foreground";
-    }
-  };
-
-  const getScoreColor = (score: number) => {
-    if (score >= 90) return "text-chart-2";
-    if (score >= 70) return "text-chart-3";
-    return "text-chart-4";
-  };
 
   return (
     <div className="flex-1 overflow-auto">
@@ -156,19 +173,6 @@ export default function Reports() {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex gap-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              <label className="text-sm font-medium">{t("common.status")}:</label>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[180px]" data-testid="select-status-filter">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("common.all")}</SelectItem>
-                  <SelectItem value="draft">{t("common.draft")}</SelectItem>
-                  <SelectItem value="completed">{t("common.completed")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
             <div className="flex items-center gap-2">
               <label className="text-sm font-medium">{t("common.client")}:</label>
               <Select value={clientFilter} onValueChange={setClientFilter}>
@@ -209,7 +213,7 @@ export default function Reports() {
             <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-xl font-semibold mb-2">{t("reports.noReports")}</h3>
             <p className="text-muted-foreground mb-6">
-              {statusFilter !== "all" || clientFilter !== "all"
+              {clientFilter !== "all"
                 ? t("reports.adjustFilters")
                 : t("reports.noReportsDesc")}
             </p>
@@ -221,71 +225,36 @@ export default function Reports() {
                 <CardHeader>
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1 min-w-0 space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <CardTitle className="text-xl">
-                          {survey.template?.name || "Mobile Survey Report"}
-                        </CardTitle>
-                        <Badge className={getStatusColor(survey.status)}>
-                          {survey.status}
-                        </Badge>
-                      </div>
+                      <CardTitle className="text-xl">
+                        {survey.name}
+                      </CardTitle>
                       <CardDescription className="flex items-center gap-4 flex-wrap">
-                        <span className="flex items-center gap-1">
-                          <Building2 className="h-4 w-4" />
-                          {survey.project?.name || "Unknown Project"}
-                        </span>
                         <span className="flex items-center gap-1">
                           <Calendar className="h-4 w-4" />
                           {format(new Date(survey.date), "MMM d, yyyy")}
                         </span>
-                        <span className="text-sm">
-                          {t("reports.conductedBy")}: {survey.conductedBy}
-                        </span>
                       </CardDescription>
                     </div>
-                    <div className="flex items-center gap-4">
-                      {survey.score !== null && !isNaN(Number(survey.score)) && (
-                        <div className="text-right">
-                          <div className="flex items-center gap-2 mb-1">
-                            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                            <span className="text-sm text-muted-foreground">Score</span>
-                          </div>
-                          <div
-                            className={`text-3xl font-semibold font-mono ${getScoreColor(
-                              Number(survey.score)
-                            )}`}
-                            data-testid={`score-${survey.id}`}
-                          >
-                            {Number(survey.score).toFixed(1)}%
-                          </div>
-                        </div>
-                      )}
-                      <div className="flex gap-2">
-                        <Button
-                          variant="default"
-                          onClick={() => handleGenerateReport(survey)}
-                          data-testid={`button-generate-report-${survey.id}`}
-                        >
-                          <FileDown className="h-4 w-4 mr-2" />
-                          Generate Report
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          onClick={() => handleDeleteClick(survey)}
-                          data-testid={`button-delete-${survey.id}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="default"
+                        onClick={() => handleGenerateReport(survey)}
+                        data-testid={`button-generate-report-${survey.id}`}
+                      >
+                        <FileDown className="h-4 w-4 mr-2" />
+                        Generate Report
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => handleDeleteClick(survey)}
+                        data-testid={`button-delete-${survey.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
                 </CardHeader>
-                {survey.notes && (
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">{survey.notes}</p>
-                  </CardContent>
-                )}
               </Card>
             ))}
           </div>
@@ -332,9 +301,9 @@ export default function Reports() {
         <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete Report</AlertDialogTitle>
+              <AlertDialogTitle>Delete Survey</AlertDialogTitle>
               <AlertDialogDescription>
-                Are you sure you want to delete this report? This action cannot be undone.
+                Are you sure you want to delete this survey? This action cannot be undone and will delete all associated photos and data.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

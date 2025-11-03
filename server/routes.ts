@@ -4080,6 +4080,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Download PDF report from a location survey
+  app.post("/api/location-surveys/:surveyId/download-report", requireAuth, async (req, res) => {
+    try {
+      const { templateId } = z.object({ templateId: z.string() }).parse(req.body);
+      
+      // Fetch survey with all items and photos
+      const survey = await storage.getLocationSurveyWithItems(req.params.surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      // Fetch related entities
+      const client = survey.clientId ? await storage.getClient(survey.clientId) : null;
+      const contacts = client ? await storage.getContactsByClient(client.id) : [];
+      
+      // Transform location survey data to flat object
+      const { transformLocationSurveyDataForReport } = await import('./utils.js');
+      const reportData = transformLocationSurveyDataForReport({
+        survey,
+        client: client || undefined,
+        contacts,
+      });
+      
+      // Get report template and generate report
+      const reportTemplate = await storage.getReportTemplate(templateId);
+      if (!reportTemplate) {
+        return res.status(404).json({ error: "Report template not found" });
+      }
+      
+      const blocks = await storage.getReportTemplateBlocks(templateId);
+      
+      const { generateReport } = await import('./report-generator.js');
+      const generatedReport = generateReport(reportTemplate, blocks, reportData);
+      
+      // Generate PDF
+      const { generatePDF } = await import('./pdf-generator.js');
+      const pdfBuffer = await generatePDF(generatedReport);
+      
+      // Set headers for PDF download
+      const fileName = `${reportTemplate.name}_${survey.name}_${new Date().toISOString().split('T')[0]}.pdf`.replace(/[^a-z0-9_.-]/gi, '_');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating location survey report:", error);
+      res.status(500).json({ error: "Failed to generate report" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

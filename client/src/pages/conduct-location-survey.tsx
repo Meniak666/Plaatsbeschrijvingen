@@ -5,9 +5,10 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, X, GripVertical, Save, Check } from "lucide-react";
+import { Upload, X, GripVertical, Save, Check, Edit2 } from "lucide-react";
 import type { LocationSurvey, LocationSurveyItem, LocationSurveyPhoto } from "@shared/schema";
 
 type SurveyWithItems = LocationSurvey & {
@@ -21,6 +22,8 @@ export default function ConductLocationSurveyPage() {
   const { toast } = useToast();
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [description, setDescription] = useState("");
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [editedTitle, setEditedTitle] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -41,10 +44,12 @@ export default function ConductLocationSurveyPage() {
 
   const selectedItem = survey?.items.find((item) => item.id === selectedItemId);
 
-  // Update description when selection changes
+  // Update description and title when selection changes
   useEffect(() => {
     if (selectedItem) {
       setDescription(selectedItem.description || "");
+      setEditedTitle(selectedItem.title);
+      setEditingTitle(false);
     }
   }, [selectedItem]);
 
@@ -84,12 +89,12 @@ export default function ConductLocationSurveyPage() {
   }, [selectedItemId]);
 
   const updateItemMutation = useMutation({
-    mutationFn: async ({ id, description }: { id: string; description: string }) => {
-      return await apiRequest("PUT", `/api/location-survey-items/${id}`, { description });
+    mutationFn: async ({ id, data }: { id: string; data: { description?: string; title?: string } }) => {
+      return await apiRequest("PUT", `/api/location-survey-items/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/location-surveys", id] });
-      toast({ title: "Description saved" });
+      toast({ title: "Saved successfully" });
     },
   });
 
@@ -164,9 +169,24 @@ export default function ConductLocationSurveyPage() {
     if (selectedItemId && selectedItem) {
       updateItemMutation.mutate({ 
         id: selectedItemId, 
-        description: description 
+        data: { description } 
       });
     }
+  };
+
+  const saveTitle = () => {
+    if (selectedItemId && selectedItem && editedTitle.trim()) {
+      updateItemMutation.mutate({ 
+        id: selectedItemId, 
+        data: { title: editedTitle.trim() } 
+      });
+      setEditingTitle(false);
+    }
+  };
+
+  const cancelTitleEdit = () => {
+    setEditedTitle(selectedItem?.title || "");
+    setEditingTitle(false);
   };
 
   if (isLoading) {
@@ -231,13 +251,72 @@ export default function ConductLocationSurveyPage() {
         {selectedItem ? (
           <div className="p-6">
             <div className="mb-6">
-              <h1 className="text-2xl font-bold mb-2" data-testid="text-selected-location-title">{selectedItem.title}</h1>
-              <p className="text-muted-foreground" data-testid="text-selected-location-photos">
+              {editingTitle ? (
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={editedTitle}
+                    onChange={(e) => setEditedTitle(e.target.value)}
+                    className="text-2xl font-bold h-auto py-1"
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") saveTitle();
+                      if (e.key === "Escape") cancelTitleEdit();
+                    }}
+                    data-testid="input-edit-title"
+                  />
+                  <Button onClick={saveTitle} size="sm" disabled={!editedTitle.trim()} data-testid="button-save-title">
+                    <Check className="h-4 w-4" />
+                  </Button>
+                  <Button onClick={cancelTitleEdit} size="sm" variant="ghost" data-testid="button-cancel-title">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 group">
+                  <h1 className="text-2xl font-bold" data-testid="text-selected-location-title">{selectedItem.title}</h1>
+                  <Button 
+                    onClick={() => setEditingTitle(true)} 
+                    size="sm" 
+                    variant="ghost"
+                    className="opacity-0 group-hover:opacity-100 transition-opacity"
+                    data-testid="button-edit-title"
+                  >
+                    <Edit2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+              <p className="text-muted-foreground mt-2" data-testid="text-selected-location-photos">
                 {selectedItem.photos?.length || 0} photos uploaded
               </p>
             </div>
 
             <div className="space-y-6">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle data-testid="text-description-section-title">Description</CardTitle>
+                    <Button
+                      size="sm"
+                      onClick={saveDescription}
+                      disabled={updateItemMutation.isPending}
+                      data-testid="button-save-description"
+                    >
+                      <Save className="h-4 w-4 mr-2" />
+                      {updateItemMutation.isPending ? "Saving..." : "Save"}
+                    </Button>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <Textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Enter detailed description of this location..."
+                    className="min-h-[200px] resize-y"
+                    data-testid="textarea-description"
+                  />
+                </CardContent>
+              </Card>
+
               <Card>
                 <CardHeader>
                   <CardTitle data-testid="text-photos-section-title">Photos</CardTitle>
@@ -316,32 +395,6 @@ export default function ConductLocationSurveyPage() {
                       ))}
                     </div>
                   )}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <CardTitle data-testid="text-description-section-title">Description</CardTitle>
-                    <Button
-                      size="sm"
-                      onClick={saveDescription}
-                      disabled={updateItemMutation.isPending}
-                      data-testid="button-save-description"
-                    >
-                      <Save className="h-4 w-4 mr-2" />
-                      {updateItemMutation.isPending ? "Saving..." : "Save"}
-                    </Button>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <Textarea
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Enter detailed description of this location..."
-                    className="min-h-[200px] resize-y"
-                    data-testid="textarea-description"
-                  />
                 </CardContent>
               </Card>
             </div>

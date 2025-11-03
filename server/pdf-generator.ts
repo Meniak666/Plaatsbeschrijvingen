@@ -158,7 +158,11 @@ function generateReportHTML(report: GeneratedReport): string {
       
       case 'text':
         const replacedText = replaceVariables(content.text || '', report.data);
-        return `<div class="block-text" style="text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap;">
+        const isFullWidth = settings.fullWidth === true;
+        const textStyle = isFullWidth 
+          ? `text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap; width: 100%; grid-column: 1 / -1; margin-left: 0; margin-right: 0;`
+          : `text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap;`;
+        return `<div class="block-text ${isFullWidth ? 'full-width' : ''}" style="${textStyle}">
           ${replacedText}
         </div>`;
       

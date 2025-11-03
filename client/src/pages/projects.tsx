@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar, Users, CalendarClock, FolderOpen, AlertCircle, UserPlus, Sliders, X } from "lucide-react";
+import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar, Users, CalendarClock, FolderOpen, AlertCircle, UserPlus, Sliders, X, Copy, Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AddressAutocomplete } from "@/components/AddressAutocomplete";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -47,7 +48,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate, type AiDomain, insertContactSchema, type InsertContact } from "@shared/schema";
+import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate, type AiDomain, insertContactSchema, type InsertContact, type CustomFieldTemplate } from "@shared/schema";
+import { useAuth } from "@/components/auth-provider";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -891,6 +893,7 @@ function ProjectActionDialogs({
   t: any;
 }) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [addContactOpen, setAddContactOpen] = useState(false);
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -903,6 +906,7 @@ function ProjectActionDialogs({
   const [newFieldKey, setNewFieldKey] = useState("");
   const [newFieldValue, setNewFieldValue] = useState("");
   const [editingFieldKey, setEditingFieldKey] = useState<string | null>(null);
+  const [selectedCustomFieldTemplateId, setSelectedCustomFieldTemplateId] = useState<string>("");
 
   const { data: contacts } = useQuery<any[]>({
     queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`],
@@ -982,6 +986,11 @@ function ProjectActionDialogs({
   const { data: projectData } = useQuery<Project>({
     queryKey: [`/api/projects/${projectActionDialog.projectId}`],
     enabled: projectActionDialog.type === 'customFields' && !!projectActionDialog.projectId,
+  });
+
+  const { data: customFieldTemplates } = useQuery<CustomFieldTemplate[]>({
+    queryKey: ["/api/custom-field-templates"],
+    enabled: projectActionDialog.type === 'customFields',
   });
 
   useEffect(() => {
@@ -1071,11 +1080,32 @@ function ProjectActionDialogs({
     }
   };
 
+  const handleLoadTemplate = (templateId: string) => {
+    setSelectedCustomFieldTemplateId(templateId);
+    
+    if (!templateId || templateId === "none") {
+      // Clear all fields when "None" is selected
+      setCustomFields({});
+      return;
+    }
+
+    const template = customFieldTemplates?.find(t => t.id === templateId);
+    if (template && template.fieldNames && Array.isArray(template.fieldNames)) {
+      // Create an object with field names as keys and empty strings as values
+      const newFields: Record<string, any> = {};
+      template.fieldNames.forEach((fieldName: string) => {
+        newFields[fieldName] = "";
+      });
+      setCustomFields(newFields);
+    }
+  };
+
   const handleClose = () => {
     setProjectActionDialog({ type: null, projectId: null });
     setNewFieldKey("");
     setNewFieldValue("");
     setEditingFieldKey(null);
+    setSelectedCustomFieldTemplateId("");
   };
 
   // Contact creation form
@@ -1672,6 +1702,44 @@ function ProjectActionDialogs({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {/* Helper text for using variables in templates */}
+            <div className="flex items-start gap-2 p-3 bg-muted rounded-lg border">
+              <Info className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+              <p className="text-sm text-muted-foreground">
+                Use these variables in report templates to insert project-specific values. Click on the variable badge to copy it to your clipboard.
+              </p>
+            </div>
+            
+            {/* Load Template Dropdown */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Load Template (Optional)</label>
+              <Select 
+                value={selectedCustomFieldTemplateId} 
+                onValueChange={handleLoadTemplate}
+              >
+                <SelectTrigger data-testid="select-custom-field-template">
+                  <SelectValue placeholder="Select a template to load field names" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" data-testid="option-template-none">
+                    None
+                  </SelectItem>
+                  {customFieldTemplates?.map((template) => (
+                    <SelectItem 
+                      key={template.id} 
+                      value={template.id}
+                      data-testid={`option-template-${template.id}`}
+                    >
+                      {template.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-sm text-muted-foreground">
+                Load field names from a saved template. Values will be empty and ready for you to fill in.
+              </p>
+            </div>
+
             {/* Existing Custom Fields */}
             <div className="max-h-[300px] overflow-y-auto space-y-2">
               {Object.keys(customFields).length > 0 ? (
@@ -1682,7 +1750,25 @@ function ProjectActionDialogs({
                         <div className="flex-1 space-y-2">
                           <div>
                             <label className="text-sm font-medium text-muted-foreground">Field Name</label>
-                            <p className="font-semibold" data-testid={`text-custom-field-key-${key}`}>{key}</p>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-semibold" data-testid={`text-custom-field-key-${key}`}>{key}</p>
+                              <Badge 
+                                variant="secondary"
+                                className="cursor-pointer font-mono text-xs"
+                                onClick={() => {
+                                  const variableText = `{{project.${key}}}`;
+                                  navigator.clipboard.writeText(variableText);
+                                  toast({ 
+                                    title: "Variable copied to clipboard",
+                                    description: variableText,
+                                  });
+                                }}
+                                data-testid={`badge-variable-${key}`}
+                              >
+                                <Copy className="h-3 w-3 mr-1" />
+                                {`{{project.${key}}}`}
+                              </Badge>
+                            </div>
                           </div>
                           <div>
                             <label className="text-sm font-medium text-muted-foreground">Value</label>

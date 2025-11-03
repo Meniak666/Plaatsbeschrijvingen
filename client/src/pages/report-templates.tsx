@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Plus, FilePlus2, Edit, Trash2, Layers } from "lucide-react";
+import { Plus, FilePlus2, Edit, Trash2, Layers, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -33,9 +33,17 @@ import {
 } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertReportTemplateSchema, type ReportTemplate, type InsertReportTemplate } from "@shared/schema";
+import { 
+  insertReportTemplateSchema, 
+  type ReportTemplate, 
+  type InsertReportTemplate,
+  insertCustomFieldTemplateSchema,
+  type CustomFieldTemplate,
+  type InsertCustomFieldTemplate,
+} from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/components/auth-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
@@ -49,6 +57,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
 
 // Default variables available for location survey PDF templates
 const DEFAULT_LOCATION_SURVEY_VARIABLES = [
@@ -73,11 +82,23 @@ export default function ReportTemplates() {
   const [open, setOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<ReportTemplate | null>(null);
   const [deleteTemplate, setDeleteTemplate] = useState<ReportTemplate | null>(null);
+  
+  // Custom Field Templates state
+  const [fieldTemplateOpen, setFieldTemplateOpen] = useState(false);
+  const [editingFieldTemplate, setEditingFieldTemplate] = useState<CustomFieldTemplate | null>(null);
+  const [deleteFieldTemplate, setDeleteFieldTemplate] = useState<CustomFieldTemplate | null>(null);
+  
   const { toast } = useToast();
   const { t } = useTranslation();
+  const { user } = useAuth();
 
   const { data: templates, isLoading } = useQuery<ReportTemplate[]>({
     queryKey: ["/api/report-templates"],
+  });
+
+  // Custom Field Templates query
+  const { data: fieldTemplates, isLoading: isLoadingFieldTemplates } = useQuery<CustomFieldTemplate[]>({
+    queryKey: ["/api/custom-field-templates"],
   });
 
   const form = useForm<InsertReportTemplate>({
@@ -87,6 +108,20 @@ export default function ReportTemplates() {
       description: "",
       defaultLocale: "en",
       allowedVariables: DEFAULT_LOCATION_SURVEY_VARIABLES.join(', ') as any,
+    },
+  });
+
+  // Custom Field Templates form with simple validation
+  const fieldTemplateSchema = z.object({
+    name: z.string().min(1, "Name is required"),
+    fieldNames: z.string().min(1, "At least one field name is required"),
+  });
+
+  const fieldTemplateForm = useForm<z.infer<typeof fieldTemplateSchema>>({
+    resolver: zodResolver(fieldTemplateSchema),
+    defaultValues: {
+      name: "",
+      fieldNames: "",
     },
   });
 
@@ -182,6 +217,106 @@ export default function ReportTemplates() {
 
   const handleOpenBuilder = (templateId: string) => {
     navigate(`/report-templates/${templateId}/builder`);
+  };
+
+  // Custom Field Templates mutations
+  const createFieldTemplateMutation = useMutation({
+    mutationFn: async (data: InsertCustomFieldTemplate): Promise<CustomFieldTemplate> => {
+      const response = await apiRequest("POST", "/api/custom-field-templates", data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
+      toast({
+        title: "Field Template Created",
+        description: "Your custom field template has been created successfully.",
+      });
+      setFieldTemplateOpen(false);
+      setEditingFieldTemplate(null);
+      fieldTemplateForm.reset();
+    },
+  });
+
+  const updateFieldTemplateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<InsertCustomFieldTemplate> }): Promise<CustomFieldTemplate> => {
+      const response = await apiRequest("PATCH", `/api/custom-field-templates/${id}`, data);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
+      toast({
+        title: "Field Template Updated",
+        description: "Your custom field template has been updated successfully.",
+      });
+      setFieldTemplateOpen(false);
+      setEditingFieldTemplate(null);
+      fieldTemplateForm.reset();
+    },
+  });
+
+  const deleteFieldTemplateMutation = useMutation({
+    mutationFn: async (id: string): Promise<void> => {
+      await apiRequest("DELETE", `/api/custom-field-templates/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
+      toast({
+        title: "Field Template Deleted",
+        description: "Your custom field template has been deleted successfully.",
+      });
+      setDeleteFieldTemplate(null);
+    },
+  });
+
+  // Custom Field Templates handlers
+  const handleNewFieldTemplate = () => {
+    setEditingFieldTemplate(null);
+    fieldTemplateForm.reset({
+      name: "",
+      fieldNames: "",
+    });
+    setFieldTemplateOpen(true);
+  };
+
+  const handleEditFieldTemplate = (template: CustomFieldTemplate) => {
+    setEditingFieldTemplate(template);
+    const fieldNamesString = Array.isArray(template.fieldNames) 
+      ? template.fieldNames.join('\n') 
+      : '';
+    fieldTemplateForm.reset({
+      name: template.name,
+      fieldNames: fieldNamesString,
+    });
+    setFieldTemplateOpen(true);
+  };
+
+  const onFieldTemplateSubmit = (data: z.infer<typeof fieldTemplateSchema>) => {
+    if (!user?.id) {
+      toast({
+        title: "Error",
+        description: "User not authenticated",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Parse field names from textarea (split by newline, trim, filter empty)
+    const fieldNames = data.fieldNames
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean);
+
+    const submitData: InsertCustomFieldTemplate = {
+      name: data.name,
+      fieldNames: fieldNames as any,
+      userId: user.id,
+    };
+
+    if (editingFieldTemplate) {
+      updateFieldTemplateMutation.mutate({ id: editingFieldTemplate.id, data: submitData });
+    } else {
+      createFieldTemplateMutation.mutate(submitData);
+    }
   };
 
   return (
@@ -442,6 +577,205 @@ export default function ReportTemplates() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {/* Custom Field Templates Section */}
+        <div className="space-y-4 mt-12">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight" data-testid="text-field-templates-title">
+                Custom Field Templates
+              </h2>
+              <p className="text-muted-foreground mt-1">
+                Manage reusable preset lists of project field names
+              </p>
+            </div>
+            <Dialog open={fieldTemplateOpen} onOpenChange={setFieldTemplateOpen}>
+              <DialogTrigger asChild>
+                <Button onClick={handleNewFieldTemplate} data-testid="button-add-field-template">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Field Template
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>
+                    {editingFieldTemplate ? "Edit Field Template" : "Create Field Template"}
+                  </DialogTitle>
+                  <DialogDescription>
+                    Create a reusable template with custom field names for projects
+                  </DialogDescription>
+                </DialogHeader>
+                <Form {...fieldTemplateForm}>
+                  <form onSubmit={fieldTemplateForm.handleSubmit(onFieldTemplateSubmit)} className="space-y-4">
+                    <FormField
+                      control={fieldTemplateForm.control}
+                      name="name"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Template Name</FormLabel>
+                          <FormControl>
+                            <Input 
+                              {...field} 
+                              placeholder="e.g., Construction Site Fields"
+                              data-testid="input-field-template-name"
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            A descriptive name for this field template
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={fieldTemplateForm.control}
+                      name="fieldNames"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Field Names</FormLabel>
+                          <FormControl>
+                            <Textarea
+                              {...field}
+                              placeholder="Enter field names, one per line&#10;e.g.:&#10;siteId&#10;buildingNumber&#10;floorLevel"
+                              data-testid="input-field-names"
+                              rows={6}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Enter one field name per line. These will be available as custom fields for projects.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <DialogFooter>
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        onClick={() => setFieldTemplateOpen(false)}
+                        data-testid="button-cancel-field-template"
+                      >
+                        Cancel
+                      </Button>
+                      <Button 
+                        type="submit" 
+                        disabled={createFieldTemplateMutation.isPending || updateFieldTemplateMutation.isPending}
+                        data-testid="button-submit-field-template"
+                      >
+                        {editingFieldTemplate ? "Update" : "Create"}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </Form>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          {isLoadingFieldTemplates ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {[...Array(3)].map((_, i) => (
+                <Card key={i}>
+                  <CardHeader>
+                    <Skeleton className="h-6 w-3/4" />
+                    <Skeleton className="h-4 w-full mt-2" />
+                  </CardHeader>
+                  <CardContent>
+                    <Skeleton className="h-10 w-full" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : fieldTemplates && fieldTemplates.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {fieldTemplates.map((template) => {
+                const fieldCount = Array.isArray(template.fieldNames) ? template.fieldNames.length : 0;
+                const fieldNamesDisplay = Array.isArray(template.fieldNames) 
+                  ? template.fieldNames.join(', ') 
+                  : '';
+                
+                return (
+                  <Card key={template.id} className="hover-elevate" data-testid={`card-field-template-${template.id}`}>
+                    <CardHeader className="gap-1 space-y-0 pb-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <CardTitle className="text-base font-medium flex items-center gap-2">
+                          <List className="h-4 w-4 text-primary" />
+                          {template.name}
+                        </CardTitle>
+                        <div className="flex gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleEditFieldTemplate(template)}
+                            data-testid={`button-edit-field-template-${template.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => setDeleteFieldTemplate(template)}
+                            data-testid={`button-delete-field-template-${template.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      {fieldNamesDisplay && (
+                        <CardDescription className="text-sm line-clamp-2">
+                          {fieldNamesDisplay}
+                        </CardDescription>
+                      )}
+                    </CardHeader>
+                    <CardContent>
+                      <Badge variant="outline" data-testid={`badge-field-count-${template.id}`}>
+                        {fieldCount} {fieldCount === 1 ? 'field' : 'fields'}
+                      </Badge>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <List className="h-12 w-12 text-muted-foreground mb-4" />
+                <h3 className="text-lg font-semibold mb-2">No Field Templates</h3>
+                <p className="text-muted-foreground text-center mb-4">
+                  Create your first custom field template to reuse field names across projects
+                </p>
+                <Button onClick={handleNewFieldTemplate} data-testid="button-create-first-field-template">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Field Template
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Delete Field Template Confirmation Dialog */}
+          <AlertDialog open={!!deleteFieldTemplate} onOpenChange={() => setDeleteFieldTemplate(null)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete Field Template</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Are you sure you want to delete this field template? This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-delete-field-template">
+                  Cancel
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => deleteFieldTemplate && deleteFieldTemplateMutation.mutate(deleteFieldTemplate.id)}
+                  data-testid="button-confirm-delete-field-template"
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
       </div>
     </div>
   );

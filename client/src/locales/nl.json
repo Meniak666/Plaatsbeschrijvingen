@@ -18,6 +18,8 @@
     "aiFeedback": "Feedback",
     "templates": "Sjablonen",
     "surveyTemplates": "Verslagensjablonen",
+    "locationTemplates": "Locatiesjablonen",
+    "locationSurveys": "Locatie-enquêtes",
     "emailTemplates": "E-mailsjablonen",
     "documentTemplates": "Documentsjablonen",
     "reportTemplates": "PDF-rapportsjablonen",

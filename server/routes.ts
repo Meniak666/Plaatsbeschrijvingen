@@ -4308,7 +4308,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Location Surveys - Create survey (optionally from template)
   app.post("/api/location-surveys", requireAuth, async (req, res) => {
     try {
-      const validated = insertLocationSurveySchema.parse(req.body);
+      const user = req.user as any;
+      const surveyData = {
+        ...req.body,
+        conductedBy: user?.name || user?.email || "Unknown User",
+      };
+      const validated = insertLocationSurveySchema.parse(surveyData);
       const survey = await storage.createLocationSurvey(validated);
       
       // If creating from a template, clone the template items

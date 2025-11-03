@@ -18,6 +18,8 @@
     "aiFeedback": "Retours",
     "templates": "Modèles",
     "surveyTemplates": "Modèles de rapportage",
+    "locationTemplates": "Modèles de localisation",
+    "locationSurveys": "Enquêtes de localisation",
     "emailTemplates": "Modèles d'e-mail",
     "documentTemplates": "Modèles de document",
     "reportTemplates": "Modèles de rapport PDF",

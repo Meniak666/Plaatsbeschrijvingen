@@ -814,11 +814,11 @@ export const locationTemplateItemsRelations = relations(locationTemplateItems, (
 // Location Surveys - Main survey table
 export const locationSurveys = pgTable("location_surveys", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
   templateId: varchar("template_id").references(() => locationTemplates.id, { onDelete: "restrict" }),
   name: text("name").notNull(), // Survey name (e.g., "Site Visit - January 2024")
-  conductedBy: text("conducted_by").notNull(),
+  conductedBy: text("conducted_by").notNull(), // Auto-filled from authenticated user
   date: timestamp("date").defaultNow().notNull(),
   notes: text("notes"), // General survey notes
   status: text("status").default("draft").notNull(), // draft, in_progress, completed

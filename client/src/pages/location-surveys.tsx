@@ -1,0 +1,211 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Plus, FolderOpen, Trash2 } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useLocation } from "wouter";
+import type { LocationSurvey, LocationTemplate, InsertLocationSurvey } from "@shared/schema";
+
+const surveyFormSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  templateId: z.string().min(1, "Please select a template"),
+});
+
+export default function LocationSurveysPage() {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+
+  const { data: surveys = [], isLoading } = useQuery<LocationSurvey[]>({
+    queryKey: ["/api/location-surveys"],
+  });
+
+  const { data: templates = [] } = useQuery<LocationTemplate[]>({
+    queryKey: ["/api/location-templates"],
+  });
+
+  const createSurveyMutation = useMutation({
+    mutationFn: async (data: InsertLocationSurvey): Promise<LocationSurvey> => {
+      const response = await apiRequest("POST", "/api/location-surveys", data);
+      return response.json();
+    },
+    onSuccess: (newSurvey: LocationSurvey) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/location-surveys"] });
+      setCreateDialogOpen(false);
+      toast({ title: "Survey created successfully" });
+      setLocation(`/location-surveys/${newSurvey.id}`);
+    },
+  });
+
+  const deleteSurveyMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/location-surveys/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/location-surveys"] });
+      toast({ title: "Survey deleted successfully" });
+    },
+  });
+
+  const createForm = useForm<z.infer<typeof surveyFormSchema>>({
+    resolver: zodResolver(surveyFormSchema),
+    defaultValues: { name: "", templateId: "" },
+  });
+
+  const onCreateSurvey = (data: z.infer<typeof surveyFormSchema>) => {
+    // conductedBy will be filled by the backend from authenticated user
+    createSurveyMutation.mutate(data as InsertLocationSurvey);
+  };
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center h-full" data-testid="text-loading">Loading surveys...</div>;
+  }
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-3xl font-bold" data-testid="text-page-title">Location Surveys</h1>
+          <p className="text-muted-foreground" data-testid="text-page-description">
+            Conduct surveys with photos and descriptions for each location
+          </p>
+        </div>
+        <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-create-survey">
+          <Plus className="h-4 w-4 mr-2" />
+          New Survey
+        </Button>
+      </div>
+
+      {templates.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16">
+            <FolderOpen className="h-16 w-16 text-muted-foreground mb-4" />
+            <p className="text-lg font-semibold mb-2" data-testid="text-no-templates">No location templates</p>
+            <p className="text-muted-foreground mb-4" data-testid="text-no-templates-description">
+              Create a location template first before creating surveys
+            </p>
+            <Button onClick={() => setLocation("/location-templates")} data-testid="button-go-to-templates">
+              Go to Templates
+            </Button>
+          </CardContent>
+        </Card>
+      ) : surveys.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-16">
+            <FolderOpen className="h-16 w-16 text-muted-foreground mb-4" />
+            <p className="text-lg font-semibold mb-2" data-testid="text-no-surveys">No surveys yet</p>
+            <p className="text-muted-foreground mb-4" data-testid="text-no-surveys-description">
+              Create your first location survey to get started
+            </p>
+            <Button onClick={() => setCreateDialogOpen(true)} data-testid="button-create-first-survey">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Survey
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {surveys.map((survey) => (
+            <Card
+              key={survey.id}
+              className="cursor-pointer hover-elevate"
+              onClick={() => setLocation(`/location-surveys/${survey.id}`)}
+              data-testid={`card-survey-${survey.id}`}
+            >
+              <CardHeader>
+                <CardTitle data-testid={`text-survey-name-${survey.id}`}>{survey.name}</CardTitle>
+                <CardDescription data-testid={`text-survey-date-${survey.id}`}>
+                  By {survey.conductedBy} • {new Date(survey.createdAt).toLocaleDateString()}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex justify-end">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (confirm(`Delete survey "${survey.name}"?`)) {
+                        deleteSurveyMutation.mutate(survey.id);
+                      }
+                    }}
+                    data-testid={`button-delete-survey-${survey.id}`}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle data-testid="text-create-survey-title">Create Location Survey</DialogTitle>
+            <DialogDescription data-testid="text-create-survey-description">
+              Create a new survey from a template. Locations from the template will be added automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...createForm}>
+            <form onSubmit={createForm.handleSubmit(onCreateSurvey)} className="space-y-4">
+              <FormField
+                control={createForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Survey Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="e.g., Office Safety Inspection - Jan 2024" data-testid="input-survey-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={createForm.control}
+                name="templateId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Template</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-template">
+                          <SelectValue placeholder="Select a template" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {templates.map((template) => (
+                          <SelectItem key={template.id} value={template.id} data-testid={`option-template-${template.id}`}>
+                            {template.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button type="submit" disabled={createSurveyMutation.isPending} data-testid="button-submit-create-survey">
+                  {createSurveyMutation.isPending ? "Creating..." : "Create Survey"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

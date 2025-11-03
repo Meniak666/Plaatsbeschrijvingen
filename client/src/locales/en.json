@@ -18,6 +18,8 @@
     "aiFeedback": "Feedback",
     "templates": "Templates",
     "surveyTemplates": "Reports Templates",
+    "locationTemplates": "Location Templates",
+    "locationSurveys": "Location Surveys",
     "emailTemplates": "Email Templates",
     "documentTemplates": "Document Templates",
     "reportTemplates": "PDF Report Templates",

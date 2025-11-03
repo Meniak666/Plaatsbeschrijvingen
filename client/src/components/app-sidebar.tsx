@@ -16,6 +16,7 @@ import {
   FilePlus2,
   User,
   Brain,
+  MapPin,
 } from "lucide-react";
 import {
   Sidebar,
@@ -75,6 +76,12 @@ const menuItems = [
     icon: FolderOpen,
     testId: "documents",
   },
+  {
+    titleKey: "nav.locationSurveys",
+    url: "/location-surveys",
+    icon: MapPin,
+    testId: "location-surveys",
+  },
 ];
 
 const aiManagementItems = [
@@ -104,6 +111,12 @@ const templateItems = [
     url: "/survey-templates",
     icon: ClipboardList,
     testId: "survey-templates",
+  },
+  {
+    titleKey: "nav.locationTemplates",
+    url: "/location-templates",
+    icon: MapPin,
+    testId: "location-templates",
   },
   {
     titleKey: "nav.emailTemplates",

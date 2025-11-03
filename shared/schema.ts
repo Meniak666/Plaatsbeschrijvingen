@@ -794,6 +794,24 @@ export const locationSurveyPhotosRelations = relations(locationSurveyPhotos, ({ 
   }),
 }));
 
+// Custom Field Templates - Reusable field name templates for projects
+export const customFieldTemplates = pgTable("custom_field_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  fieldNames: jsonb("field_names").notNull(), // Array of field name strings
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  userIdIdx: index("custom_field_templates_user_id_idx").on(table.userId),
+}));
+
+export const customFieldTemplatesRelations = relations(customFieldTemplates, ({ one }) => ({
+  user: one(users, {
+    fields: [customFieldTemplates.userId],
+    references: [users.id],
+  }),
+}));
+
 // Insert schemas for location surveys
 export const insertLocationTemplateSchema = createInsertSchema(locationTemplates).omit({ id: true, createdAt: true });
 export const insertLocationTemplateItemSchema = createInsertSchema(locationTemplateItems).omit({ id: true, createdAt: true });
@@ -812,3 +830,8 @@ export type LocationSurveyItem = typeof locationSurveyItems.$inferSelect;
 export type InsertLocationSurveyItem = z.infer<typeof insertLocationSurveyItemSchema>;
 export type LocationSurveyPhoto = typeof locationSurveyPhotos.$inferSelect;
 export type InsertLocationSurveyPhoto = z.infer<typeof insertLocationSurveyPhotoSchema>;
+
+// Insert schemas and types for custom field templates
+export const insertCustomFieldTemplateSchema = createInsertSchema(customFieldTemplates).omit({ id: true, createdAt: true });
+export type CustomFieldTemplate = typeof customFieldTemplates.$inferSelect;
+export type InsertCustomFieldTemplate = z.infer<typeof insertCustomFieldTemplateSchema>;

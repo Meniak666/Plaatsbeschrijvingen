@@ -41,6 +41,7 @@ import {
   insertLocationSurveySchema,
   insertLocationSurveyItemSchema,
   insertLocationSurveyPhotoSchema,
+  insertCustomFieldTemplateSchema,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -4149,6 +4150,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error generating location survey report:", error);
       res.status(500).json({ error: "Failed to generate report" });
+    }
+  });
+
+  // Custom Field Templates - Get all templates for current user
+  app.get("/api/custom-field-templates", requireAuth, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const templates = await storage.getCustomFieldTemplates(userId);
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching custom field templates:", error);
+      res.status(500).json({ error: "Failed to fetch custom field templates" });
+    }
+  });
+
+  // Custom Field Templates - Create template
+  app.post("/api/custom-field-templates", requireAuth, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const validatedData = insertCustomFieldTemplateSchema.parse({
+        ...req.body,
+        userId,
+      });
+      const template = await storage.createCustomFieldTemplate(validatedData);
+      res.status(201).json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating custom field template:", error);
+      res.status(500).json({ error: "Failed to create custom field template" });
+    }
+  });
+
+  // Custom Field Templates - Update template
+  app.patch("/api/custom-field-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const validatedData = insertCustomFieldTemplateSchema.partial().parse(req.body);
+      
+      // Verify ownership
+      const existing = await storage.getCustomFieldTemplate(req.params.id);
+      if (!existing || existing.userId !== userId) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      
+      const template = await storage.updateCustomFieldTemplate(req.params.id, validatedData);
+      res.json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating custom field template:", error);
+      res.status(500).json({ error: "Failed to update custom field template" });
+    }
+  });
+
+  // Custom Field Templates - Delete template
+  app.delete("/api/custom-field-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      
+      // Verify ownership
+      const existing = await storage.getCustomFieldTemplate(req.params.id);
+      if (!existing || existing.userId !== userId) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      
+      await storage.deleteCustomFieldTemplate(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting custom field template:", error);
+      res.status(500).json({ error: "Failed to delete custom field template" });
     }
   });
 

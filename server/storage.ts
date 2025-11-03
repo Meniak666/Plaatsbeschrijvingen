@@ -83,6 +83,9 @@ import {
   locationSurveyPhotos,
   type LocationSurveyPhoto,
   type InsertLocationSurveyPhoto,
+  customFieldTemplates,
+  type CustomFieldTemplate,
+  type InsertCustomFieldTemplate,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -273,6 +276,13 @@ export interface IStorage {
   updateLocationSurveyPhoto(id: string, photo: Partial<InsertLocationSurveyPhoto>): Promise<LocationSurveyPhoto | undefined>;
   deleteLocationSurveyPhoto(id: string): Promise<void>;
   reorderLocationSurveyPhotos(photos: { id: string; order: number }[]): Promise<void>;
+
+  // Custom Field Templates
+  getCustomFieldTemplates(userId: string): Promise<CustomFieldTemplate[]>;
+  getCustomFieldTemplate(id: string): Promise<CustomFieldTemplate | undefined>;
+  createCustomFieldTemplate(template: InsertCustomFieldTemplate): Promise<CustomFieldTemplate>;
+  updateCustomFieldTemplate(id: string, template: Partial<InsertCustomFieldTemplate>): Promise<CustomFieldTemplate | undefined>;
+  deleteCustomFieldTemplate(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1210,6 +1220,35 @@ export class DatabaseStorage implements IStorage {
           .where(eq(locationSurveyPhotos.id, photo.id));
       }
     });
+  }
+
+  // Custom Field Templates
+  async getCustomFieldTemplates(userId: string): Promise<CustomFieldTemplate[]> {
+    return await db.select().from(customFieldTemplates)
+      .where(eq(customFieldTemplates.userId, userId))
+      .orderBy(desc(customFieldTemplates.createdAt));
+  }
+
+  async getCustomFieldTemplate(id: string): Promise<CustomFieldTemplate | undefined> {
+    const [template] = await db.select().from(customFieldTemplates).where(eq(customFieldTemplates.id, id));
+    return template || undefined;
+  }
+
+  async createCustomFieldTemplate(insertTemplate: InsertCustomFieldTemplate): Promise<CustomFieldTemplate> {
+    const [template] = await db.insert(customFieldTemplates).values(insertTemplate).returning();
+    return template;
+  }
+
+  async updateCustomFieldTemplate(id: string, updateData: Partial<InsertCustomFieldTemplate>): Promise<CustomFieldTemplate | undefined> {
+    const [template] = await db.update(customFieldTemplates)
+      .set(updateData)
+      .where(eq(customFieldTemplates.id, id))
+      .returning();
+    return template || undefined;
+  }
+
+  async deleteCustomFieldTemplate(id: string): Promise<void> {
+    await db.delete(customFieldTemplates).where(eq(customFieldTemplates.id, id));
   }
 }
 

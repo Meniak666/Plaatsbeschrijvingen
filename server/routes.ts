@@ -3858,6 +3858,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const surveyData = {
         ...req.body,
         conductedBy: user?.name || user?.email || "Unknown User",
+        date: new Date(),
       };
       const validated = insertLocationSurveySchema.parse(surveyData);
       const survey = await storage.createLocationSurvey(validated);

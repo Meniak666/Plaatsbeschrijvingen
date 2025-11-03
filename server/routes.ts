@@ -3857,7 +3857,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = req.user as any;
       const surveyData = {
         ...req.body,
-        conductedBy: user?.name || user?.email || "Unknown User",
+        conductedBy: user?.id, // Use user ID instead of name
         date: new Date(),
       };
       const validated = insertLocationSurveySchema.parse(surveyData);

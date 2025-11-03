@@ -25,9 +25,11 @@ export default function LocationSurveysPage() {
   const [, setLocation] = useLocation();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-  const { data: surveys = [], isLoading } = useQuery<LocationSurvey[]>({
+  const { data: surveysResponse, isLoading } = useQuery<{ data: LocationSurvey[], total: number, page: number, totalPages: number }>({
     queryKey: ["/api/location-surveys"],
   });
+  
+  const surveys = surveysResponse?.data || [];
 
   const { data: templates = [] } = useQuery<LocationTemplate[]>({
     queryKey: ["/api/location-templates"],

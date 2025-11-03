@@ -2374,19 +2374,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         
         // Compress the uploaded photo
-        const filePath = req.file.path;
-        const compressionResult = await compressImage(filePath, {
+        const compressionResult = await compressImage(req.file.path, {
           width: 800,
           height: 600,
           quality: 70,
           format: "jpeg",
         });
         
-        // Extract filename from compressed path
-        const compressedFilename = path.basename(compressionResult.path);
-        
-        // Return the compressed photo URL
-        const photoUrl = `/uploads/${compressedFilename}`;
+        // Return the compressed photo URL using the compressed filename
+        const photoUrl = `/uploads/${compressionResult.filename}`;
         res.status(200).json({ 
           photoUrl,
           compressionInfo: {
@@ -4051,13 +4047,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const existingPhotos = await storage.getLocationSurveyPhotos(surveyItemId);
       let startOrder = existingPhotos.length;
 
-      // Create photo records for all uploaded files
+      // Store files array for type safety
+      const files = req.files as Express.Multer.File[];
+
+      // Compress photos with individual error handling
+      const compressionResults = await Promise.all(
+        files.map(async (file) => {
+          try {
+            return {
+              success: true,
+              result: await compressImage(file.path, {
+                width: 800,
+                height: 600,
+                quality: 70,
+                format: "jpeg",
+              }),
+              originalFile: file,
+              error: null,
+            };
+          } catch (error) {
+            console.error(`Failed to compress ${file.originalname}:`, error);
+            return {
+              success: false,
+              result: null,
+              originalFile: file,
+              error: error instanceof Error ? error.message : "Compression failed",
+            };
+          }
+        })
+      );
+
+      // Filter out failed compressions
+      const successfulCompressions = compressionResults.filter(r => r.success && r.result);
+      const failedCompressions = compressionResults.filter(r => !r.success);
+
+      if (successfulCompressions.length === 0) {
+        return res.status(500).json({ 
+          error: "All photos failed to compress",
+          failures: failedCompressions.map(f => ({
+            filename: f.originalFile.originalname,
+            error: f.error
+          }))
+        });
+      }
+
+      // Create photo records for all successfully compressed files
       const photos = await Promise.all(
-        req.files.map(async (file, index) => {
+        successfulCompressions.map(async ({ result, originalFile }, index) => {
           const photoData = {
             surveyItemId,
-            url: `/uploads/${file.filename}`,
-            filename: file.originalname,
+            url: `/uploads/${result!.filename}`,
+            filename: originalFile.originalname,
             caption: null,
             order: startOrder + index,
           };
@@ -4067,10 +4107,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       );
 
+      // Calculate total compression stats
+      const totalOriginalSize = successfulCompressions.reduce((sum, r) => sum + r.result!.originalSize, 0);
+      const totalCompressedSize = successfulCompressions.reduce((sum, r) => sum + r.result!.compressedSize, 0);
+      const compressionRatio = totalOriginalSize > 0 
+        ? ((1 - totalCompressedSize / totalOriginalSize) * 100).toFixed(1)
+        : "0";
+
       res.status(201).json({ 
         success: true, 
         count: photos.length,
-        photos 
+        photos,
+        compressionInfo: {
+          totalOriginalSize,
+          totalCompressedSize,
+          compressionRatio: `${compressionRatio}%`,
+          avgSizePerPhoto: photos.length > 0 ? Math.round(totalCompressedSize / photos.length) : 0,
+        },
+        ...(failedCompressions.length > 0 && {
+          warnings: {
+            failedCount: failedCompressions.length,
+            failures: failedCompressions.map(f => ({
+              filename: f.originalFile.originalname,
+              error: f.error
+            }))
+          }
+        })
       });
     } catch (error) {
       if (error instanceof z.ZodError) {

@@ -64,6 +64,22 @@ export const contactsRelations = relations(contacts, ({ one, many }) => ({
   surveyParties: many(surveyParties),
 }));
 
+// AI Domains table (for configuring AI inspection profiles)
+export const aiDomains = pgTable("ai_domains", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  systemPrompt: text("system_prompt").notNull(),
+  categories: jsonb("categories").notNull(), // Array of category strings
+  analysisGuidelines: text("analysis_guidelines"),
+  active: boolean("active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const aiDomainsRelations = relations(aiDomains, ({ many }) => ({
+  projects: many(projects),
+  feedback: many(aiFeedback),
+}));
+
 // Projects table
 export const projects = pgTable("projects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -76,6 +92,7 @@ export const projects = pgTable("projects", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  aiDomainId: varchar("ai_domain_id").references(() => aiDomains.id, { onDelete: "set null" }),
   scheduleType: text("schedule_type").default("none"),
   scheduleCount: integer("schedule_count"),
   vgpEnabled: boolean("vgp_enabled").default(false),
@@ -85,6 +102,7 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   clientIdIdx: index("projects_client_id_idx").on(table.clientId),
+  aiDomainIdIdx: index("projects_ai_domain_id_idx").on(table.aiDomainId),
   startDateIdx: index("projects_start_date_idx").on(table.startDate),
   endDateIdx: index("projects_end_date_idx").on(table.endDate),
 }));
@@ -93,6 +111,10 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
   client: one(clients, {
     fields: [projects.clientId],
     references: [clients.id],
+  }),
+  aiDomain: one(aiDomains, {
+    fields: [projects.aiDomainId],
+    references: [aiDomains.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -504,6 +526,8 @@ export const reportTemplates = pgTable("report_templates", {
   defaultLocale: text("default_locale").default("en").notNull(),
   thumbnailUrl: text("thumbnail_url"),
   allowedVariables: jsonb("allowed_variables"), // Array of allowed variable keys
+  headerConfig: jsonb("header_config"), // Repeating header configuration { enabled, logo, companyInfo, customText }
+  footerConfig: jsonb("footer_config"), // Repeating footer configuration { enabled, text, showPageNumbers }
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -791,6 +815,28 @@ export const locationSurveyPhotosRelations = relations(locationSurveyPhotos, ({ 
   surveyItem: one(locationSurveyItems, {
     fields: [locationSurveyPhotos.surveyItemId],
     references: [locationSurveyItems.id],
+  }),
+}));
+
+// AI Feedback table (for tracking AI prediction accuracy and user corrections)
+export const aiFeedback = pgTable("ai_feedback", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  surveyId: varchar("survey_id"),
+  subsectionId: varchar("subsection_id"),
+  templateId: varchar("template_id"),
+  photoUrl: text("photo_url").notNull(),
+  aiPrediction: jsonb("ai_prediction").notNull(), // Original AI prediction data
+  userCorrection: text("user_correction").array(), // User's corrected categories/findings
+  feedbackType: text("feedback_type").notNull(), // 'confirmed', 'corrected', 'rejected'
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
+  user: one(users, {
+    fields: [aiFeedback.userId],
+    references: [users.id],
   }),
 }));
 

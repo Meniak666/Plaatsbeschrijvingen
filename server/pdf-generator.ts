@@ -78,7 +78,7 @@ function generateReportHTML(report: GeneratedReport): string {
         return `<div class="block-logo placeholder">Logo</div>`;
       
       case 'text':
-        return `<div class="block-text" style="text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px;">
+        return `<div class="block-text" style="text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap;">
           ${content.text || ''}
         </div>`;
       
@@ -129,7 +129,7 @@ function generateReportHTML(report: GeneratedReport): string {
           }
           
           return `<div class="block-site-image" style="text-align: center; margin: 1rem 0;">
-            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; width: 100%; height: auto;" />
+            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; height: auto; border-radius: 8px;" />
             ${showCaption && caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${caption}</p>` : ''}
           </div>`;
         }
@@ -179,8 +179,10 @@ function generateReportHTML(report: GeneratedReport): string {
         const defaultTitle = surveyLanguage === 'nl' ? 'Contacten' : 'Contacts';
         
         return `<div class="block-contacts">
+          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;" />
           ${content.title ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${content.title}</h3>` : `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${defaultTitle}</h3>`}
           ${contactsHTML}
+          <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;" />
         </div>`;
       
       case 'reportData':
@@ -244,9 +246,12 @@ function generateReportHTML(report: GeneratedReport): string {
             
             // Render findings grouped by category
             Object.keys(findingsByCategory).forEach((category) => {
+              // Wrap category and its findings in a section
+              html += `<div class="category-section">`;
+              
               // Category header - bold, centered, underlined
               html += `
-                <div style="text-align: center; margin: 2rem 0 1rem 0;">
+                <div class="category-header" style="text-align: center; margin: 2rem 0 1rem 0;">
                   <h2 style="font-size: 18px; font-weight: bold; text-decoration: underline; margin: 0;">
                     ${category}
                   </h2>
@@ -260,7 +265,7 @@ function generateReportHTML(report: GeneratedReport): string {
                 const borderColor = isPositive ? '#86efac' : '#fca5a5';
                 
                 html += `
-                  <div style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
+                  <div class="finding-block" style="display: flex; gap: 1rem; padding: 1rem; margin-bottom: 1rem; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 4px;">
                     <div style="flex: 1;">
                       <p style="font-size: 12px; line-height: 1.6; margin: 0 0 0.5rem 0;">
                         ${finding.description || ''}
@@ -279,6 +284,8 @@ function generateReportHTML(report: GeneratedReport): string {
                   </div>
                 `;
               });
+              
+              html += `</div>`; // Close category-section
             });
             
             html += '</div>';
@@ -494,6 +501,30 @@ function generateReportHTML(report: GeneratedReport): string {
       .page {
         margin: 0;
         padding: 15mm;
+      }
+      
+      /* Prevent page breaks after headings */
+      h1, h2, h3, h4, h5, h6 {
+        page-break-after: avoid;
+        break-after: avoid-page;
+      }
+      
+      /* Prevent page breaks after category headers */
+      .category-header {
+        page-break-after: avoid;
+        break-after: avoid-page;
+      }
+      
+      /* Keep individual finding blocks together */
+      .finding-block {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      
+      /* Prevent page breaks inside content blocks */
+      .block-report-data > div {
+        page-break-inside: avoid;
+        break-inside: avoid;
       }
     }
     

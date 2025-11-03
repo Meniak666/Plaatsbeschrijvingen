@@ -777,9 +777,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { data: projects, total, totalPages } = await storage.getProjects(page, limit);
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
+      const aiDomains = await storage.getAiDomains();
       
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const templateMap = new Map(templates.map(t => [t.id, t]));
+      const aiDomainMap = new Map(aiDomains.map(d => [d.id, d]));
       
       const projectsWithRelations = projects.map(project => {
         const client = project.clientId ? clientMap.get(project.clientId) : undefined;
@@ -787,6 +789,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ...project,
           client,
           template: client?.templateId ? templateMap.get(client.templateId) : undefined,
+          aiDomain: project.aiDomainId ? aiDomainMap.get(project.aiDomainId) : undefined,
         };
       });
       
@@ -799,6 +802,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch projects" });
+    }
+  });
+
+  // Get all projects without pagination (for mapping/lookup purposes)
+  app.get("/api/projects/all", async (req, res) => {
+    try {
+      const { data: projects } = await storage.getProjects(1, 10000);
+      const clients = await storage.getClients();
+      const templates = await storage.getTemplates();
+      const aiDomains = await storage.getAiDomains();
+      
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      const templateMap = new Map(templates.map(t => [t.id, t]));
+      const aiDomainMap = new Map(aiDomains.map(d => [d.id, d]));
+      
+      const projectsWithRelations = projects.map(project => {
+        const client = project.clientId ? clientMap.get(project.clientId) : undefined;
+        return {
+          ...project,
+          client,
+          template: client?.templateId ? templateMap.get(client.templateId) : undefined,
+          aiDomain: project.aiDomainId ? aiDomainMap.get(project.aiDomainId) : undefined,
+        };
+      });
+      
+      res.json(projectsWithRelations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch all projects" });
     }
   });
 
@@ -1613,7 +1644,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Vision Analysis for Safety Photos
   app.post("/api/ai/analyze-photo", async (req, res) => {
     try {
-      const { imageBase64, subsectionName, language } = req.body;
+      const { imageBase64, subsectionName, language, aiDomainId } = req.body;
       
       if (!imageBase64) {
         return res.status(400).json({ error: "Image data is required" });
@@ -1621,14 +1652,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const aiLanguage = (language === 'fr' || language === 'nl') ? language : 'nl';
       
-      console.log("[AI VISION] Analyzing photo", subsectionName ? `for ${subsectionName}` : "", `(language: ${aiLanguage})`);
+      console.log("[AI VISION] Analyzing photo", subsectionName ? `for ${subsectionName}` : "", `(language: ${aiLanguage}, domain: ${aiDomainId || 'default'})`);
       
-      const result = await analyzeSafetyPhoto(imageBase64, subsectionName, aiLanguage);
+      const result = await analyzeSafetyPhoto(imageBase64, subsectionName, aiLanguage, aiDomainId);
       
       console.log("[AI VISION] Analysis complete:", {
         hasViolations: result.hasViolations,
         violationCount: result.violations.length,
-        language: aiLanguage
+        language: aiLanguage,
+        aiDomainId: aiDomainId || 'default'
       });
       
       res.json(result);
@@ -1698,7 +1730,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       selectedIndices: z.array(z.number()),
       customViolations: z.array(z.string()),
     })).optional(),
-    selectedContactIds: z.array(z.string()).optional(),
+    selectedContactIds: z.array(z.string()).optional(), // Backward compatibility
+    contactsPresent: z.array(z.object({ contactId: z.string(), wasPresent: z.boolean() })).optional(),
     notes: z.string().optional(),
   });
 
@@ -1769,6 +1802,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sitePhotoUrls: surveyData.sitePhotoUrls,
         findings: surveyData.findings,
         selectedContactIds: surveyData.selectedContactIds || null,
+        contactsPresent: surveyData.contactsPresent || null,
         notes: surveyData.notes || null,
         status: 'completed',
       });
@@ -2357,6 +2391,89 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Domains - Specialized AI configurations for different inspection types
+  app.get("/api/ai-domains", async (_req, res) => {
+    try {
+      const domains = await storage.getAiDomains();
+      res.json(domains);
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to fetch AI domains:", error);
+      res.status(500).json({ error: "Failed to fetch AI domains" });
+    }
+  });
+
+  app.get("/api/ai-domains/:id", async (req, res) => {
+    try {
+      const domain = await storage.getAiDomain(req.params.id);
+      if (!domain) {
+        return res.status(404).json({ error: "AI domain not found" });
+      }
+      res.json(domain);
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to fetch AI domain:", error);
+      res.status(500).json({ error: "Failed to fetch AI domain" });
+    }
+  });
+
+  app.post("/api/ai-domains", async (req, res) => {
+    try {
+      const { insertAiDomainSchema } = await import("@shared/schema");
+      const data = insertAiDomainSchema.parse(req.body);
+      const domain = await storage.createAiDomain(data);
+      
+      console.log("[AI DOMAINS] Created domain:", {
+        id: domain.id,
+        name: domain.name,
+        active: domain.active
+      });
+      
+      res.status(201).json(domain);
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to create AI domain:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create AI domain" });
+    }
+  });
+
+  app.patch("/api/ai-domains/:id", async (req, res) => {
+    try {
+      const { insertAiDomainSchema } = await import("@shared/schema");
+      const data = insertAiDomainSchema.partial().parse(req.body);
+      const domain = await storage.updateAiDomain(req.params.id, data);
+      
+      if (!domain) {
+        return res.status(404).json({ error: "AI domain not found" });
+      }
+      
+      console.log("[AI DOMAINS] Updated domain:", {
+        id: domain.id,
+        name: domain.name,
+        active: domain.active
+      });
+      
+      res.json(domain);
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to update AI domain:", error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update AI domain" });
+    }
+  });
+
+  app.delete("/api/ai-domains/:id", async (req, res) => {
+    try {
+      await storage.deleteAiDomain(req.params.id);
+      console.log("[AI DOMAINS] Deleted domain:", req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("[AI DOMAINS] Failed to delete AI domain:", error);
+      res.status(500).json({ error: "Failed to delete AI domain" });
+    }
+  });
+
   // Document Templates (for emails, PDFs, client-facing documents)
   app.get("/api/document-templates", async (_req, res) => {
     try {
@@ -2578,16 +2695,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
         surveysByProject.get(projectId)!.push(survey);
       });
       
-      // For each project, keep only the earliest scheduled survey
+      // For each project, keep the earliest scheduled survey + any VGP/PID surveys
       const filteredProjectSurveys: typeof surveys = [];
-      surveysByProject.forEach((projectSurveys) => {
+      surveysByProject.forEach((projectSurveys, projectId) => {
         // Sort by scheduled date (earliest first)
         const sortedSurveys = projectSurveys.sort((a, b) => 
           new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime()
         );
-        // Only keep the first (earliest) survey
+        
+        // Always include the earliest survey
         if (sortedSurveys.length > 0) {
           filteredProjectSurveys.push(sortedSurveys[0]);
+        }
+        
+        // Also include VGP/PID surveys even if they're not the earliest
+        const project = projectMap.get(projectId);
+        if (project) {
+          sortedSurveys.forEach(survey => {
+            // Check if this is a VGP survey
+            if (project.vgpEnabled && project.vgpDate) {
+              const surveyDate = new Date(survey.scheduledDate).toDateString();
+              const vgpDate = new Date(project.vgpDate).toDateString();
+              if (surveyDate === vgpDate && !filteredProjectSurveys.includes(survey)) {
+                filteredProjectSurveys.push(survey);
+              }
+            }
+            // Check if this is a PID survey
+            if (project.pidDate) {
+              const surveyDate = new Date(survey.scheduledDate).toDateString();
+              const pidDate = new Date(project.pidDate).toDateString();
+              if (surveyDate === pidDate && !filteredProjectSurveys.includes(survey)) {
+                filteredProjectSurveys.push(survey);
+              }
+            }
+          });
         }
       });
       
@@ -2759,6 +2900,143 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error pushing survey to next week:", error);
       res.status(500).json({ error: "Failed to push survey to next week" });
+    }
+  });
+
+  // Reschedule survey to custom date and shift all related scheduled surveys
+  app.post("/api/scheduled-surveys/:id/reschedule", async (req, res) => {
+    try {
+      const { newDate } = req.body;
+      
+      if (!newDate) {
+        return res.status(400).json({ error: "newDate is required" });
+      }
+      
+      const surveys = await storage.getScheduledSurveys();
+      const targetSurvey = surveys.find(s => s.id === req.params.id);
+      
+      if (!targetSurvey) {
+        return res.status(404).json({ error: "Scheduled survey not found" });
+      }
+      
+      if (!targetSurvey.projectId) {
+        return res.status(400).json({ error: "Survey must be associated with a project" });
+      }
+      
+      // Calculate the time difference between current and new date
+      const currentDate = new Date(targetSurvey.scheduledDate);
+      const targetDate = new Date(newDate);
+      const timeDiff = targetDate.getTime() - currentDate.getTime();
+      
+      // Get all surveys for the same PROJECT that are scheduled on or after the target survey
+      // (only shift future cadence, not historical completed surveys)
+      const projectSurveys = surveys.filter(s => 
+        s.projectId === targetSurvey.projectId && 
+        new Date(s.scheduledDate).getTime() >= currentDate.getTime()
+      );
+      
+      // Sort by scheduled date
+      projectSurveys.sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+      
+      // Update all future surveys - push them forward by the calculated time difference
+      const updatedSurveys = await Promise.all(
+        projectSurveys.map(survey => {
+          const surveyDate = new Date(survey.scheduledDate);
+          const newSurveyDate = new Date(surveyDate.getTime() + timeDiff);
+          
+          // Reset surveyStatus to null for the target survey so it can be handled fresh
+          const updates: any = { scheduledDate: newSurveyDate };
+          if (survey.id === req.params.id) {
+            updates.surveyStatus = null;
+          }
+          
+          return storage.updateScheduledSurvey(survey.id, updates);
+        })
+      );
+      
+      // Update the project's schedule dates by the same time difference
+      const project = await storage.getProject(targetSurvey.projectId);
+      
+      if (project && (project.startDate || project.endDate)) {
+        const updates: any = {};
+        
+        if (project.startDate) {
+          const newStartDate = new Date(project.startDate.getTime() + timeDiff);
+          updates.startDate = newStartDate;
+        }
+        
+        if (project.endDate) {
+          const newEndDate = new Date(project.endDate.getTime() + timeDiff);
+          updates.endDate = newEndDate;
+        }
+        
+        await storage.updateProject(targetSurvey.projectId, updates);
+      }
+      
+      res.json(updatedSurveys);
+    } catch (error) {
+      console.error("Error rescheduling survey:", error);
+      res.status(500).json({ error: "Failed to reschedule survey" });
+    }
+  });
+
+  // End project - remove future surveys and create PID survey
+  app.post("/api/projects/:id/end-project", async (req, res) => {
+    try {
+      const projectId = req.params.id;
+      const project = await storage.getProject(projectId);
+      
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      
+      // Get the client to access the template
+      const client = await storage.getClient(project.clientId);
+      if (!client || !client.templateId) {
+        return res.status(400).json({ error: "Project client must have a template assigned" });
+      }
+      
+      // Get all scheduled surveys for this project
+      const allSurveys = await storage.getScheduledSurveys();
+      const projectSurveys = allSurveys.filter(s => s.projectId === projectId);
+      
+      // Find surveys that are in the future and not completed
+      const now = new Date();
+      const futureSurveys = projectSurveys.filter(s => {
+        const surveyDate = new Date(s.scheduledDate);
+        return surveyDate > now && s.status !== "completed";
+      });
+      
+      // Delete future surveys
+      await Promise.all(
+        futureSurveys.map(survey => storage.deleteScheduledSurvey(survey.id))
+      );
+      
+      // Create PID survey scheduled for today
+      const pidDate = new Date();
+      pidDate.setHours(0, 0, 0, 0); // Set to start of day
+      
+      const pidSurvey = await storage.createScheduledSurvey({
+        templateId: client.templateId,
+        clientId: project.clientId,
+        projectId: projectId,
+        scheduledDate: pidDate,
+        status: "pending",
+      });
+      
+      // Update project with pidDate
+      await storage.updateProject(projectId, {
+        pidDate: pidDate,
+      });
+      
+      res.json({
+        message: "Project ended successfully",
+        deletedSurveys: futureSurveys.length,
+        pidSurvey,
+      });
+    } catch (error) {
+      console.error("Error ending project:", error);
+      res.status(500).json({ error: "Failed to end project" });
     }
   });
 

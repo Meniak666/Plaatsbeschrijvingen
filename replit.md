@@ -32,6 +32,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Schedule Management:** Dual-view (List/Map) system for unassigned surveys with filtering, bulk assignment, and route planning.
 - **User-Specific Agenda Management:** Individual user agenda pages for assigned surveys with drag-and-drop reordering.
 - **Mobile PWA with AI Vision:** A Progressive Web App for field workers with a camera-first workflow, offline support, and AI analysis (OpenAI Vision API) for safety violation detection. Includes draft restoration, background sync, and an AI feedback system. Supports "No Activity on Site" toggle with multi-language reporting.
+- **AI Domains:** Configurable AI inspection profiles that specialize safety analysis for different inspection types. Each domain contains a custom system prompt, category list, and analysis guidelines. Domains are selectable at the project level to ensure consistent, specialized AI analysis across all surveys for that project. Includes three default domains: General Construction Safety, Asbestos Inspection, and Location Description. Management UI provides full CRUD operations for creating and customizing AI domains.
 
 **Feature Specifications:**
 - **Authentication:** Secure login/logout, password reset via email, new user password setup via email, session management, route protection.
@@ -47,7 +48,7 @@ SafetyPro is a Linear/Productivity Tool with a professional blue primary theme, 
 - **Dashboard:** Real-time statistics and analytics.
 
 **System Design Choices:**
-- **Database Schema:** Designed for clients, projects, contacts, survey templates, surveys, document templates, documents, upload links, scheduled surveys, users with authentication fields (passwordResetToken, passwordSetupToken, lastLoginAt), and visual report templates.
+- **Database Schema:** Designed for clients, projects (with aiDomainId foreign key), contacts, survey templates, surveys, document templates, documents, upload links, scheduled surveys, users with authentication fields (passwordResetToken, passwordSetupToken, lastLoginAt), visual report templates, and AI domains (aiDomains table for managing inspection-specific AI configurations).
 - **API Endpoints:** Comprehensive RESTful API with authentication middleware protecting all routes except public auth endpoints.
 - **Project Structure:** Clear separation of concerns (`client/`, `server/`, `shared/`).
 - **Development Environment:** Vite (frontend), Express (backend).

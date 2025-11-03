@@ -275,6 +275,7 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
   
   return (
     <div className="space-y-3">
+      <hr className="border-t border-border" />
       <h3 className="font-bold text-lg">{settings.title || 'Contacts'}</h3>
       <div className="space-y-3">
         {contacts.map((contact: any, idx: number) => {
@@ -318,6 +319,7 @@ export function ContactsBlockPreview({ block, reportData }: BlockPreviewProps) {
           }
         })}
       </div>
+      <hr className="border-t border-border" />
     </div>
   );
 }

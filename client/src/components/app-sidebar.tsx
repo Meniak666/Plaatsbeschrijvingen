@@ -76,6 +76,12 @@ const menuItems = [
     testId: "documents",
   },
   {
+    titleKey: "nav.aiDomains",
+    url: "/ai-domains",
+    icon: Brain,
+    testId: "ai-domains",
+  },
+  {
     titleKey: "nav.aiTraining",
     url: "/ai-training",
     icon: Brain,
@@ -90,6 +96,12 @@ const menuItems = [
 ];
 
 const templateItems = [
+  {
+    titleKey: "nav.surveyTemplates",
+    url: "/survey-templates",
+    icon: ClipboardList,
+    testId: "survey-templates",
+  },
   {
     titleKey: "nav.emailTemplates",
     url: "/email-templates",

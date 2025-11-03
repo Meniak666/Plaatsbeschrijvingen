@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw } from "lucide-react";
+import { Camera, ImagePlus, Loader2, WifiOff, Wifi, ThumbsUp, ThumbsDown, Plus, X, ChevronRight, ChevronLeft, Check, RefreshCw, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,14 +19,19 @@ import {
   getPhotosForSurveyV2,
   deleteSurveyDraftV2,
   markSurveyAsSyncedV2,
+  markSurveyAsSyncFailedV2,
+  resetSyncErrorV2,
+  getUnsyncedSurveysV2,
   OfflineSurveyV2,
   OfflinePhotoV2
 } from "@/lib/offline-storage";
+import { SyncStatusDialog } from "@/components/SyncStatusDialog";
 
 type Project = {
   id: string;
   name: string;
   clientId: string;
+  aiDomainId?: string | null;
 };
 
 type Contact = {
@@ -87,8 +92,12 @@ export default function ConductSurveyMobileV2() {
   const [isOnline, setIsOnline] = useState(true); // Default to true, test connectivity below
   const [aiLanguage, setAiLanguage] = useState<'nl' | 'fr' | 'both'>('nl');
   const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
+  const [contactsPresent, setContactsPresent] = useState<{contactId: string; wasPresent: boolean}[]>([]);
   const [contactSearchQuery, setContactSearchQuery] = useState("");
   const [pendingOfflineSurveys, setPendingOfflineSurveys] = useState<number>(0);
+  const [syncStatusDialogOpen, setSyncStatusDialogOpen] = useState(false);
+  const [unsyncedSurveys, setUnsyncedSurveys] = useState<OfflineSurveyV2[]>([]);
+  const [isManualSyncing, setIsManualSyncing] = useState(false);
   
   // Helper function to get string from dual-language field
   function getStringValue(value: string | { nl: string; fr: string }, lang: 'nl' | 'fr' = 'nl'): string {
@@ -237,6 +246,34 @@ export default function ConductSurveyMobileV2() {
   });
   
   const contacts = contactsResponse?.data || [];
+  
+  // Initialize/merge contactsPresent when project or contacts change (preserve restored drafts)
+  useEffect(() => {
+    if (!selectedProject) return;
+    
+    if (contacts.length > 0) {
+      const contactIds = contacts.map(c => c.id);
+      const currentPresenceIds = contactsPresent.map(cp => cp.contactId);
+      
+      // Check if IDs match exactly
+      const idsMatch = contactIds.length === currentPresenceIds.length &&
+                      contactIds.every(id => currentPresenceIds.includes(id)) &&
+                      currentPresenceIds.every(id => contactIds.includes(id));
+      
+      if (!idsMatch) {
+        // Merge: preserve existing presence flags and add new contacts as not present
+        const merged = contacts.map(c => {
+          const existing = contactsPresent.find(cp => cp.contactId === c.id);
+          return existing || { contactId: c.id, wasPresent: false };
+        });
+        setContactsPresent(merged);
+      }
+    } else if (contacts.length === 0 && contactsPresent.length > 0) {
+      // Clear contactsPresent if no contacts for this project
+      setContactsPresent([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProject, contacts.map(c => c.id).join(',')]);
 
   // Restore draft on mount
   useEffect(() => {
@@ -255,6 +292,9 @@ export default function ConductSurveyMobileV2() {
         }
         if (draft.selectedContactIds) {
           setSelectedContactIds(draft.selectedContactIds);
+        }
+        if (draft.contactsPresent) {
+          setContactsPresent(draft.contactsPresent);
         }
         
         // Restore overview photos
@@ -365,6 +405,7 @@ export default function ConductSurveyMobileV2() {
           },
           sitePhotoIds: sitePhotos.map(p => p.id),
           selectedContactIds,
+          contactsPresent,
           timestamp: Date.now(),
           synced: false,
         };
@@ -423,7 +464,7 @@ export default function ConductSurveyMobileV2() {
     }, 1000);
     
     return () => clearTimeout(timeoutId);
-  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds]);
+  }, [surveyId, selectedProject, aiLanguage, currentPage, overview, sitePhotos, selectedContactIds, contactsPresent]);
 
   // Auto-select project from URL
   useEffect(() => {
@@ -497,17 +538,14 @@ export default function ConductSurveyMobileV2() {
 
   // Helper function to retry a single offline survey
   async function retrySingleSurvey(surveyId: string) {
-    const { 
-      getSurveyDraftV2,
-      getPhotosForSurveyV2,
-      markSurveyAsSyncedV2,
-      deleteSurveyDraftV2
-    } = await import('@/lib/offline-storage');
+    // Reset any previous error state before retry
+    await resetSyncErrorV2(surveyId);
     
     // Load draft
     const draft = await getSurveyDraftV2(surveyId);
     if (!draft) {
       console.warn('[SYNC] Draft not found:', surveyId);
+      await markSurveyAsSyncFailedV2(surveyId, 'Draft not found');
       return { success: false, error: 'Draft not found' };
     }
     
@@ -519,7 +557,8 @@ export default function ConductSurveyMobileV2() {
     
     if (!globalPhoto || !contractorPhoto) {
       console.warn('[SYNC] Missing overview photos for:', surveyId);
-      return { success: false, error: 'Missing photos' };
+      await markSurveyAsSyncFailedV2(surveyId, 'Missing overview photos');
+      return { success: false, error: 'Missing overview photos' };
     }
     
     try {
@@ -640,6 +679,9 @@ export default function ConductSurveyMobileV2() {
         const errorMessage = errorData.error || `Server responded with ${response.status}`;
         const isValidationError = response.status >= 400 && response.status < 500;
         
+        // Mark the error in the database
+        await markSurveyAsSyncFailedV2(surveyId, errorMessage);
+        
         // For validation errors, mark as needing manual attention (don't retry)
         if (isValidationError) {
           console.warn('[SYNC] Validation error, marking survey for manual review:', surveyId, errorMessage);
@@ -658,6 +700,7 @@ export default function ConductSurveyMobileV2() {
       
     } catch (error: any) {
       console.error('[SYNC] Failed to sync survey:', surveyId, error);
+      await markSurveyAsSyncFailedV2(surveyId, error.message);
       return { success: false, error: error.message };
     }
   }
@@ -832,9 +875,9 @@ export default function ConductSurveyMobileV2() {
         console.log('[UPLOAD] Contractor photo URL:', contractorPhotoUrl);
       }
       
-      // Guard: Require both overview photos
-      if (!globalPhotoUrl || !contractorPhotoUrl) {
-        throw new Error("Failed to upload overview photos");
+      // Guard: Require at least global photo
+      if (!globalPhotoUrl) {
+        throw new Error("Failed to upload global photo");
       }
       
       // Upload site photos
@@ -923,7 +966,7 @@ export default function ConductSurveyMobileV2() {
         sitePhotoUrls,
         findings: findingsData,
         sitePhotosData,
-        selectedContactIds,
+        contactsPresent,
         notes: surveyNotes,
       });
       
@@ -989,35 +1032,40 @@ export default function ConductSurveyMobileV2() {
   async function analyzeOverviewPhotos(
     globalPhoto: PhotoData | null, 
     contractorPhoto: PhotoData | null,
-    streetAddress: string | null
+    streetAddress: string | null,
+    aiDomainId?: string | null
   ) {
-    if (!globalPhoto || !contractorPhoto) return;
+    if (!globalPhoto) return;
     
     setOverview(prev => ({ ...prev, analyzing: true }));
     
     try {
-      // Convert both photos to base64
+      // Convert global photo to base64
       const reader1 = new FileReader();
-      const reader2 = new FileReader();
-      
       const base64Global = await new Promise<string>((resolve, reject) => {
         reader1.onloadend = () => resolve((reader1.result as string).split(",")[1]);
         reader1.onerror = reject;
         reader1.readAsDataURL(globalPhoto.blob);
       });
       
-      const base64Contractor = await new Promise<string>((resolve, reject) => {
-        reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
-        reader2.onerror = reject;
-        reader2.readAsDataURL(contractorPhoto.blob);
-      });
+      // Convert contractor photo to base64 if available
+      let base64Contractor: string | undefined;
+      if (contractorPhoto) {
+        const reader2 = new FileReader();
+        base64Contractor = await new Promise<string>((resolve, reject) => {
+          reader2.onloadend = () => resolve((reader2.result as string).split(",")[1]);
+          reader2.onerror = reject;
+          reader2.readAsDataURL(contractorPhoto.blob);
+        });
+      }
       
-      // Analyze both photos with AI to generate intro text
+      // Analyze photos with AI to generate intro text
       const response = await apiRequest("POST", "/api/ai/analyze-overview", {
         globalImageBase64: base64Global,
         contractorImageBase64: base64Contractor,
         language: aiLanguage === 'both' ? 'nl' : aiLanguage,
         streetAddress: streetAddress || undefined,
+        aiDomainId: aiDomainId || undefined,
       });
       
       const result = await response.json();
@@ -1033,7 +1081,7 @@ export default function ConductSurveyMobileV2() {
     }
   }
 
-  async function analyzeSitePhoto(photo: PhotoData, photoIndex: number) {
+  async function analyzeSitePhoto(photo: PhotoData, photoIndex: number, aiDomainId?: string | null) {
     try {
       // Set analyzing state for this specific photo
       setSitePhotos(prev => prev.map((p, i) => 
@@ -1067,6 +1115,7 @@ export default function ConductSurveyMobileV2() {
         imageBase64: base64,
         subsectionName: `Site Photo ${photoIndex + 1}`,
         language: lang,
+        aiDomainId: aiDomainId || undefined,
       });
       
       const result: AIAnalysisResult = await response.json();
@@ -1406,39 +1455,15 @@ export default function ConductSurveyMobileV2() {
           
           if (cameraTarget === 'global') {
             console.log('[CAMERA] Setting global photo');
-            setOverview(prev => {
-              const newState = { ...prev, globalPhoto: photoData, streetAddress };
-              // Trigger AI analysis if both photos are now available
-              if (newState.globalPhoto && newState.contractorPhoto) {
-                console.log('[CAMERA] Both photos available, analyzing...');
-                // Use setTimeout to avoid blocking state update
-                setTimeout(() => {
-                  analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
-                }, 0);
-              }
-              return newState;
-            });
+            setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
           } else {
             console.log('[CAMERA] Setting contractor photo');
-            setOverview(prev => {
-              const newState = { ...prev, contractorPhoto: photoData, streetAddress };
-              // Trigger AI analysis if both photos are now available
-              if (newState.globalPhoto && newState.contractorPhoto) {
-                console.log('[CAMERA] Both photos available, analyzing...');
-                // Use setTimeout to avoid blocking state update
-                setTimeout(() => {
-                  analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
-                }, 0);
-              }
-              return newState;
-            });
+            setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
           }
         } else if (cameraTarget === 'site') {
           if (sitePhotos.length < 10) {
             const newPhoto = photoData;
             setSitePhotos(prev => [...prev, newPhoto]);
-            // Trigger AI analysis for this site photo
-            analyzeSitePhoto(newPhoto, sitePhotos.length);
           } else {
             toast({
               title: "Maximum Photos Reached",
@@ -1501,27 +1526,9 @@ export default function ConductSurveyMobileV2() {
         }
         
         if (cameraTarget === 'global') {
-          setOverview(prev => {
-            const newState = { ...prev, globalPhoto: photoData, streetAddress };
-            if (newState.globalPhoto && newState.contractorPhoto) {
-              console.log('[GALLERY] Both photos available, analyzing...');
-              setTimeout(() => {
-                analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
-              }, 0);
-            }
-            return newState;
-          });
+          setOverview(prev => ({ ...prev, globalPhoto: photoData, streetAddress }));
         } else {
-          setOverview(prev => {
-            const newState = { ...prev, contractorPhoto: photoData, streetAddress };
-            if (newState.globalPhoto && newState.contractorPhoto) {
-              console.log('[GALLERY] Both photos available, analyzing...');
-              setTimeout(() => {
-                analyzeOverviewPhotos(newState.globalPhoto!, newState.contractorPhoto!, streetAddress);
-              }, 0);
-            }
-            return newState;
-          });
+          setOverview(prev => ({ ...prev, contractorPhoto: photoData, streetAddress }));
         }
       } 
       // For site photos, process multiple files
@@ -1565,17 +1572,7 @@ export default function ConductSurveyMobileV2() {
         const newPhotos = await Promise.all(photoPromises);
         
         // Add all photos at once
-        setSitePhotos(prev => {
-          const updatedPhotos = [...prev, ...newPhotos];
-          
-          // Trigger AI analysis for each new photo
-          newPhotos.forEach((photo, index) => {
-            const photoIndex = prev.length + index;
-            analyzeSitePhoto(photo, photoIndex);
-          });
-          
-          return updatedPhotos;
-        });
+        setSitePhotos(prev => [...prev, ...newPhotos]);
         
         toast({
           title: "Photos Added",
@@ -1594,6 +1591,99 @@ export default function ConductSurveyMobileV2() {
       });
     }
   }
+
+  // Load unsynced surveys for status dialog
+  const loadUnsyncedSurveys = async () => {
+    try {
+      const surveys = await getUnsyncedSurveysV2();
+      setUnsyncedSurveys(surveys);
+      setPendingOfflineSurveys(surveys.length);
+    } catch (error) {
+      console.error('[SYNC STATUS] Failed to load unsynced surveys:', error);
+    }
+  };
+
+  // Manual sync function
+  const handleManualSync = async () => {
+    if (!isOnline) {
+      toast({
+        title: "Offline",
+        description: "Cannot sync while offline. Please connect to the internet.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsManualSyncing(true);
+    try {
+      const surveys = await getUnsyncedSurveysV2();
+      
+      if (surveys.length === 0) {
+        toast({
+          title: "Nothing to Sync",
+          description: "All surveys are already synced.",
+        });
+        return;
+      }
+
+      let successCount = 0;
+      let failedCount = 0;
+
+      for (const survey of surveys) {
+        const result = await retrySingleSurvey(survey.id);
+        if (result.success) {
+          successCount++;
+        } else {
+          failedCount++;
+        }
+      }
+
+      await loadUnsyncedSurveys();
+
+      if (successCount > 0) {
+        toast({
+          title: "Sync Complete",
+          description: `${successCount} survey(s) synced successfully.${failedCount > 0 ? ` ${failedCount} failed.` : ''}`,
+        });
+      } else {
+        toast({
+          title: "Sync Failed",
+          description: `All ${failedCount} survey(s) failed to sync. Check details for more information.`,
+          variant: "destructive",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Sync Error",
+        description: error.message || "Failed to sync surveys",
+        variant: "destructive",
+      });
+    } finally {
+      setIsManualSyncing(false);
+    }
+  };
+
+  // Handle delete survey from dialog
+  const handleDeleteSurvey = async (surveyId: string) => {
+    try {
+      await deleteSurveyDraftV2(surveyId);
+      await loadUnsyncedSurveys();
+    } catch (error: any) {
+      throw new Error(error.message || "Failed to delete survey");
+    }
+  };
+
+  // Handle retry single survey from dialog
+  const handleRetrySurvey = async (surveyId: string) => {
+    if (!isOnline) {
+      throw new Error("Cannot sync while offline");
+    }
+    
+    const result = await retrySingleSurvey(surveyId);
+    if (!result.success) {
+      throw new Error(result.error);
+    }
+  };
 
   // Render project selection
   if (!selectedProject) {
@@ -1646,9 +1736,33 @@ export default function ConductSurveyMobileV2() {
                 <WifiOff className="h-4 w-4 text-destructive" />
               )}
               {pendingOfflineSurveys > 0 && (
-                <Badge variant="destructive" className="h-5 px-1.5 text-xs" data-testid="badge-offline-surveys">
-                  {pendingOfflineSurveys}
-                </Badge>
+                <>
+                  <Badge variant="destructive" className="h-5 px-1.5 text-xs" data-testid="badge-offline-surveys">
+                    {pendingOfflineSurveys}
+                  </Badge>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    onClick={handleManualSync}
+                    disabled={!isOnline || isManualSyncing}
+                    data-testid="button-manual-sync"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${isManualSyncing ? 'animate-spin' : ''}`} />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    onClick={async () => {
+                      await loadUnsyncedSurveys();
+                      setSyncStatusDialogOpen(true);
+                    }}
+                    data-testid="button-sync-status"
+                  >
+                    <Settings className="h-4 w-4" />
+                  </Button>
+                </>
               )}
             </div>
             <Select value={aiLanguage} onValueChange={(val) => setAiLanguage(val as 'nl' | 'fr' | 'both')}>
@@ -1707,7 +1821,20 @@ export default function ConductSurveyMobileV2() {
 
               {/* Contractor Photo */}
               <div>
-                <p className="text-sm font-medium mb-2">Contractor Name Board</p>
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm font-medium">Contractor Name Board (Optional)</p>
+                  {!overview.contractorPhoto && overview.globalPhoto && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={() => setCurrentPage(1)}
+                      data-testid="button-skip-contractor"
+                    >
+                      Skip
+                      <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                  )}
+                </div>
                 {overview.contractorPhoto ? (
                   <div className="space-y-2">
                     <img src={overview.contractorPhoto.url} alt="Contractor" className="w-full rounded-lg" />
@@ -1719,6 +1846,14 @@ export default function ConductSurveyMobileV2() {
                       <Button variant="outline" size="sm" onClick={() => openGallery('contractor')} className="flex-1">
                         <ImagePlus className="h-4 w-4 mr-2" />
                         Choose
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={() => setOverview(prev => ({ ...prev, contractorPhoto: null }))}
+                        data-testid="button-remove-contractor"
+                      >
+                        <X className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
@@ -1735,6 +1870,18 @@ export default function ConductSurveyMobileV2() {
                   </div>
                 )}
               </div>
+              
+              {/* Manual Analyze Button */}
+              {overview.globalPhoto && !overview.analyzing && !overview.aiIntroText && (
+                <Button 
+                  onClick={() => analyzeOverviewPhotos(overview.globalPhoto, overview.contractorPhoto, overview.streetAddress, selectedProjectData?.aiDomainId)}
+                  className="w-full"
+                  data-testid="button-analyze-overview"
+                >
+                  <Loader2 className="h-4 w-4 mr-2" />
+                  Analyze Overview
+                </Button>
+              )}
 
               {/* AI Analyzing Indicator */}
               {overview.analyzing && (
@@ -1813,6 +1960,24 @@ export default function ConductSurveyMobileV2() {
               <CardTitle>Take 10 Photos of the Site</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Analyze All Photos Button */}
+              {sitePhotos.length > 0 && sitePhotos.some(p => !p.aiAnalyzing && p.aiViolations.length === 0) && (
+                <Button 
+                  onClick={() => {
+                    sitePhotos.forEach((photo, index) => {
+                      if (!photo.aiAnalyzing && photo.aiViolations.length === 0) {
+                        analyzeSitePhoto(photo, index, selectedProjectData?.aiDomainId);
+                      }
+                    });
+                  }}
+                  className="w-full"
+                  data-testid="button-analyze-all-photos"
+                >
+                  <Loader2 className="h-4 w-4 mr-2" />
+                  Analyze All Photos
+                </Button>
+              )}
+              
               {/* Add Photo Buttons */}
               {sitePhotos.length < 10 && (
                 <div className="flex gap-2">
@@ -2016,81 +2181,71 @@ export default function ConductSurveyMobileV2() {
           /* PAGE 3: CONTACTS */
           <Card>
             <CardHeader>
-              <CardTitle>Add Contacts to Report</CardTitle>
+              <CardTitle>Mark Contacts Present</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {/* Search Bar */}
-              <div>
-                <Input
-                  placeholder="Search contacts by name, role, or email..."
-                  value={contactSearchQuery}
-                  onChange={(e) => setContactSearchQuery(e.target.value)}
-                  data-testid="input-contact-search"
-                />
-              </div>
-
+              <p className="text-sm text-muted-foreground">
+                Check the boxes for contacts who were present during this survey.
+              </p>
+              
               {/* Contacts List */}
               {contacts.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  <p>No contacts available for this project.</p>
-                  <p className="text-sm mt-2">Contacts can be added from the desktop version.</p>
+                  <p>No contacts available for this project yet.</p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[500px] overflow-y-auto">
-                  {contacts
-                    .filter(contact => {
-                      if (!contactSearchQuery) return true;
-                      const query = contactSearchQuery.toLowerCase();
-                      return (
-                        contact.name.toLowerCase().includes(query) ||
-                        contact.role.toLowerCase().includes(query) ||
-                        contact.email?.toLowerCase().includes(query) ||
-                        contact.phone?.toLowerCase().includes(query)
-                      );
-                    })
-                    .map((contact) => {
-                      const isSelected = selectedContactIds.includes(contact.id);
-                      return (
-                        <div
-                          key={contact.id}
-                          onClick={() => {
-                            setSelectedContactIds(prev =>
-                              isSelected
-                                ? prev.filter(id => id !== contact.id)
-                                : [...prev, contact.id]
-                            );
-                          }}
-                          className="p-3 border rounded-lg cursor-pointer hover-elevate active-elevate-2"
-                          data-testid={`contact-${contact.id}`}
-                        >
-                          <div className="flex items-start gap-3">
-                            <Checkbox
-                              checked={isSelected}
-                              className="mt-1"
-                              data-testid={`checkbox-contact-${contact.id}`}
-                            />
-                            <div className="flex-1">
-                              <p className="font-medium">{contact.name}</p>
-                              <p className="text-sm text-muted-foreground">{contact.role}</p>
-                              {contact.email && (
-                                <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
-                              )}
-                              {contact.phone && (
-                                <p className="text-xs text-muted-foreground">{contact.phone}</p>
-                              )}
-                            </div>
+                <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                  {contacts.map((contact) => {
+                    const contactPresence = contactsPresent.find(cp => cp.contactId === contact.id);
+                    const isPresent = contactPresence?.wasPresent || false;
+                    return (
+                      <div
+                        key={contact.id}
+                        onClick={() => {
+                          setContactsPresent(prev => {
+                            const existing = prev.find(cp => cp.contactId === contact.id);
+                            if (existing) {
+                              return prev.map(cp => 
+                                cp.contactId === contact.id 
+                                  ? { ...cp, wasPresent: !cp.wasPresent }
+                                  : cp
+                              );
+                            } else {
+                              return [...prev, { contactId: contact.id, wasPresent: true }];
+                            }
+                          });
+                        }}
+                        className="p-3 border rounded-lg cursor-pointer hover-elevate active-elevate-2"
+                        data-testid={`contact-${contact.id}`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <Checkbox
+                            checked={isPresent}
+                            className="mt-1"
+                            data-testid={`checkbox-contact-present-${contact.id}`}
+                          />
+                          <div className="flex-1">
+                            <p className="font-medium">{contact.name}</p>
+                            <p className="text-sm text-muted-foreground">{contact.role}</p>
+                            {contact.email && (
+                              <p className="text-xs text-muted-foreground mt-1">{contact.email}</p>
+                            )}
+                            {contact.phone && (
+                              <p className="text-xs text-muted-foreground">{contact.phone}</p>
+                            )}
                           </div>
                         </div>
-                      );
-                    })}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
-              {/* Selected Count */}
-              {selectedContactIds.length > 0 && (
+              {/* Present Count */}
+              {contactsPresent.filter(cp => cp.wasPresent).length > 0 && (
                 <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
                   <p className="text-sm font-medium">
-                    {selectedContactIds.length} contact{selectedContactIds.length !== 1 ? 's' : ''} selected
+                    {contactsPresent.filter(cp => cp.wasPresent).length} contact{contactsPresent.filter(cp => cp.wasPresent).length !== 1 ? 's' : ''} marked as present
                   </p>
                 </div>
               )}
@@ -2310,6 +2465,17 @@ export default function ConductSurveyMobileV2() {
         multiple
         className="hidden"
         onChange={handleFileSelect}
+      />
+
+      {/* Sync Status Dialog */}
+      <SyncStatusDialog
+        open={syncStatusDialogOpen}
+        onOpenChange={setSyncStatusDialogOpen}
+        unsyncedSurveys={unsyncedSurveys}
+        onRefresh={loadUnsyncedSurveys}
+        onRetrySync={handleRetrySurvey}
+        onDeleteSurvey={handleDeleteSurvey}
+        projects={projects}
       />
     </div>
   );

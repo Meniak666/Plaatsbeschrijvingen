@@ -299,9 +299,25 @@ export function transformSurveyV2DataForReport(surveyData: {
     currentYear: new Date().getFullYear().toString(),
   };
   
-  // Add contacts as array (always include, even if empty)
-  data.contacts = (contacts && contacts.length > 0) 
-    ? contacts.map(contact => ({
+  // Add contacts as array - filter by presence if available
+  let filteredContacts = contacts || [];
+  
+  // Filter contacts based on contactsPresent if available (new format)
+  if (survey?.contactsPresent && Array.isArray(survey.contactsPresent)) {
+    const presentContactIds = survey.contactsPresent
+      .filter((cp: any) => cp.wasPresent)
+      .map((cp: any) => cp.contactId);
+    
+    filteredContacts = filteredContacts.filter(c => presentContactIds.includes(c.id));
+  }
+  // Fall back to selectedContactIds for backward compatibility (old format)
+  else if (survey?.selectedContactIds && Array.isArray(survey.selectedContactIds)) {
+    filteredContacts = filteredContacts.filter(c => survey.selectedContactIds.includes(c.id));
+  }
+  // If neither field exists, include all contacts (backward compatibility with very old surveys)
+  
+  data.contacts = filteredContacts.length > 0
+    ? filteredContacts.map(contact => ({
         name: contact.name || '',
         email: contact.email || '',
         phone: contact.phone || '',
@@ -310,11 +326,11 @@ export function transformSurveyV2DataForReport(surveyData: {
     : [];
   
   // Also add first contact as primary contact if exists
-  if (contacts && contacts.length > 0) {
-    data.primaryContactName = contacts[0].name || '';
-    data.primaryContactEmail = contacts[0].email || '';
-    data.primaryContactPhone = contacts[0].phone || '';
-    data.primaryContactRole = contacts[0].role || '';
+  if (filteredContacts.length > 0) {
+    data.primaryContactName = filteredContacts[0].name || '';
+    data.primaryContactEmail = filteredContacts[0].email || '';
+    data.primaryContactPhone = filteredContacts[0].phone || '';
+    data.primaryContactRole = filteredContacts[0].role || '';
   }
   
   // Add findings data

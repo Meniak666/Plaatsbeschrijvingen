@@ -47,7 +47,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate } from "@shared/schema";
+import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate, type AiDomain } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,12 +73,14 @@ type Project = {
   startDate: Date | null;
   endDate: Date | null;
   clientId: string;
+  aiDomainId: string | null;
   scheduleType: string | null;
   scheduleCount: number | null;
   vgpEnabled: boolean | null;
   vgpDate: Date | null;
   createdAt: Date;
   client?: Client;
+  aiDomain?: AiDomain;
   template?: SurveyTemplate;
 };
 
@@ -103,6 +105,10 @@ export default function Projects() {
     queryKey: ["/api/clients"],
   });
 
+  const { data: aiDomains } = useQuery<AiDomain[]>({
+    queryKey: ["/api/ai-domains"],
+  });
+
   const form = useForm<InsertProject>({
     resolver: zodResolver(insertProjectSchema),
     defaultValues: {
@@ -113,6 +119,7 @@ export default function Projects() {
       startDate: undefined,
       endDate: undefined,
       clientId: "",
+      aiDomainId: undefined,
       scheduleType: "none",
       scheduleCount: undefined,
       vgpEnabled: false,
@@ -244,6 +251,7 @@ export default function Projects() {
       startDate: project.startDate ? new Date(project.startDate) : undefined,
       endDate: project.endDate ? new Date(project.endDate) : undefined,
       clientId: project.clientId,
+      aiDomainId: project.aiDomainId || undefined,
       scheduleType: project.scheduleType || "none",
       scheduleCount: project.scheduleCount || undefined,
       vgpEnabled: project.vgpEnabled || false,
@@ -346,6 +354,40 @@ export default function Projects() {
                             ))}
                           </SelectContent>
                         </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="aiDomainId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>AI Domain</FormLabel>
+                        <Select 
+                          onValueChange={(value) => field.onChange(value === "none" ? undefined : value)} 
+                          value={field.value || "none"}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-project-ai-domain">
+                              <SelectValue placeholder="Select AI inspection type (optional)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none" data-testid="option-ai-domain-none">
+                              None (use default)
+                            </SelectItem>
+                            {aiDomains?.filter(d => d.active).map((domain) => (
+                              <SelectItem key={domain.id} value={domain.id} data-testid={`option-ai-domain-${domain.id}`}>
+                                {domain.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Choose an AI inspection type for specialized safety analysis
+                        </p>
                         <FormMessage />
                       </FormItem>
                     )}

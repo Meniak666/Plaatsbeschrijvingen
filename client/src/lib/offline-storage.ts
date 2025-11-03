@@ -36,10 +36,25 @@ interface SafetyProDB extends DBSchema {
         globalPhotoId: string | null;
         contractorPhotoId: string | null;
         aiIntroText: { nl: string; fr: string } | null;
+        noActivity?: boolean;
       };
       sitePhotoIds: string[];
+      selectedContactIds?: string[];
+      contactsPresent?: {contactId: string; wasPresent: boolean}[];
       timestamp: number;
       synced: boolean;
+      syncError?: string | null;
+      lastSyncAttempt?: number | null;
+      syncAttempts?: number;
+      surveyMode?: 'pure-ai' | 'ai-template' | 'manual-template';
+      templateId?: string;
+      templateMappings?: Array<{
+        violationId: string;
+        photoId: string;
+        originalIdx: number;
+        textId: string;
+        violationText: string;
+      }>;
     };
   };
   photos: {
@@ -70,13 +85,23 @@ interface SafetyProDB extends DBSchema {
       timestamp: number;
     };
   };
+  templates: {
+    key: string;
+    value: {
+      templateId: string;
+      template: any;
+      subjects: any[];
+      timestamp: number;
+      expiresAt: number;
+    };
+  };
 }
 
 let dbPromise: Promise<IDBPDatabase<SafetyProDB>> | null = null;
 
 export function getDB() {
   if (!dbPromise) {
-    dbPromise = openDB<SafetyProDB>('safetypro-offline', 3, {
+    dbPromise = openDB<SafetyProDB>('safetypro-offline', 4, {
       upgrade(db, oldVersion) {
         if (!db.objectStoreNames.contains('surveys')) {
           db.createObjectStore('surveys', { keyPath: 'id' });
@@ -91,6 +116,10 @@ export function getDB() {
         }
         if (!db.objectStoreNames.contains('photosV2')) {
           db.createObjectStore('photosV2', { keyPath: 'id' });
+        }
+        // Version 4: Added templates caching for offline access
+        if (!db.objectStoreNames.contains('templates')) {
+          db.createObjectStore('templates', { keyPath: 'templateId' });
         }
       },
     });
@@ -219,6 +248,16 @@ export interface OfflineSurveyV2 {
   syncError?: string | null; // Error message from last sync attempt
   lastSyncAttempt?: number | null; // Timestamp of last sync attempt
   syncAttempts?: number; // Number of sync attempts
+  // AI+Template mode specific data
+  surveyMode?: 'pure-ai' | 'ai-template' | 'manual-template';
+  templateId?: string;
+  templateMappings?: Array<{
+    violationId: string;
+    photoId: string;
+    originalIdx: number;
+    textId: string;
+    violationText: string;
+  }>;
 }
 
 export interface OfflinePhotoV2 {
@@ -342,5 +381,57 @@ export async function resetSyncErrorV2(id: string): Promise<void> {
     };
     await db.put('surveysV2', updatedSurvey);
     console.log('[OFFLINE V2] Reset sync error for survey:', id);
+  }
+}
+
+// ===== Template Caching Functions =====
+
+export interface CachedTemplate {
+  templateId: string;
+  template: any;
+  subjects: any[];
+  timestamp: number;
+  expiresAt: number;
+}
+
+export async function cacheTemplate(templateData: { template: any; subjects: any[] }): Promise<void> {
+  const db = await getDB();
+  const cached: CachedTemplate = {
+    templateId: templateData.template.id,
+    template: templateData.template,
+    subjects: templateData.subjects,
+    timestamp: Date.now(),
+    expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000), // 7 days
+  };
+  await db.put('templates', cached);
+  console.log('[OFFLINE] Cached template:', cached.templateId);
+}
+
+export async function getCachedTemplate(templateId: string): Promise<CachedTemplate | undefined> {
+  const db = await getDB();
+  const cached = await db.get('templates', templateId);
+  
+  if (cached && cached.expiresAt > Date.now()) {
+    console.log('[OFFLINE] Retrieved cached template:', templateId);
+    return cached;
+  } else if (cached) {
+    // Template expired, delete it
+    await db.delete('templates', templateId);
+    console.log('[OFFLINE] Expired template deleted:', templateId);
+  }
+  
+  return undefined;
+}
+
+export async function clearExpiredTemplates(): Promise<void> {
+  const db = await getDB();
+  const allTemplates = await db.getAll('templates');
+  const now = Date.now();
+  
+  for (const template of allTemplates) {
+    if (template.expiresAt <= now) {
+      await db.delete('templates', template.templateId);
+      console.log('[OFFLINE] Cleared expired template:', template.templateId);
+    }
   }
 }

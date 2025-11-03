@@ -231,8 +231,9 @@ export function transformSurveyV2DataForReport(surveyData: {
   client?: any;
   project?: any;
   contacts?: any[];
+  templateData?: any;
 }): Record<string, any> {
-  const { survey, client, project, contacts } = surveyData;
+  const { survey, client, project, contacts, templateData } = surveyData;
   
   // Helper to get language-specific text
   const getTextValue = (text: any, lang: 'nl' | 'fr' = 'nl') => {
@@ -316,13 +317,22 @@ export function transformSurveyV2DataForReport(surveyData: {
   }
   // If neither field exists, include all contacts (backward compatibility with very old surveys)
   
+  // Add wasPresent flag to contacts for PDF display
   data.contacts = filteredContacts.length > 0
-    ? filteredContacts.map(contact => ({
-        name: contact.name || '',
-        email: contact.email || '',
-        phone: contact.phone || '',
-        role: contact.role || '',
-      }))
+    ? filteredContacts.map(contact => {
+        // Check if this contact was marked as present
+        const wasPresent = survey?.contactsPresent?.some((cp: any) => 
+          cp.contactId === contact.id && cp.wasPresent
+        ) || false;
+        
+        return {
+          name: contact.name || '',
+          email: contact.email || '',
+          phone: contact.phone || '',
+          role: contact.role || '',
+          wasPresent,
+        };
+      })
     : [];
   
   // Also add first contact as primary contact if exists
@@ -401,6 +411,124 @@ export function transformSurveyV2DataForReport(surveyData: {
     data.totalViolations = '0';
     data.totalGoodPractices = '0';
     data.findingsData = [];
+  }
+  
+  // Add template data for template-based surveys
+  if (templateData) {
+    const { subjects, responses } = templateData;
+    
+    // Create a map of responses by subsectionId for quick lookup
+    const responseMap = new Map();
+    responses.forEach((response: any) => {
+      responseMap.set(response.subsectionId, response);
+    });
+    
+    // Transform template structure into a format suitable for PDF rendering
+    const templateSurveyData = subjects.map((subject: any) => {
+      return {
+        subjectId: subject.id,
+        subjectName: subject.name,
+        subsections: subject.subsections.map((subsection: any) => {
+          const response = responseMap.get(subsection.id);
+          
+          // Get selected text content with status information
+          const selectedTexts: Array<{ text: string; status: string }> = [];
+          if (response?.selectedTextIds && Array.isArray(response.selectedTextIds)) {
+            response.selectedTextIds.forEach((textId: string) => {
+              const text = subsection.texts.find((t: any) => t.id === textId);
+              if (text) {
+                selectedTexts.push({
+                  text: text.text,
+                  status: text.status || 'neutral'
+                });
+              }
+            });
+          }
+          
+          return {
+            subsectionId: subsection.id,
+            subsectionName: subsection.name,
+            selectedTexts,
+            notes: response?.notes || '',
+            photoUrls: response?.photoUrls || [],
+            customViolations: response?.customViolations || [],
+          };
+        }).filter((sub: any) => {
+          // Only include subsections that have data
+          return sub.selectedTexts.length > 0 || sub.notes || sub.photoUrls.length > 0 || sub.customViolations.length > 0;
+        }),
+      };
+    }).filter((subject: any) => {
+      // Only include subjects that have subsections with data
+      return subject.subsections.length > 0;
+    });
+    
+    data.templateSurveyData = templateSurveyData;
+    data.hasTemplateData = templateSurveyData.length > 0;
+    
+    // Also convert template responses into findings format for compatibility with preview/reports
+    const templateFindings: any[] = [];
+    const templateFindingsData: any[] = [];
+    
+    templateSurveyData.forEach((subject: any) => {
+      subject.subsections.forEach((subsection: any) => {
+        // Add selected texts as findings
+        subsection.selectedTexts.forEach((textObj: { text: string; status: string }) => {
+          templateFindings.push({
+            category: subsection.subsectionName,
+            description: textObj.text,
+            isPositive: false,
+          });
+          
+          templateFindingsData.push({
+            category: subsection.subsectionName,
+            description: textObj.text,
+            solution: survey.aiLanguage === 'nl' 
+              ? 'Neem onmiddellijk corrigerende maatregelen om dit veiligheidsrisico te verhelpen en herhaling te voorkomen.'
+              : 'Prenez immédiatement des mesures correctives pour remédier à ce risque de sécurité et prévenir sa récurrence.',
+            isPositive: false,
+            photoUrl: '',
+          });
+        });
+        
+        // Add custom violations as findings
+        subsection.customViolations.forEach((violation: any) => {
+          const violationText = violation.text || violation.description || '';
+          if (violationText) {
+            templateFindings.push({
+              category: subsection.subsectionName,
+              description: violationText,
+              isPositive: false,
+            });
+            
+            templateFindingsData.push({
+              category: subsection.subsectionName,
+              description: violationText,
+              solution: survey.aiLanguage === 'nl' 
+                ? 'Neem onmiddellijk corrigerende maatregelen om dit veiligheidsrisico te verhelpen en herhaling te voorkomen.'
+                : 'Prenez immédiatement des mesures correctives pour remédier à ce risque de sécurité et prévenir sa récurrence.',
+              isPositive: false,
+              photoUrl: '',
+            });
+          }
+        });
+      });
+    });
+    
+    // If we have template findings and no AI findings, use template findings
+    if (templateFindings.length > 0 && (!data.findings || data.findings.length === 0)) {
+      data.findings = templateFindings;
+      data.totalFindings = templateFindings.length.toString();
+      data.totalViolations = templateFindings.length.toString();
+      data.totalGoodPractices = '0';
+      
+      data.violations = templateFindings.map((f: any, idx: number) => {
+        return `${idx + 1}. ${f.category}: ${f.description}`;
+      }).join('\n');
+      
+      data.goodPractices = '';
+      data.findingsData = templateFindingsData;
+    }
   }
   
   return data;

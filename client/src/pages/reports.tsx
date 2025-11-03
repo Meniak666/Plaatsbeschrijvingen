@@ -244,7 +244,7 @@ export default function Reports() {
                       </CardDescription>
                     </div>
                     <div className="flex items-center gap-4">
-                      {survey.score !== null && (
+                      {survey.score !== null && !isNaN(Number(survey.score)) && (
                         <div className="text-right">
                           <div className="flex items-center gap-2 mb-1">
                             <TrendingUp className="h-4 w-4 text-muted-foreground" />

@@ -1,7 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { db } from "./db";
 import { calculateSurveyScore } from "./scoring";
+import { eq } from "drizzle-orm";
 import { sendUserInvitationEmail, sendSurveyNotificationEmail, sendCustomEmail, sendPasswordResetEmail, sendPasswordSetupEmail } from "./email";
 import { geocodeAddress, searchAddresses } from "./geocoding";
 import { analyzeSafetyPhoto, analyzeOverviewPhotos, transformFindingSentiment } from "./ai-vision";
@@ -35,6 +37,7 @@ import {
   insertReportTemplateBlockSchema,
   insertReportAssetSchema,
   insertAiFeedbackSchema,
+  contacts,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -249,7 +252,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (err) {
           return res.status(500).json({ message: "Login failed" });
         }
-        res.json({ user });
+        
+        // Extend session duration if "Remember Me" is checked
+        const rememberMe = req.body.rememberMe === true;
+        if (rememberMe && req.session.cookie) {
+          // Extend session to 30 days for "Remember Me"
+          req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
+          
+          // Explicitly save the session to persist the maxAge change, then respond
+          req.session.save((saveErr) => {
+            if (saveErr) {
+              console.error("[AUTH] Failed to save session with remember me:", saveErr);
+              return res.status(500).json({ message: "Failed to persist session" });
+            }
+            res.json({ user });
+          });
+        } else {
+          // No remember me, respond immediately
+          res.json({ user });
+        }
       });
     })(req, res, next);
   });
@@ -559,12 +580,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/contacts", async (req, res) => {
     try {
       const data = insertContactSchema.parse(req.body);
+      
+      // Check for duplicate email if email is provided
+      if (data.email) {
+        const existingContacts = await db
+          .select()
+          .from(contacts)
+          .where(eq(contacts.email, data.email))
+          .limit(1);
+        
+        if (existingContacts.length > 0) {
+          return res.status(409).json({ 
+            error: "A contact with this email already exists",
+            contact: existingContacts[0]
+          });
+        }
+      }
+      
       const contact = await storage.createContact(data);
       res.status(201).json(contact);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }
+      console.error("Error creating contact:", error);
       res.status(500).json({ error: "Failed to create contact" });
     }
   });
@@ -839,7 +878,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!project) {
         return res.status(404).json({ error: "Project not found" });
       }
-      res.json(project);
+      
+      // Include client relationship with template info
+      const clients = await storage.getClients();
+      const templates = await storage.getTemplates();
+      const aiDomains = await storage.getAiDomains();
+      
+      const client = project.clientId ? clients.find(c => c.id === project.clientId) : undefined;
+      const template = client?.templateId ? templates.find(t => t.id === client.templateId) : undefined;
+      const aiDomain = project.aiDomainId ? aiDomains.find(d => d.id === project.aiDomainId) : undefined;
+      
+      res.json({
+        ...project,
+        client,
+        template,
+        aiDomain,
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch project" });
     }
@@ -1197,6 +1251,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(template);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch template" });
+    }
+  });
+
+  // Get template with full structure (subjects -> subsections -> texts)
+  app.get("/api/templates/:id/with-structure", async (req, res) => {
+    try {
+      const template = await storage.getTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+
+      const subjects = await storage.getTemplateSubjects(template.id);
+      
+      // For each subject, fetch subsections and texts
+      const subjectsWithData = await Promise.all(
+        subjects.map(async (subject) => {
+          const subsections = await storage.getTemplateSubsections(subject.id);
+          
+          const subsectionsWithData = await Promise.all(
+            subsections.map(async (subsection) => {
+              const texts = await storage.getTemplateTexts(subsection.id);
+              return { ...subsection, texts };
+            })
+          );
+          
+          return { ...subject, subsections: subsectionsWithData };
+        })
+      );
+
+      res.json({
+        template,
+        subjects: subjectsWithData,
+      });
+    } catch (error) {
+      console.error("Error fetching template with structure:", error);
+      res.status(500).json({ error: "Failed to fetch template structure" });
     }
   });
 
@@ -1712,6 +1802,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     projectId: z.string(),
     clientId: z.string().optional(),
     aiLanguage: z.enum(['nl', 'fr', 'both']).default('nl'),
+    surveyMode: z.enum(['ai-only', 'ai-template', 'manual-template']).optional().default('ai-only'),
+    templateId: z.string().optional(),
+    status: z.enum(['in-progress', 'completed']).optional().default('completed'),
     globalPhotoUrl: z.string().optional(),
     contractorPhotoUrl: z.string().optional(),
     aiIntroText: z.object({ nl: z.string(), fr: z.string() }).nullable().optional(),
@@ -1765,7 +1858,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
       
-      if (!client.defaultReportTemplateId) {
+      // Only require report template for completed surveys (not for in-progress template surveys)
+      const requiresReportTemplate = surveyData.status === 'completed' || !surveyData.status;
+      
+      if (requiresReportTemplate && !client.defaultReportTemplateId) {
         return res.status(400).json({ 
           error: "Client does not have a default report template configured",
           clientId: client.id,
@@ -1774,15 +1870,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Verify the client's default report template exists
-      const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId);
-      if (!reportTemplate) {
-        return res.status(400).json({ 
-          error: "Client's default report template no longer exists",
-          clientId: client.id,
-          templateId: client.defaultReportTemplateId,
-          hint: "Please assign a valid report template to this client"
-        });
+      // Verify the client's default report template exists (only if required)
+      if (requiresReportTemplate) {
+        const reportTemplate = await storage.getReportTemplate(client.defaultReportTemplateId!);
+        if (!reportTemplate) {
+          return res.status(400).json({ 
+            error: "Client's default report template no longer exists",
+            clientId: client.id,
+            templateId: client.defaultReportTemplateId,
+            hint: "Please assign a valid report template to this client"
+          });
+        }
       }
       
       // Get current user or default
@@ -1795,6 +1893,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         conductedBy,
         date: new Date(),
         aiLanguage: surveyData.aiLanguage,
+        surveyMode: surveyData.surveyMode || 'ai-only',
+        templateId: surveyData.templateId || null,
         globalPhotoUrl: surveyData.globalPhotoUrl || null,
         contractorPhotoUrl: surveyData.contractorPhotoUrl || null,
         aiIntroText: surveyData.aiIntroText || null,
@@ -1804,7 +1904,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         selectedContactIds: surveyData.selectedContactIds || null,
         contactsPresent: surveyData.contactsPresent || null,
         notes: surveyData.notes || null,
-        status: 'completed',
+        status: surveyData.status || 'completed',
       });
       
       console.log("[SURVEYS V2] Created survey:", survey.id);
@@ -2015,6 +2115,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get single V2 Survey by ID
+  app.get("/api/surveys-v2/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const survey = await storage.getSurveyV2(id);
+      
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      res.json(survey);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to get survey:", error);
+      res.status(500).json({ error: "Failed to retrieve survey" });
+    }
+  });
+
+  // Update V2 Survey (e.g., status, reportTemplateId)
+  app.patch("/api/surveys-v2/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updateData = req.body;
+
+      // Verify survey exists
+      const existingSurvey = await storage.getSurveyV2(id);
+      if (!existingSurvey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+
+      // Update survey
+      const updatedSurvey = await storage.updateSurveyV2(id, updateData);
+      
+      if (!updatedSurvey) {
+        return res.status(500).json({ error: "Failed to update survey" });
+      }
+
+      console.log(`[SURVEYS V2] Updated survey ${id}:`, updateData);
+      res.json(updatedSurvey);
+    } catch (error) {
+      console.error("[SURVEYS V2] Failed to update survey:", error);
+      res.status(500).json({ error: "Failed to update survey" });
+    }
+  });
+
   // Get V2 Survey report context (for preview page)
   app.get("/api/surveys-v2/:id/report-context", async (req, res) => {
     try {
@@ -2030,6 +2174,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const contacts = client ? await storage.getContactsByClient(client.id) : [];
 
+      // For template-based surveys, fetch template structure and responses
+      let templateData: any = undefined;
+      console.log(`[REPORT CONTEXT] Survey ${survey.id}: mode=${survey.surveyMode}, templateId=${survey.templateId}`);
+      if (survey.surveyMode === 'ai-template' || survey.surveyMode === 'manual-template') {
+        if (survey.templateId) {
+          // Fetch template structure
+          const template = await storage.getTemplate(survey.templateId);
+          if (template) {
+            const subjects = await storage.getTemplateSubjects(template.id);
+            
+            // For each subject, fetch subsections and texts
+            const subjectsWithData = await Promise.all(
+              subjects.map(async (subject) => {
+                const subsections = await storage.getTemplateSubsections(subject.id);
+                
+                const subsectionsWithData = await Promise.all(
+                  subsections.map(async (subsection) => {
+                    const texts = await storage.getTemplateTexts(subsection.id);
+                    return { ...subsection, texts };
+                  })
+                );
+                
+                return { ...subject, subsections: subsectionsWithData };
+              })
+            );
+            
+            // Fetch subsection responses
+            const responses = await storage.getSurveySubsectionResponses(survey.id);
+            console.log(`[REPORT CONTEXT] Found ${responses.length} responses`);
+            if (responses.length > 0) {
+              console.log(`[REPORT CONTEXT] First response:`, JSON.stringify(responses[0], null, 2));
+            }
+            
+            templateData = {
+              template,
+              subjects: subjectsWithData,
+              responses,
+            };
+          }
+        }
+      }
+
       // Transform survey data to flat object for template variable substitution
       const { transformSurveyV2DataForReport } = await import('./utils.js');
       const reportData = transformSurveyV2DataForReport({
@@ -2037,8 +2223,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         client: client || undefined,
         project: project || undefined,
         contacts,
+        templateData,
       });
 
+      console.log(`[REPORT CONTEXT] Report data totalFindings: ${reportData.totalFindings}`);
       res.json(reportData);
     } catch (error) {
       console.error("[SURVEYS V2] Failed to get report context:", error);
@@ -2068,6 +2256,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? await storage.getContactsByClient(client.id)
         : [];
       
+      // For template-based surveys, fetch template structure and responses
+      let templateData: any = undefined;
+      if (survey.surveyMode === 'ai-template' || survey.surveyMode === 'manual-template') {
+        if (survey.templateId) {
+          // Fetch template structure
+          const template = await storage.getTemplate(survey.templateId);
+          if (template) {
+            const subjects = await storage.getTemplateSubjects(template.id);
+            
+            // For each subject, fetch subsections and texts
+            const subjectsWithData = await Promise.all(
+              subjects.map(async (subject) => {
+                const subsections = await storage.getTemplateSubsections(subject.id);
+                
+                const subsectionsWithData = await Promise.all(
+                  subsections.map(async (subsection) => {
+                    const texts = await storage.getTemplateTexts(subsection.id);
+                    return { ...subsection, texts };
+                  })
+                );
+                
+                return { ...subject, subsections: subsectionsWithData };
+              })
+            );
+            
+            // Fetch subsection responses
+            const responses = await storage.getSurveySubsectionResponses(survey.id);
+            
+            templateData = {
+              template,
+              subjects: subjectsWithData,
+              responses,
+            };
+          }
+        }
+      }
+      
       // Transform survey data to flat object
       const { transformSurveyV2DataForReport } = await import('./utils.js');
       const reportData = transformSurveyV2DataForReport({
@@ -2075,6 +2300,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         client: client || undefined,
         project: project || undefined,
         contacts,
+        templateData,
       });
       
       // Get report template and generate report
@@ -2120,6 +2346,123 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       console.error("Error generating survey V2 PDF:", error);
       res.status(500).json({ error: "Failed to generate survey PDF" });
+    }
+  });
+
+  // Save template-based survey subsection responses
+  app.post("/api/surveys-v2/:surveyId/template-responses", async (req, res) => {
+    try {
+      const surveyId = req.params.surveyId;
+      
+      // Verify survey exists and is template-based
+      const survey = await storage.getSurveyV2(surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      if (survey.surveyMode === "ai-only") {
+        return res.status(400).json({ error: "Cannot save template responses for AI-only surveys" });
+      }
+      
+      // Validate request body - expect array of subsection responses
+      const responsesSchema = z.array(
+        z.object({
+          subsectionId: z.string(),
+          selectedTextIds: z.array(z.string()).optional(),
+          notes: z.string().optional(),
+          photoUrls: z.array(z.string()).optional(),
+          status: z.string().optional(),
+          aiSuggestions: z.any().optional(),
+          customViolations: z.array(z.string()).optional(),
+        })
+      );
+      
+      const responses = responsesSchema.parse(req.body);
+      
+      // Save each response (upsert: update if exists, create if not)
+      const savedResponses = [];
+      
+      for (const response of responses) {
+        // Check if response already exists for this subsection
+        const existingResponses = await storage.getSurveySubsectionResponses(surveyId);
+        const existing = existingResponses.find(r => r.subsectionId === response.subsectionId);
+        
+        let saved;
+        if (existing) {
+          // Update existing response
+          saved = await storage.updateSurveySubsectionResponse(existing.id, response);
+        } else {
+          // Create new response
+          saved = await storage.createSurveySubsectionResponse({
+            surveyId,
+            ...response,
+          });
+        }
+        
+        if (saved) {
+          savedResponses.push(saved);
+        }
+      }
+      
+      res.status(200).json(savedResponses);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error saving template responses:", error);
+      res.status(500).json({ error: "Failed to save template responses" });
+    }
+  });
+
+  // Upload photo for a survey
+  app.post("/api/surveys-v2/:surveyId/upload-photo", (req, res) => {
+    upload.single("photo")(req, res, async (err) => {
+      try {
+        if (err) {
+          if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ error: "File size exceeds 10MB limit" });
+          }
+          return res.status(400).json({ error: err.message });
+        }
+        
+        if (!req.file) {
+          return res.status(400).json({ error: "No photo uploaded" });
+        }
+        
+        const surveyId = req.params.surveyId;
+        
+        // Verify survey exists
+        const survey = await storage.getSurveyV2(surveyId);
+        if (!survey) {
+          return res.status(404).json({ error: "Survey not found" });
+        }
+        
+        // Return the uploaded photo URL
+        const photoUrl = `/uploads/${req.file.filename}`;
+        res.status(200).json({ photoUrl });
+      } catch (error) {
+        console.error("Error uploading photo:", error);
+        res.status(500).json({ error: "Failed to upload photo" });
+      }
+    });
+  });
+
+  // Get template subsection responses for a survey
+  app.get("/api/surveys-v2/:surveyId/template-responses", async (req, res) => {
+    try {
+      const surveyId = req.params.surveyId;
+      
+      // Verify survey exists
+      const survey = await storage.getSurveyV2(surveyId);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      
+      const responses = await storage.getSurveySubsectionResponses(surveyId);
+      res.json(responses);
+    } catch (error) {
+      console.error("Error fetching template responses:", error);
+      res.status(500).json({ error: "Failed to fetch template responses" });
     }
   });
 
@@ -2223,6 +2566,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("[AI FEEDBACK] Failed to delete feedback:", error);
       res.status(500).json({ error: "Failed to delete AI feedback" });
+    }
+  });
+
+  // AI Feedback - Get feedback analytics by domain
+  app.get("/api/ai-feedback/by-domain", async (req, res) => {
+    try {
+      const analytics = await storage.getFeedbackByDomain();
+      res.json(analytics);
+    } catch (error) {
+      console.error("[AI FEEDBACK] Failed to fetch domain analytics:", error);
+      res.status(500).json({ error: "Failed to fetch feedback by domain" });
     }
   });
 

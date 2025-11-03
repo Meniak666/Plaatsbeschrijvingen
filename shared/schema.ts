@@ -204,6 +204,8 @@ export const templateTexts = pgTable("template_texts", {
   text: text("text").notNull(),
   weight: numeric("weight").default("1").notNull(),
   order: integer("order").notNull(),
+  status: text("status").default("neutral").notNull(), // "ok", "not-ok", or "neutral"
+  autoShow: boolean("auto_show").default(false).notNull(), // Whether to automatically show this text in surveys
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   subsectionIdIdx: index("template_texts_subsection_id_idx").on(table.subsectionId),
@@ -216,17 +218,17 @@ export const templateTextsRelations = relations(templateTexts, ({ one }) => ({
   }),
 }));
 
-// Survey Subsection Responses table (replaces survey_responses for hierarchical structure)
+// Survey Subsection Responses table (for template-based surveys - both AI-assisted and manual)
 export const surveySubsectionResponses = pgTable("survey_subsection_responses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  surveyId: varchar("survey_id").references(() => surveys.id, { onDelete: "cascade" }).notNull(),
+  surveyId: varchar("survey_id").references(() => surveysV2.id, { onDelete: "cascade" }).notNull(),
   subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "restrict" }).notNull(),
   status: text("status").default("neutral"),
-  selectedTextIds: text("selected_text_ids").array(),
+  selectedTextIds: text("selected_text_ids").array(), // For manual-template mode
   notes: text("notes"),
   photoUrls: text("photo_urls").array(),
   assignedContactId: varchar("assigned_contact_id").references(() => contacts.id, { onDelete: "set null" }),
-  aiSuggestions: jsonb("ai_suggestions"), // Array of {text: string, selected: boolean} - AI-generated violation text
+  aiSuggestions: jsonb("ai_suggestions"), // For AI-template mode: AI-generated suggestions
   customViolations: text("custom_violations").array(), // User-added custom violation text
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
@@ -235,9 +237,9 @@ export const surveySubsectionResponses = pgTable("survey_subsection_responses", 
 }));
 
 export const surveySubsectionResponsesRelations = relations(surveySubsectionResponses, ({ one }) => ({
-  survey: one(surveys, {
+  survey: one(surveysV2, {
     fields: [surveySubsectionResponses.surveyId],
-    references: [surveys.id],
+    references: [surveysV2.id],
   }),
   subsection: one(templateSubsections, {
     fields: [surveySubsectionResponses.subsectionId],
@@ -284,11 +286,10 @@ export const surveysRelations = relations(surveys, ({ one, many }) => ({
     references: [projects.id],
   }),
   responses: many(surveyResponses),
-  subsectionResponses: many(surveySubsectionResponses),
   parties: many(surveyParties),
 }));
 
-// Surveys V2 table - For simplified mobile surveys without templates
+// Surveys V2 table - For simplified mobile surveys (supports AI-only, AI+template, and manual template modes)
 export const surveysV2 = pgTable("surveys_v2", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
@@ -297,16 +298,20 @@ export const surveysV2 = pgTable("surveys_v2", {
   date: timestamp("date").defaultNow().notNull(),
   aiLanguage: text("ai_language").default("nl").notNull(), // 'nl', 'fr', or 'both'
   
-  // Overview section
+  // Survey mode: determines workflow used
+  surveyMode: text("survey_mode").default("ai-only").notNull(), // 'ai-only' | 'ai-template' | 'manual-template'
+  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "restrict" }), // Required for template modes
+  
+  // Overview section (for AI modes)
   globalPhotoUrl: text("global_photo_url"),
   contractorPhotoUrl: text("contractor_photo_url"),
   aiIntroText: jsonb("ai_intro_text"), // { nl: string, fr: string }
   noActivity: boolean("no_activity").default(false), // True if no activity on site
   
-  // Site photos
+  // Site photos (for AI modes)
   sitePhotoUrls: text("site_photo_urls").array(),
   
-  // Findings (violations + custom observations)
+  // Findings (violations + custom observations) - for AI-only mode
   findings: jsonb("findings"), // Array of {photoIndex, type, category, description, isPositive, language}
   
   // Selected contacts for this survey/report
@@ -323,9 +328,10 @@ export const surveysV2 = pgTable("surveys_v2", {
   projectIdIdx: index("surveys_v2_project_id_idx").on(table.projectId),
   clientIdIdx: index("surveys_v2_client_id_idx").on(table.clientId),
   dateIdx: index("surveys_v2_date_idx").on(table.date),
+  templateIdIdx: index("surveys_v2_template_id_idx").on(table.templateId),
 }));
 
-export const surveysV2Relations = relations(surveysV2, ({ one }) => ({
+export const surveysV2Relations = relations(surveysV2, ({ one, many }) => ({
   client: one(clients, {
     fields: [surveysV2.clientId],
     references: [clients.id],
@@ -334,6 +340,11 @@ export const surveysV2Relations = relations(surveysV2, ({ one }) => ({
     fields: [surveysV2.projectId],
     references: [projects.id],
   }),
+  template: one(surveyTemplates, {
+    fields: [surveysV2.templateId],
+    references: [surveyTemplates.id],
+  }),
+  subsectionResponses: many(surveySubsectionResponses),
 }));
 
 // Survey Responses table
@@ -679,7 +690,9 @@ export type ScoringConfig = z.infer<typeof scoringConfigSchema>;
 export const insertClientSchema = createInsertSchema(clients).omit({ id: true, createdAt: true }).extend({
   scoringConfig: scoringConfigSchema.nullable().optional(),
 });
-export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true });
+export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true }).extend({
+  name: z.string().min(1, "Name is required"),
+});
 export const insertSurveyTemplateSchema = createInsertSchema(surveyTemplates).omit({ id: true, createdAt: true });
 export const insertTemplateCheckSchema = createInsertSchema(templateChecks).omit({ id: true });
 export const insertSurveySchema = createInsertSchema(surveys).omit({ id: true, createdAt: true, score: true });
@@ -688,7 +701,7 @@ export const insertSurveyPartySchema = createInsertSchema(surveyParties).omit({ 
 export const insertTemplateSubjectSchema = createInsertSchema(templateSubjects).omit({ id: true, createdAt: true });
 export const insertTemplateSubsectionSchema = createInsertSchema(templateSubsections).omit({ id: true, createdAt: true });
 export const insertTemplateTextSchema = createInsertSchema(templateTexts).omit({ id: true, createdAt: true });
-export const insertSurveySubsectionResponseSchema = createInsertSchema(surveySubsectionResponses).omit({ id: true, createdAt: true, surveyId: true });
+export const insertSurveySubsectionResponseSchema = createInsertSchema(surveySubsectionResponses).omit({ id: true, createdAt: true });
 export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({ id: true, createdAt: true });
 export const insertDocumentSchema = createInsertSchema(documents).omit({ id: true, uploadedAt: true });
 export const insertUploadLinkSchema = createInsertSchema(uploadLinks).omit({ id: true, createdAt: true });

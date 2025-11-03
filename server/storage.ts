@@ -522,7 +522,7 @@ export class DatabaseStorage implements IStorage {
 
     // Fetch related data and template structure
     const [client, project, template, subsectionResponses, projectContacts, allSubjects] = await Promise.all([
-      db.select().from(clients).where(eq(clients.id, survey.clientId)).then(r => r[0]),
+      survey.clientId ? db.select().from(clients).where(eq(clients.id, survey.clientId)).then(r => r[0]) : Promise.resolve(null),
       survey.projectId ? db.select().from(projects).where(eq(projects.id, survey.projectId)).then(r => r[0]) : Promise.resolve(null),
       db.select().from(surveyTemplates).where(eq(surveyTemplates.id, survey.templateId)).then(r => r[0]),
       db.select().from(surveySubsectionResponses).where(eq(surveySubsectionResponses.surveyId, id)),
@@ -531,7 +531,7 @@ export class DatabaseStorage implements IStorage {
     ]);
 
     // Verify required relations exist
-    if (!client || !template) {
+    if (!template) {
       return null;
     }
 
@@ -600,14 +600,14 @@ export class DatabaseStorage implements IStorage {
 
     // Transform to match ReportDataContext interface
     return {
-      client: {
+      client: client ? {
         name: client.name,
         number: client.number,
         address: client.address,
         email: client.email,
         phone: client.phone,
         notes: client.notes,
-      },
+      } : null,
       project: project ? {
         name: project.name,
         number: project.number,

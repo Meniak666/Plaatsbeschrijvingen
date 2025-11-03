@@ -775,3 +775,132 @@ export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
 export type AiDomain = typeof aiDomains.$inferSelect;
 export type InsertAiDomain = z.infer<typeof insertAiDomainSchema>;
+
+// ==========================================
+// SIMPLIFIED LOCATION SURVEY SYSTEM
+// ==========================================
+
+// Location Templates - Simple reusable lists of location titles
+export const locationTemplates = pgTable("location_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const locationTemplatesRelations = relations(locationTemplates, ({ many }) => ({
+  items: many(locationTemplateItems),
+  surveys: many(locationSurveys),
+}));
+
+// Location Template Items - Individual location titles within a template
+export const locationTemplateItems = pgTable("location_template_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  templateId: varchar("template_id").references(() => locationTemplates.id, { onDelete: "cascade" }).notNull(),
+  title: text("title").notNull(), // Location/place title (e.g., "Main Entrance", "Parking Lot")
+  order: integer("order").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  templateIdIdx: index("location_template_items_template_id_idx").on(table.templateId),
+}));
+
+export const locationTemplateItemsRelations = relations(locationTemplateItems, ({ one }) => ({
+  template: one(locationTemplates, {
+    fields: [locationTemplateItems.templateId],
+    references: [locationTemplates.id],
+  }),
+}));
+
+// Location Surveys - Main survey table
+export const locationSurveys = pgTable("location_surveys", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
+  templateId: varchar("template_id").references(() => locationTemplates.id, { onDelete: "restrict" }),
+  name: text("name").notNull(), // Survey name (e.g., "Site Visit - January 2024")
+  conductedBy: text("conducted_by").notNull(),
+  date: timestamp("date").defaultNow().notNull(),
+  notes: text("notes"), // General survey notes
+  status: text("status").default("draft").notNull(), // draft, in_progress, completed
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  projectIdIdx: index("location_surveys_project_id_idx").on(table.projectId),
+  clientIdIdx: index("location_surveys_client_id_idx").on(table.clientId),
+  templateIdIdx: index("location_surveys_template_id_idx").on(table.templateId),
+  dateIdx: index("location_surveys_date_idx").on(table.date),
+}));
+
+export const locationSurveysRelations = relations(locationSurveys, ({ one, many }) => ({
+  project: one(projects, {
+    fields: [locationSurveys.projectId],
+    references: [projects.id],
+  }),
+  client: one(clients, {
+    fields: [locationSurveys.clientId],
+    references: [clients.id],
+  }),
+  template: one(locationTemplates, {
+    fields: [locationSurveys.templateId],
+    references: [locationTemplates.id],
+  }),
+  items: many(locationSurveyItems),
+}));
+
+// Location Survey Items - Each location/section within a survey
+export const locationSurveyItems = pgTable("location_survey_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  surveyId: varchar("survey_id").references(() => locationSurveys.id, { onDelete: "cascade" }).notNull(),
+  title: text("title").notNull(), // Location title (e.g., "Main Entrance", "Floor 2 Hallway")
+  description: text("description"), // Text description for this location
+  order: integer("order").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  surveyIdIdx: index("location_survey_items_survey_id_idx").on(table.surveyId),
+}));
+
+export const locationSurveyItemsRelations = relations(locationSurveyItems, ({ one, many }) => ({
+  survey: one(locationSurveys, {
+    fields: [locationSurveyItems.surveyId],
+    references: [locationSurveys.id],
+  }),
+  photos: many(locationSurveyPhotos),
+}));
+
+// Location Survey Photos - Photos associated with each location
+export const locationSurveyPhotos = pgTable("location_survey_photos", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  surveyItemId: varchar("survey_item_id").references(() => locationSurveyItems.id, { onDelete: "cascade" }).notNull(),
+  url: text("url").notNull(),
+  filename: text("filename").notNull(),
+  caption: text("caption"), // Optional caption for the photo
+  order: integer("order").notNull(),
+  uploadedAt: timestamp("uploaded_at").defaultNow().notNull(),
+}, (table) => ({
+  surveyItemIdIdx: index("location_survey_photos_survey_item_id_idx").on(table.surveyItemId),
+}));
+
+export const locationSurveyPhotosRelations = relations(locationSurveyPhotos, ({ one }) => ({
+  surveyItem: one(locationSurveyItems, {
+    fields: [locationSurveyPhotos.surveyItemId],
+    references: [locationSurveyItems.id],
+  }),
+}));
+
+// Insert schemas for location surveys
+export const insertLocationTemplateSchema = createInsertSchema(locationTemplates).omit({ id: true, createdAt: true });
+export const insertLocationTemplateItemSchema = createInsertSchema(locationTemplateItems).omit({ id: true, createdAt: true });
+export const insertLocationSurveySchema = createInsertSchema(locationSurveys).omit({ id: true, createdAt: true });
+export const insertLocationSurveyItemSchema = createInsertSchema(locationSurveyItems).omit({ id: true, createdAt: true });
+export const insertLocationSurveyPhotoSchema = createInsertSchema(locationSurveyPhotos).omit({ id: true, uploadedAt: true });
+
+// Types for location surveys
+export type LocationTemplate = typeof locationTemplates.$inferSelect;
+export type InsertLocationTemplate = z.infer<typeof insertLocationTemplateSchema>;
+export type LocationTemplateItem = typeof locationTemplateItems.$inferSelect;
+export type InsertLocationTemplateItem = z.infer<typeof insertLocationTemplateItemSchema>;
+export type LocationSurvey = typeof locationSurveys.$inferSelect;
+export type InsertLocationSurvey = z.infer<typeof insertLocationSurveySchema>;
+export type LocationSurveyItem = typeof locationSurveyItems.$inferSelect;
+export type InsertLocationSurveyItem = z.infer<typeof insertLocationSurveyItemSchema>;
+export type LocationSurveyPhoto = typeof locationSurveyPhotos.$inferSelect;
+export type InsertLocationSurveyPhoto = z.infer<typeof insertLocationSurveyPhotoSchema>;

@@ -38,6 +38,11 @@ import {
   insertReportAssetSchema,
   insertAiFeedbackSchema,
   contacts,
+  insertLocationTemplateSchema,
+  insertLocationTemplateItemSchema,
+  insertLocationSurveySchema,
+  insertLocationSurveyItemSchema,
+  insertLocationSurveyPhotoSchema,
 } from "@shared/schema";
 import { z } from "zod";
 
@@ -4141,6 +4146,385 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error searching addresses:", error);
       res.status(500).json({ error: "Failed to search addresses" });
+    }
+  });
+
+  // ==========================================
+  // SIMPLIFIED LOCATION SURVEY SYSTEM ROUTES
+  // ==========================================
+
+  // Location Templates - Get all templates
+  app.get("/api/location-templates", requireAuth, async (_req, res) => {
+    try {
+      const templates = await storage.getLocationTemplates();
+      res.json(templates);
+    } catch (error) {
+      console.error("Error fetching location templates:", error);
+      res.status(500).json({ error: "Failed to fetch location templates" });
+    }
+  });
+
+  // Location Templates - Get template with items
+  app.get("/api/location-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const template = await storage.getLocationTemplateWithItems(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Error fetching location template:", error);
+      res.status(500).json({ error: "Failed to fetch location template" });
+    }
+  });
+
+  // Location Templates - Create template
+  app.post("/api/location-templates", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationTemplateSchema.parse(req.body);
+      const template = await storage.createLocationTemplate(validated);
+      res.status(201).json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating location template:", error);
+      res.status(500).json({ error: "Failed to create location template" });
+    }
+  });
+
+  // Location Templates - Update template
+  app.put("/api/location-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationTemplateSchema.partial().parse(req.body);
+      const template = await storage.updateLocationTemplate(req.params.id, validated);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating location template:", error);
+      res.status(500).json({ error: "Failed to update location template" });
+    }
+  });
+
+  // Location Templates - Delete template
+  app.delete("/api/location-templates/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteLocationTemplate(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting location template:", error);
+      res.status(500).json({ error: "Failed to delete location template" });
+    }
+  });
+
+  // Location Template Items - Create item
+  app.post("/api/location-template-items", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationTemplateItemSchema.parse(req.body);
+      const item = await storage.createLocationTemplateItem(validated);
+      res.status(201).json(item);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating location template item:", error);
+      res.status(500).json({ error: "Failed to create location template item" });
+    }
+  });
+
+  // Location Template Items - Update item
+  app.put("/api/location-template-items/:id", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationTemplateItemSchema.partial().parse(req.body);
+      const item = await storage.updateLocationTemplateItem(req.params.id, validated);
+      if (!item) {
+        return res.status(404).json({ error: "Template item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating location template item:", error);
+      res.status(500).json({ error: "Failed to update location template item" });
+    }
+  });
+
+  // Location Template Items - Delete item
+  app.delete("/api/location-template-items/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteLocationTemplateItem(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting location template item:", error);
+      res.status(500).json({ error: "Failed to delete location template item" });
+    }
+  });
+
+  // Location Template Items - Reorder items
+  app.post("/api/location-template-items/reorder", requireAuth, async (req, res) => {
+    try {
+      const items = req.body as { id: string; order: number }[];
+      await storage.reorderLocationTemplateItems(items);
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error("Error reordering location template items:", error);
+      res.status(500).json({ error: "Failed to reorder location template items" });
+    }
+  });
+
+  // Location Surveys - Get all surveys
+  app.get("/api/location-surveys", requireAuth, async (req, res) => {
+    try {
+      const page = parseInt(req.query.page as string) || 1;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const surveys = await storage.getLocationSurveys(page, limit);
+      res.json(surveys);
+    } catch (error) {
+      console.error("Error fetching location surveys:", error);
+      res.status(500).json({ error: "Failed to fetch location surveys" });
+    }
+  });
+
+  // Location Surveys - Get survey with items and photos
+  app.get("/api/location-surveys/:id", requireAuth, async (req, res) => {
+    try {
+      const survey = await storage.getLocationSurveyWithItems(req.params.id);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      res.json(survey);
+    } catch (error) {
+      console.error("Error fetching location survey:", error);
+      res.status(500).json({ error: "Failed to fetch location survey" });
+    }
+  });
+
+  // Location Surveys - Create survey (optionally from template)
+  app.post("/api/location-surveys", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationSurveySchema.parse(req.body);
+      const survey = await storage.createLocationSurvey(validated);
+      
+      // If creating from a template, clone the template items
+      if (validated.templateId) {
+        const templateItems = await storage.getLocationTemplateItems(validated.templateId);
+        
+        // Create survey items from template items in a transaction
+        await Promise.all(
+          templateItems.map((templateItem, index) =>
+            storage.createLocationSurveyItem({
+              surveyId: survey.id,
+              title: templateItem.title,
+              description: null,
+              order: index,
+            })
+          )
+        );
+      }
+      
+      // Return survey with items
+      const surveyWithItems = await storage.getLocationSurveyWithItems(survey.id);
+      res.status(201).json(surveyWithItems);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating location survey:", error);
+      res.status(500).json({ error: "Failed to create location survey" });
+    }
+  });
+
+  // Location Surveys - Update survey
+  app.put("/api/location-surveys/:id", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationSurveySchema.partial().parse(req.body);
+      const survey = await storage.updateLocationSurvey(req.params.id, validated);
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      res.json(survey);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating location survey:", error);
+      res.status(500).json({ error: "Failed to update location survey" });
+    }
+  });
+
+  // Location Surveys - Delete survey
+  app.delete("/api/location-surveys/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteLocationSurvey(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting location survey:", error);
+      res.status(500).json({ error: "Failed to delete location survey" });
+    }
+  });
+
+  // Location Survey Items - Create item
+  app.post("/api/location-survey-items", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationSurveyItemSchema.parse(req.body);
+      const item = await storage.createLocationSurveyItem(validated);
+      res.status(201).json(item);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error creating location survey item:", error);
+      res.status(500).json({ error: "Failed to create location survey item" });
+    }
+  });
+
+  // Location Survey Items - Update item
+  app.put("/api/location-survey-items/:id", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationSurveyItemSchema.partial().parse(req.body);
+      const item = await storage.updateLocationSurveyItem(req.params.id, validated);
+      if (!item) {
+        return res.status(404).json({ error: "Survey item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating location survey item:", error);
+      res.status(500).json({ error: "Failed to update location survey item" });
+    }
+  });
+
+  // Location Survey Items - Delete item
+  app.delete("/api/location-survey-items/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteLocationSurveyItem(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting location survey item:", error);
+      res.status(500).json({ error: "Failed to delete location survey item" });
+    }
+  });
+
+  // Location Survey Photos - Upload single photo
+  app.post("/api/location-survey-photos", requireAuth, upload.single("photo"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const { surveyItemId, order, caption } = req.body;
+      const photoData = {
+        surveyItemId,
+        url: `/uploads/${req.file.filename}`,
+        filename: req.file.originalname,
+        caption: caption || null,
+        order: parseInt(order) || 0,
+      };
+
+      const validated = insertLocationSurveyPhotoSchema.parse(photoData);
+      const photo = await storage.createLocationSurveyPhoto(validated);
+      res.status(201).json(photo);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error uploading location survey photo:", error);
+      res.status(500).json({ error: "Failed to upload photo" });
+    }
+  });
+
+  // Location Survey Photos - Bulk upload photos (supports 150-200+ photos)
+  app.post("/api/location-survey-photos/bulk", requireAuth, upload.array("photos", 250), async (req, res) => {
+    try {
+      if (!req.files || !Array.isArray(req.files) || req.files.length === 0) {
+        return res.status(400).json({ error: "No files uploaded" });
+      }
+
+      const { surveyItemId } = req.body;
+      if (!surveyItemId) {
+        return res.status(400).json({ error: "surveyItemId is required" });
+      }
+
+      // Get existing photo count to continue ordering
+      const existingPhotos = await storage.getLocationSurveyPhotos(surveyItemId);
+      let startOrder = existingPhotos.length;
+
+      // Create photo records for all uploaded files
+      const photos = await Promise.all(
+        req.files.map(async (file, index) => {
+          const photoData = {
+            surveyItemId,
+            url: `/uploads/${file.filename}`,
+            filename: file.originalname,
+            caption: null,
+            order: startOrder + index,
+          };
+
+          const validated = insertLocationSurveyPhotoSchema.parse(photoData);
+          return await storage.createLocationSurveyPhoto(validated);
+        })
+      );
+
+      res.status(201).json({ 
+        success: true, 
+        count: photos.length,
+        photos 
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error bulk uploading location survey photos:", error);
+      res.status(500).json({ error: "Failed to bulk upload photos" });
+    }
+  });
+
+  // Location Survey Photos - Update photo (caption, order)
+  app.put("/api/location-survey-photos/:id", requireAuth, async (req, res) => {
+    try {
+      const validated = insertLocationSurveyPhotoSchema.partial().parse(req.body);
+      const photo = await storage.updateLocationSurveyPhoto(req.params.id, validated);
+      if (!photo) {
+        return res.status(404).json({ error: "Photo not found" });
+      }
+      res.json(photo);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      console.error("Error updating location survey photo:", error);
+      res.status(500).json({ error: "Failed to update photo" });
+    }
+  });
+
+  // Location Survey Photos - Delete photo
+  app.delete("/api/location-survey-photos/:id", requireAuth, async (req, res) => {
+    try {
+      await storage.deleteLocationSurveyPhoto(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting location survey photo:", error);
+      res.status(500).json({ error: "Failed to delete photo" });
+    }
+  });
+
+  // Location Survey Photos - Reorder photos
+  app.post("/api/location-survey-photos/reorder", requireAuth, async (req, res) => {
+    try {
+      const photos = req.body as { id: string; order: number }[];
+      await storage.reorderLocationSurveyPhotos(photos);
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error("Error reordering location survey photos:", error);
+      res.status(500).json({ error: "Failed to reorder photos" });
     }
   });
 

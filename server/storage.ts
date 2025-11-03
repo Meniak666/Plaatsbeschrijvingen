@@ -76,6 +76,21 @@ import {
   aiDomains,
   type AiDomain,
   type InsertAiDomain,
+  locationTemplates,
+  type LocationTemplate,
+  type InsertLocationTemplate,
+  locationTemplateItems,
+  type LocationTemplateItem,
+  type InsertLocationTemplateItem,
+  locationSurveys,
+  type LocationSurvey,
+  type InsertLocationSurvey,
+  locationSurveyItems,
+  type LocationSurveyItem,
+  type InsertLocationSurveyItem,
+  locationSurveyPhotos,
+  type LocationSurveyPhoto,
+  type InsertLocationSurveyPhoto,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -244,6 +259,48 @@ export interface IStorage {
   createAiDomain(domain: InsertAiDomain): Promise<AiDomain>;
   updateAiDomain(id: string, domain: Partial<InsertAiDomain>): Promise<AiDomain | undefined>;
   deleteAiDomain(id: string): Promise<void>;
+
+  // ==========================================
+  // SIMPLIFIED LOCATION SURVEY SYSTEM
+  // ==========================================
+  
+  // Location Templates
+  getLocationTemplates(): Promise<LocationTemplate[]>;
+  getLocationTemplate(id: string): Promise<LocationTemplate | undefined>;
+  getLocationTemplateWithItems(id: string): Promise<(LocationTemplate & { items: LocationTemplateItem[] }) | undefined>;
+  createLocationTemplate(template: InsertLocationTemplate): Promise<LocationTemplate>;
+  updateLocationTemplate(id: string, template: Partial<InsertLocationTemplate>): Promise<LocationTemplate | undefined>;
+  deleteLocationTemplate(id: string): Promise<void>;
+  
+  // Location Template Items
+  getLocationTemplateItems(templateId: string): Promise<LocationTemplateItem[]>;
+  createLocationTemplateItem(item: InsertLocationTemplateItem): Promise<LocationTemplateItem>;
+  updateLocationTemplateItem(id: string, item: Partial<InsertLocationTemplateItem>): Promise<LocationTemplateItem | undefined>;
+  deleteLocationTemplateItem(id: string): Promise<void>;
+  reorderLocationTemplateItems(items: { id: string; order: number }[]): Promise<void>;
+  
+  // Location Surveys
+  getLocationSurveys(page?: number, limit?: number): Promise<{ data: LocationSurvey[], total: number, page: number, totalPages: number }>;
+  getLocationSurvey(id: string): Promise<LocationSurvey | undefined>;
+  getLocationSurveyWithItems(id: string): Promise<(LocationSurvey & { items: (LocationSurveyItem & { photos: LocationSurveyPhoto[] })[] }) | undefined>;
+  createLocationSurvey(survey: InsertLocationSurvey): Promise<LocationSurvey>;
+  updateLocationSurvey(id: string, survey: Partial<InsertLocationSurvey>): Promise<LocationSurvey | undefined>;
+  deleteLocationSurvey(id: string): Promise<void>;
+  
+  // Location Survey Items
+  getLocationSurveyItems(surveyId: string): Promise<LocationSurveyItem[]>;
+  getLocationSurveyItem(id: string): Promise<LocationSurveyItem | undefined>;
+  createLocationSurveyItem(item: InsertLocationSurveyItem): Promise<LocationSurveyItem>;
+  updateLocationSurveyItem(id: string, item: Partial<InsertLocationSurveyItem>): Promise<LocationSurveyItem | undefined>;
+  deleteLocationSurveyItem(id: string): Promise<void>;
+  reorderLocationSurveyItems(items: { id: string; order: number }[]): Promise<void>;
+  
+  // Location Survey Photos
+  getLocationSurveyPhotos(surveyItemId: string): Promise<LocationSurveyPhoto[]>;
+  createLocationSurveyPhoto(photo: InsertLocationSurveyPhoto): Promise<LocationSurveyPhoto>;
+  updateLocationSurveyPhoto(id: string, photo: Partial<InsertLocationSurveyPhoto>): Promise<LocationSurveyPhoto | undefined>;
+  deleteLocationSurveyPhoto(id: string): Promise<void>;
+  reorderLocationSurveyPhotos(photos: { id: string; order: number }[]): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1269,6 +1326,190 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAiDomain(id: string): Promise<void> {
     await db.delete(aiDomains).where(eq(aiDomains.id, id));
+  }
+
+  // ==========================================
+  // SIMPLIFIED LOCATION SURVEY SYSTEM
+  // ==========================================
+  
+  // Location Templates
+  async getLocationTemplates(): Promise<LocationTemplate[]> {
+    return await db.select().from(locationTemplates).orderBy(desc(locationTemplates.createdAt));
+  }
+
+  async getLocationTemplate(id: string): Promise<LocationTemplate | undefined> {
+    const [template] = await db.select().from(locationTemplates).where(eq(locationTemplates.id, id));
+    return template || undefined;
+  }
+
+  async getLocationTemplateWithItems(id: string): Promise<(LocationTemplate & { items: LocationTemplateItem[] }) | undefined> {
+    const template = await this.getLocationTemplate(id);
+    if (!template) return undefined;
+
+    const items = await this.getLocationTemplateItems(id);
+    return { ...template, items };
+  }
+
+  async createLocationTemplate(insertTemplate: InsertLocationTemplate): Promise<LocationTemplate> {
+    const [template] = await db.insert(locationTemplates).values(insertTemplate).returning();
+    return template;
+  }
+
+  async updateLocationTemplate(id: string, insertTemplate: Partial<InsertLocationTemplate>): Promise<LocationTemplate | undefined> {
+    const [template] = await db.update(locationTemplates).set(insertTemplate).where(eq(locationTemplates.id, id)).returning();
+    return template || undefined;
+  }
+
+  async deleteLocationTemplate(id: string): Promise<void> {
+    await db.delete(locationTemplates).where(eq(locationTemplates.id, id));
+  }
+
+  // Location Template Items
+  async getLocationTemplateItems(templateId: string): Promise<LocationTemplateItem[]> {
+    return await db.select().from(locationTemplateItems)
+      .where(eq(locationTemplateItems.templateId, templateId))
+      .orderBy(locationTemplateItems.order);
+  }
+
+  async createLocationTemplateItem(insertItem: InsertLocationTemplateItem): Promise<LocationTemplateItem> {
+    const [item] = await db.insert(locationTemplateItems).values(insertItem).returning();
+    return item;
+  }
+
+  async updateLocationTemplateItem(id: string, insertItem: Partial<InsertLocationTemplateItem>): Promise<LocationTemplateItem | undefined> {
+    const [item] = await db.update(locationTemplateItems).set(insertItem).where(eq(locationTemplateItems.id, id)).returning();
+    return item || undefined;
+  }
+
+  async deleteLocationTemplateItem(id: string): Promise<void> {
+    await db.delete(locationTemplateItems).where(eq(locationTemplateItems.id, id));
+  }
+
+  async reorderLocationTemplateItems(items: { id: string; order: number }[]): Promise<void> {
+    await db.transaction(async (tx) => {
+      for (const item of items) {
+        await tx.update(locationTemplateItems)
+          .set({ order: item.order })
+          .where(eq(locationTemplateItems.id, item.id));
+      }
+    });
+  }
+
+  // Location Surveys
+  async getLocationSurveys(page: number = 1, limit: number = 50): Promise<{ data: LocationSurvey[], total: number, page: number, totalPages: number }> {
+    const offset = (page - 1) * limit;
+    
+    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(locationSurveys);
+    const total = count || 0;
+    const totalPages = Math.ceil(total / limit);
+    
+    const data = await db.select().from(locationSurveys)
+      .orderBy(desc(locationSurveys.date))
+      .limit(limit)
+      .offset(offset);
+    
+    return { data, total, page, totalPages };
+  }
+
+  async getLocationSurvey(id: string): Promise<LocationSurvey | undefined> {
+    const [survey] = await db.select().from(locationSurveys).where(eq(locationSurveys.id, id));
+    return survey || undefined;
+  }
+
+  async getLocationSurveyWithItems(id: string): Promise<(LocationSurvey & { items: (LocationSurveyItem & { photos: LocationSurveyPhoto[] })[] }) | undefined> {
+    const survey = await this.getLocationSurvey(id);
+    if (!survey) return undefined;
+
+    const items = await this.getLocationSurveyItems(id);
+    const itemsWithPhotos = await Promise.all(
+      items.map(async (item) => {
+        const photos = await this.getLocationSurveyPhotos(item.id);
+        return { ...item, photos };
+      })
+    );
+
+    return { ...survey, items: itemsWithPhotos };
+  }
+
+  async createLocationSurvey(insertSurvey: InsertLocationSurvey): Promise<LocationSurvey> {
+    const [survey] = await db.insert(locationSurveys).values(insertSurvey).returning();
+    return survey;
+  }
+
+  async updateLocationSurvey(id: string, insertSurvey: Partial<InsertLocationSurvey>): Promise<LocationSurvey | undefined> {
+    const [survey] = await db.update(locationSurveys).set(insertSurvey).where(eq(locationSurveys.id, id)).returning();
+    return survey || undefined;
+  }
+
+  async deleteLocationSurvey(id: string): Promise<void> {
+    await db.delete(locationSurveys).where(eq(locationSurveys.id, id));
+  }
+
+  // Location Survey Items
+  async getLocationSurveyItems(surveyId: string): Promise<LocationSurveyItem[]> {
+    return await db.select().from(locationSurveyItems)
+      .where(eq(locationSurveyItems.surveyId, surveyId))
+      .orderBy(locationSurveyItems.order);
+  }
+
+  async getLocationSurveyItem(id: string): Promise<LocationSurveyItem | undefined> {
+    const [item] = await db.select().from(locationSurveyItems).where(eq(locationSurveyItems.id, id));
+    return item || undefined;
+  }
+
+  async createLocationSurveyItem(insertItem: InsertLocationSurveyItem): Promise<LocationSurveyItem> {
+    const [item] = await db.insert(locationSurveyItems).values(insertItem).returning();
+    return item;
+  }
+
+  async updateLocationSurveyItem(id: string, insertItem: Partial<InsertLocationSurveyItem>): Promise<LocationSurveyItem | undefined> {
+    const [item] = await db.update(locationSurveyItems).set(insertItem).where(eq(locationSurveyItems.id, id)).returning();
+    return item || undefined;
+  }
+
+  async deleteLocationSurveyItem(id: string): Promise<void> {
+    await db.delete(locationSurveyItems).where(eq(locationSurveyItems.id, id));
+  }
+
+  async reorderLocationSurveyItems(items: { id: string; order: number }[]): Promise<void> {
+    await db.transaction(async (tx) => {
+      for (const item of items) {
+        await tx.update(locationSurveyItems)
+          .set({ order: item.order })
+          .where(eq(locationSurveyItems.id, item.id));
+      }
+    });
+  }
+
+  // Location Survey Photos
+  async getLocationSurveyPhotos(surveyItemId: string): Promise<LocationSurveyPhoto[]> {
+    return await db.select().from(locationSurveyPhotos)
+      .where(eq(locationSurveyPhotos.surveyItemId, surveyItemId))
+      .orderBy(locationSurveyPhotos.order);
+  }
+
+  async createLocationSurveyPhoto(insertPhoto: InsertLocationSurveyPhoto): Promise<LocationSurveyPhoto> {
+    const [photo] = await db.insert(locationSurveyPhotos).values(insertPhoto).returning();
+    return photo;
+  }
+
+  async updateLocationSurveyPhoto(id: string, insertPhoto: Partial<InsertLocationSurveyPhoto>): Promise<LocationSurveyPhoto | undefined> {
+    const [photo] = await db.update(locationSurveyPhotos).set(insertPhoto).where(eq(locationSurveyPhotos.id, id)).returning();
+    return photo || undefined;
+  }
+
+  async deleteLocationSurveyPhoto(id: string): Promise<void> {
+    await db.delete(locationSurveyPhotos).where(eq(locationSurveyPhotos.id, id));
+  }
+
+  async reorderLocationSurveyPhotos(photos: { id: string; order: number }[]): Promise<void> {
+    await db.transaction(async (tx) => {
+      for (const photo of photos) {
+        await tx.update(locationSurveyPhotos)
+          .set({ order: photo.order })
+          .where(eq(locationSurveyPhotos.id, photo.id));
+      }
+    });
   }
 }
 

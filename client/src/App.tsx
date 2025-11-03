@@ -15,7 +15,6 @@ import Clients from "@/pages/clients";
 import Projects from "@/pages/projects";
 import Contacts from "@/pages/contacts";
 import Reports from "@/pages/reports";
-import ConductSurveyMobileV2 from "@/pages/conduct-survey-mobile-v2";
 import SurveyReportPreview from "@/pages/survey-report-preview";
 import Schedule from "@/pages/schedule";
 import UserAgenda from "@/pages/user-agenda";
@@ -24,7 +23,6 @@ import Documents from "@/pages/documents";
 import Settings from "@/pages/settings";
 import ReportTemplates from "@/pages/report-templates";
 import ReportTemplateBuilder from "@/pages/report-template-builder";
-import AIManagementPage from "@/pages/ai-management";
 import SurveyTemplatesPage from "@/pages/survey-templates";
 import LocationTemplatesPage from "@/pages/location-templates";
 import LocationSurveysPage from "@/pages/location-surveys";
@@ -47,7 +45,6 @@ function Router() {
       <Route path="/projects" component={Projects} />
       <Route path="/contacts" component={Contacts} />
       <Route path="/surveys" component={Reports} />
-      <Route path="/surveys/mobile" component={ConductSurveyMobileV2} />
       <Route path="/surveys/:surveyId/report/:templateId" component={SurveyReportPreview} />
       <Route path="/schedule/user/:userId" component={UserAgenda} />
       <Route path="/schedule" component={Schedule} />
@@ -60,12 +57,6 @@ function Router() {
       <Route path="/report-templates/:id/builder" component={ReportTemplateBuilder} />
       <Route path="/report-templates" component={ReportTemplates} />
       <Route path="/documents" component={Documents} />
-      {/* AI Management - unified interface */}
-      <Route path="/ai-management/:tab?" component={AIManagementPage} />
-      {/* Backwards compatibility - redirect old URLs to new structure */}
-      <Route path="/ai-domains" component={AIManagementPage} />
-      <Route path="/ai-feedback" component={AIManagementPage} />
-      <Route path="/ai-training" component={AIManagementPage} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

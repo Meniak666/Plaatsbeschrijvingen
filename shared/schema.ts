@@ -64,21 +64,6 @@ export const contactsRelations = relations(contacts, ({ one, many }) => ({
   surveyParties: many(surveyParties),
 }));
 
-// AI Domains table
-export const aiDomains = pgTable("ai_domains", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  systemPrompt: text("system_prompt").notNull(),
-  categories: jsonb("categories").notNull(), // Array of category objects with name and translations
-  analysisGuidelines: text("analysis_guidelines"),
-  active: boolean("active").default(true).notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const aiDomainsRelations = relations(aiDomains, ({ many }) => ({
-  projects: many(projects),
-}));
-
 // Projects table
 export const projects = pgTable("projects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -91,7 +76,6 @@ export const projects = pgTable("projects", {
   startDate: timestamp("start_date"),
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
-  aiDomainId: varchar("ai_domain_id").references(() => aiDomains.id, { onDelete: "set null" }),
   scheduleType: text("schedule_type").default("none"),
   scheduleCount: integer("schedule_count"),
   vgpEnabled: boolean("vgp_enabled").default(false),
@@ -100,7 +84,6 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   clientIdIdx: index("projects_client_id_idx").on(table.clientId),
-  aiDomainIdIdx: index("projects_ai_domain_id_idx").on(table.aiDomainId),
   startDateIdx: index("projects_start_date_idx").on(table.startDate),
   endDateIdx: index("projects_end_date_idx").on(table.endDate),
 }));
@@ -109,10 +92,6 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
   client: one(clients, {
     fields: [projects.clientId],
     references: [clients.id],
-  }),
-  aiDomain: one(aiDomains, {
-    fields: [projects.aiDomainId],
-    references: [aiDomains.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -399,69 +378,6 @@ export const surveyPartiesRelations = relations(surveyParties, ({ one }) => ({
   }),
 }));
 
-// AI Feedback table (for training and improving AI predictions)
-export const aiFeedback = pgTable("ai_feedback", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  surveyId: varchar("survey_id").references(() => surveys.id, { onDelete: "cascade" }),
-  subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "cascade" }), // Nullable for V2 mobile surveys
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }), // Nullable for V2 mobile surveys
-  photoUrl: text("photo_url").notNull(),
-  aiPrediction: jsonb("ai_prediction").notNull(), // Array of AI-detected violations
-  userCorrection: text("user_correction").array(), // Array of text IDs user selected
-  feedbackType: text("feedback_type").notNull(), // 'correction' | 'confirmation' | 'rejection'
-  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
-  notes: text("notes"), // Optional notes about why the correction was made
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  surveyIdIdx: index("ai_feedback_survey_id_idx").on(table.surveyId),
-  subsectionIdIdx: index("ai_feedback_subsection_id_idx").on(table.subsectionId),
-  templateIdIdx: index("ai_feedback_template_id_idx").on(table.templateId),
-  userIdIdx: index("ai_feedback_user_id_idx").on(table.userId),
-}));
-
-export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
-  survey: one(surveys, {
-    fields: [aiFeedback.surveyId],
-    references: [surveys.id],
-  }),
-  subsection: one(templateSubsections, {
-    fields: [aiFeedback.subsectionId],
-    references: [templateSubsections.id],
-  }),
-  template: one(surveyTemplates, {
-    fields: [aiFeedback.templateId],
-    references: [surveyTemplates.id],
-  }),
-  user: one(users, {
-    fields: [aiFeedback.userId],
-    references: [users.id],
-  }),
-}));
-
-// AI Training table (manually added examples to teach the AI)
-export const aiTraining = pgTable("ai_training", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  photoUrl: text("photo_url").notNull(),
-  title: text("title").notNull(), // Short title like "Proper PPE Usage" or "Missing Safety Railings"
-  description: text("description").notNull(), // Detailed description of what's good or bad
-  category: text("category").notNull(), // PPE, Fall Hazard, Electrical, etc.
-  isGoodPractice: boolean("is_good_practice").notNull(), // true for good, false for violations
-  severity: text("severity"), // low, medium, high, critical (for violations)
-  tags: text("tags").array(), // Additional tags for better matching
-  language: text("language").default("nl").notNull(), // nl or fr
-  createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  createdByIdx: index("ai_training_created_by_idx").on(table.createdBy),
-}));
-
-export const aiTrainingRelations = relations(aiTraining, ({ one }) => ({
-  creator: one(users, {
-    fields: [aiTraining.createdBy],
-    references: [users.id],
-  }),
-}));
-
 // Document Templates table (for emails, PDFs, client-facing documents)
 export const documentTemplates = pgTable("document_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -719,10 +635,7 @@ export const insertReportTemplateSchema = createInsertSchema(reportTemplates).om
 export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZones).omit({ id: true, createdAt: true });
 export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true });
 export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });
-export const insertAiFeedbackSchema = createInsertSchema(aiFeedback).omit({ id: true, createdAt: true });
-export const insertAiTrainingSchema = createInsertSchema(aiTraining).omit({ id: true, createdAt: true });
 export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
-export const insertAiDomainSchema = createInsertSchema(aiDomains).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
@@ -767,14 +680,8 @@ export type ReportTemplateBlock = typeof reportTemplateBlocks.$inferSelect;
 export type InsertReportTemplateBlock = z.infer<typeof insertReportTemplateBlockSchema>;
 export type ReportAsset = typeof reportAssets.$inferSelect;
 export type InsertReportAsset = z.infer<typeof insertReportAssetSchema>;
-export type AiFeedback = typeof aiFeedback.$inferSelect;
-export type InsertAiFeedback = z.infer<typeof insertAiFeedbackSchema>;
-export type AiTraining = typeof aiTraining.$inferSelect;
-export type InsertAiTraining = z.infer<typeof insertAiTrainingSchema>;
 export type SurveyV2 = typeof surveysV2.$inferSelect;
 export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
-export type AiDomain = typeof aiDomains.$inferSelect;
-export type InsertAiDomain = z.infer<typeof insertAiDomainSchema>;
 
 // ==========================================
 // SIMPLIFIED LOCATION SURVEY SYSTEM

@@ -13,11 +13,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
-import type { LocationSurvey, LocationTemplate, InsertLocationSurvey } from "@shared/schema";
+import type { LocationSurvey, LocationTemplate, InsertLocationSurvey, Project } from "@shared/schema";
 
 const surveyFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
   templateId: z.string().min(1, "Please select a template"),
+  projectId: z.string().min(1, "Please select a project"),
 });
 
 export default function LocationSurveysPage() {
@@ -34,6 +35,12 @@ export default function LocationSurveysPage() {
   const { data: templates = [] } = useQuery<LocationTemplate[]>({
     queryKey: ["/api/location-templates"],
   });
+
+  const { data: projectsResponse } = useQuery<{ data: Project[], total: number }>({
+    queryKey: ["/api/projects"],
+  });
+  
+  const projects = projectsResponse?.data || [];
 
   const createSurveyMutation = useMutation({
     mutationFn: async (data: InsertLocationSurvey): Promise<LocationSurvey> => {
@@ -60,12 +67,20 @@ export default function LocationSurveysPage() {
 
   const createForm = useForm<z.infer<typeof surveyFormSchema>>({
     resolver: zodResolver(surveyFormSchema),
-    defaultValues: { name: "", templateId: "" },
+    defaultValues: { name: "", templateId: "", projectId: "" },
   });
+
+  const selectedProjectId = createForm.watch("projectId");
+  const selectedProject = projects.find((p) => p.id === selectedProjectId);
 
   const onCreateSurvey = (data: z.infer<typeof surveyFormSchema>) => {
     // conductedBy will be filled by the backend from authenticated user
-    createSurveyMutation.mutate(data as InsertLocationSurvey);
+    // clientId will be auto-populated from the selected project
+    const surveyData = {
+      ...data,
+      clientId: selectedProject?.clientId,
+    };
+    createSurveyMutation.mutate(surveyData as InsertLocationSurvey);
   };
 
   if (isLoading) {
@@ -171,6 +186,30 @@ export default function LocationSurveysPage() {
                     <FormControl>
                       <Input {...field} placeholder="e.g., Office Safety Inspection - Jan 2024" data-testid="input-survey-name" />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={createForm.control}
+                name="projectId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Project</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-project">
+                          <SelectValue placeholder="Select a project" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {projects.map((project) => (
+                          <SelectItem key={project.id} value={project.id} data-testid={`option-project-${project.id}`}>
+                            {project.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}

@@ -1220,6 +1220,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Project custom fields management
+  app.put("/api/projects/:id/custom-fields", async (req, res) => {
+    try {
+      const { customFields } = req.body;
+      
+      if (!customFields || typeof customFields !== 'object') {
+        return res.status(400).json({ error: "Custom fields must be an object" });
+      }
+      
+      const project = await storage.updateProject(req.params.id, { customFields });
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+      
+      res.json(project);
+    } catch (error) {
+      console.error("Error updating project custom fields:", error);
+      res.status(500).json({ error: "Failed to update custom fields" });
+    }
+  });
+
   // Survey Templates with checks
   app.get("/api/templates", async (_req, res) => {
     try {

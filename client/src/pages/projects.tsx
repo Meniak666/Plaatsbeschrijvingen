@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar, Users, CalendarClock, FolderOpen, AlertCircle, UserPlus } from "lucide-react";
+import { Plus, FolderKanban, MapPin, FileText, Edit, Trash2, Building2, ClipboardList, Calendar, Users, CalendarClock, FolderOpen, AlertCircle, UserPlus, Sliders, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -78,6 +78,7 @@ type Project = {
   scheduleCount: number | null;
   vgpEnabled: boolean | null;
   vgpDate: Date | null;
+  customFields: Record<string, any> | null;
   createdAt: Date;
   client?: Client;
   aiDomain?: AiDomain;
@@ -90,7 +91,7 @@ export default function Projects() {
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
   const [projectActionDialog, setProjectActionDialog] = useState<{ 
-    type: 'contacts' | 'reports' | 'schedule' | 'documents' | null; 
+    type: 'contacts' | 'reports' | 'schedule' | 'documents' | 'customFields' | null; 
     projectId: string | null 
   }>({ type: null, projectId: null });
   const { toast } = useToast();
@@ -819,6 +820,16 @@ export default function Projects() {
                       <FolderOpen className="h-4 w-4 mr-2" />
                       {t("nav.documents")}
                     </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setProjectActionDialog({ type: 'customFields', projectId: project.id })}
+                      data-testid={`button-project-custom-fields-${project.id}`}
+                    >
+                      <Sliders className="h-4 w-4 mr-2" />
+                      Custom Fields
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
@@ -875,8 +886,8 @@ function ProjectActionDialogs({
   setProjectActionDialog, 
   t 
 }: { 
-  projectActionDialog: { type: 'contacts' | 'reports' | 'schedule' | 'documents' | null; projectId: string | null };
-  setProjectActionDialog: (value: { type: 'contacts' | 'reports' | 'schedule' | 'documents' | null; projectId: string | null }) => void;
+  projectActionDialog: { type: 'contacts' | 'reports' | 'schedule' | 'documents' | 'customFields' | null; projectId: string | null };
+  setProjectActionDialog: (value: { type: 'contacts' | 'reports' | 'schedule' | 'documents' | 'customFields' | null; projectId: string | null }) => void;
   t: any;
 }) {
   const { toast } = useToast();
@@ -888,6 +899,10 @@ function ProjectActionDialogs({
   const [showCreateContactForm, setShowCreateContactForm] = useState(false);
   const [checkingDuplicates, setCheckingDuplicates] = useState(false);
   const [duplicates, setDuplicates] = useState<any[]>([]);
+  const [customFields, setCustomFields] = useState<Record<string, any>>({});
+  const [newFieldKey, setNewFieldKey] = useState("");
+  const [newFieldValue, setNewFieldValue] = useState("");
+  const [editingFieldKey, setEditingFieldKey] = useState<string | null>(null);
 
   const { data: contacts } = useQuery<any[]>({
     queryKey: [`/api/projects/${projectActionDialog.projectId}/contacts`],
@@ -964,6 +979,35 @@ function ProjectActionDialogs({
 
   const requestableTemplates = documentTemplates?.filter((t: any) => t.isRequestable) || [];
 
+  const { data: projectData } = useQuery<Project>({
+    queryKey: [`/api/projects/${projectActionDialog.projectId}`],
+    enabled: projectActionDialog.type === 'customFields' && !!projectActionDialog.projectId,
+  });
+
+  useEffect(() => {
+    if (projectActionDialog.type === 'customFields' && projectData?.customFields) {
+      setCustomFields(projectData.customFields);
+    }
+  }, [projectActionDialog.type, projectData]);
+
+  const saveCustomFieldsMutation = useMutation({
+    mutationFn: async ({ projectId, fields }: { projectId: string; fields: Record<string, any> }) => {
+      return apiRequest("PUT", `/api/projects/${projectId}/custom-fields`, { customFields: fields });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${projectActionDialog.projectId}`] });
+      toast({ title: "Custom fields saved successfully" });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Failed to save custom fields", 
+        description: error.message || "Please try again",
+        variant: "destructive" 
+      });
+    },
+  });
+
   const requestDocumentMutation = useMutation({
     mutationFn: async ({ templateId, projectId }: { templateId: string; projectId: string }) => {
       return apiRequest("POST", `/api/projects/${projectId}/request-document`, {
@@ -990,6 +1034,48 @@ function ProjectActionDialogs({
         projectId: projectActionDialog.projectId,
       });
     }
+  };
+
+  const handleAddCustomField = () => {
+    if (newFieldKey.trim() && projectActionDialog.projectId) {
+      const updatedFields = {
+        ...customFields,
+        [newFieldKey.trim()]: newFieldValue.trim() || "",
+      };
+      setCustomFields(updatedFields);
+      setNewFieldKey("");
+      setNewFieldValue("");
+    }
+  };
+
+  const handleUpdateCustomField = (key: string, value: any) => {
+    const updatedFields = {
+      ...customFields,
+      [key]: value,
+    };
+    setCustomFields(updatedFields);
+  };
+
+  const handleDeleteCustomField = (key: string) => {
+    const updatedFields = { ...customFields };
+    delete updatedFields[key];
+    setCustomFields(updatedFields);
+  };
+
+  const handleSaveCustomFields = () => {
+    if (projectActionDialog.projectId) {
+      saveCustomFieldsMutation.mutate({
+        projectId: projectActionDialog.projectId,
+        fields: customFields,
+      });
+    }
+  };
+
+  const handleClose = () => {
+    setProjectActionDialog({ type: null, projectId: null });
+    setNewFieldKey("");
+    setNewFieldValue("");
+    setEditingFieldKey(null);
   };
 
   // Contact creation form
@@ -1120,8 +1206,6 @@ function ProjectActionDialogs({
       projectId: projectActionDialog.projectId || undefined,
     });
   });
-
-  const handleClose = () => setProjectActionDialog({ type: null, projectId: null });
 
   return (
     <>
@@ -1575,6 +1659,128 @@ function ProjectActionDialogs({
               <p className="text-muted-foreground text-center py-8">{t("projects.noDocumentsForProject")}</p>
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Custom Fields Dialog */}
+      <Dialog open={projectActionDialog.type === 'customFields'} onOpenChange={handleClose}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Custom Fields</DialogTitle>
+            <DialogDescription>
+              Manage custom fields for this project. Add, edit, or delete key-value pairs.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {/* Existing Custom Fields */}
+            <div className="max-h-[300px] overflow-y-auto space-y-2">
+              {Object.keys(customFields).length > 0 ? (
+                Object.entries(customFields).map(([key, value]) => (
+                  <Card key={key}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="flex-1 space-y-2">
+                          <div>
+                            <label className="text-sm font-medium text-muted-foreground">Field Name</label>
+                            <p className="font-semibold" data-testid={`text-custom-field-key-${key}`}>{key}</p>
+                          </div>
+                          <div>
+                            <label className="text-sm font-medium text-muted-foreground">Value</label>
+                            {editingFieldKey === key ? (
+                              <Input
+                                value={value}
+                                onChange={(e) => handleUpdateCustomField(key, e.target.value)}
+                                onBlur={() => setEditingFieldKey(null)}
+                                autoFocus
+                                data-testid={`input-edit-field-${key}`}
+                              />
+                            ) : (
+                              <p 
+                                className="cursor-pointer hover-elevate p-2 rounded border" 
+                                onClick={() => setEditingFieldKey(key)}
+                                data-testid={`text-custom-field-value-${key}`}
+                              >
+                                {value || <span className="text-muted-foreground italic">Empty</span>}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDeleteCustomField(key)}
+                          data-testid={`button-delete-field-${key}`}
+                        >
+                          <X className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              ) : (
+                <p className="text-muted-foreground text-center py-8">
+                  No custom fields yet. Add one below.
+                </p>
+              )}
+            </div>
+
+            {/* Add New Field */}
+            <Card className="border-dashed">
+              <CardContent className="p-4">
+                <div className="space-y-3">
+                  <h4 className="font-semibold text-sm">Add New Field</h4>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-sm font-medium">Field Name</label>
+                      <Input
+                        placeholder="e.g., Building Type"
+                        value={newFieldKey}
+                        onChange={(e) => setNewFieldKey(e.target.value)}
+                        data-testid="input-new-field-key"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Value</label>
+                      <Input
+                        placeholder="e.g., Commercial"
+                        value={newFieldValue}
+                        onChange={(e) => setNewFieldValue(e.target.value)}
+                        onKeyPress={(e) => e.key === 'Enter' && handleAddCustomField()}
+                        data-testid="input-new-field-value"
+                      />
+                    </div>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddCustomField}
+                    disabled={!newFieldKey.trim()}
+                    className="w-full"
+                    data-testid="button-add-field"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add Field
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={handleClose}
+              data-testid="button-cancel-custom-fields"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSaveCustomFields}
+              disabled={saveCustomFieldsMutation.isPending}
+              data-testid="button-save-custom-fields"
+            >
+              {saveCustomFieldsMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

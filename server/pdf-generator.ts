@@ -6,6 +6,85 @@ import type { GeneratedReport } from './report-generator.js';
 const execAsync = promisify(exec);
 
 /**
+ * Replaces template variables in text with actual data values
+ * Supports:
+ * - {{client.fieldName}} - replaced with data.client.fieldName
+ * - {{project.fieldName}} - replaced with data.project.fieldName
+ * - {{project.customField}} - replaced with data.project.customFields.customField (from JSON)
+ * - {{survey.fieldName}} - replaced with data.fieldName (survey data)
+ * 
+ * Returns empty string if variable doesn't exist
+ */
+function replaceVariables(text: string, data: any): string {
+  if (!text) return text;
+  
+  return text.replace(/\{\{([^}]+)\}\}/g, (match, variable) => {
+    const trimmedVar = variable.trim();
+    const parts = trimmedVar.split('.');
+    
+    if (parts.length < 2) {
+      return ''; // Invalid variable format
+    }
+    
+    const [prefix, ...fieldParts] = parts;
+    const fieldName = fieldParts.join('.');
+    
+    try {
+      switch (prefix) {
+        case 'client':
+          if (data.client && data.client[fieldName] !== undefined) {
+            return String(data.client[fieldName]);
+          }
+          return '';
+        
+        case 'project':
+          if (!data.project) return '';
+          
+          // Check if this is a custom field (check customFields JSON object first)
+          if (data.project.customFields) {
+            // Parse customFields if it's a string
+            const customFields = typeof data.project.customFields === 'string' 
+              ? JSON.parse(data.project.customFields) 
+              : data.project.customFields;
+            
+            if (customFields[fieldName] !== undefined) {
+              return String(customFields[fieldName]);
+            }
+          }
+          
+          // Otherwise, check direct project field
+          if (data.project[fieldName] !== undefined) {
+            return String(data.project[fieldName]);
+          }
+          return '';
+        
+        case 'survey':
+          // Survey data is at the root level of data object
+          if (data[fieldName] !== undefined) {
+            // Format dates nicely if it's a date field
+            if (fieldName === 'date' && data[fieldName]) {
+              const date = new Date(data[fieldName]);
+              return date.toLocaleDateString('nl-NL', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+              });
+            }
+            return String(data[fieldName]);
+          }
+          return '';
+        
+        default:
+          return '';
+      }
+    } catch (error) {
+      console.error(`Error replacing variable ${match}:`, error);
+      return '';
+    }
+  });
+}
+
+/**
  * Converts relative URLs to absolute URLs for Puppeteer
  */
 function makeAbsoluteUrl(url: string): string {
@@ -78,23 +157,41 @@ function generateReportHTML(report: GeneratedReport): string {
         return `<div class="block-logo placeholder">Logo</div>`;
       
       case 'text':
+        const replacedText = replaceVariables(content.text || '', report.data);
         return `<div class="block-text" style="text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap;">
-          ${content.text || ''}
+          ${replacedText}
         </div>`;
       
       case 'reportHeader':
+        const replacedTitle = replaceVariables(content.title || '', report.data);
+        const replacedSubtitle = replaceVariables(content.subtitle || '', report.data);
         return `<div class="block-report-header">
-          ${content.title ? `<h1 style="margin: 0 0 0.5rem 0; font-size: 24px; font-weight: bold;">${content.title}</h1>` : ''}
-          ${content.subtitle ? `<p style="margin: 0; font-size: 14px; color: #666;">${content.subtitle}</p>` : ''}
+          ${replacedTitle ? `<h1 style="margin: 0 0 0.5rem 0; font-size: 24px; font-weight: bold;">${replacedTitle}</h1>` : ''}
+          ${replacedSubtitle ? `<p style="margin: 0; font-size: 14px; color: #666;">${replacedSubtitle}</p>` : ''}
         </div>`;
       
       case 'companyInfo':
         const lines: string[] = [];
-        if (content.companyName && settings.showCompanyName) lines.push(`<div style="margin-bottom: 4px;"><strong>${content.companyName}</strong></div>`);
-        if (content.address && settings.showAddress) lines.push(`<div style="margin-bottom: 4px;">${content.address}</div>`);
-        if (content.phone && settings.showPhone) lines.push(`<div style="margin-bottom: 4px;">Phone: ${content.phone}</div>`);
-        if (content.email && settings.showEmail) lines.push(`<div style="margin-bottom: 4px;">Email: ${content.email}</div>`);
-        if (content.website && settings.showWebsite) lines.push(`<div style="margin-bottom: 4px;">Website: ${content.website}</div>`);
+        if (content.companyName && settings.showCompanyName) {
+          const replacedCompanyName = replaceVariables(content.companyName, report.data);
+          lines.push(`<div style="margin-bottom: 4px;"><strong>${replacedCompanyName}</strong></div>`);
+        }
+        if (content.address && settings.showAddress) {
+          const replacedAddress = replaceVariables(content.address, report.data);
+          lines.push(`<div style="margin-bottom: 4px;">${replacedAddress}</div>`);
+        }
+        if (content.phone && settings.showPhone) {
+          const replacedPhone = replaceVariables(content.phone, report.data);
+          lines.push(`<div style="margin-bottom: 4px;">Phone: ${replacedPhone}</div>`);
+        }
+        if (content.email && settings.showEmail) {
+          const replacedEmail = replaceVariables(content.email, report.data);
+          lines.push(`<div style="margin-bottom: 4px;">Email: ${replacedEmail}</div>`);
+        }
+        if (content.website && settings.showWebsite) {
+          const replacedWebsite = replaceVariables(content.website, report.data);
+          lines.push(`<div style="margin-bottom: 4px;">Website: ${replacedWebsite}</div>`);
+        }
         
         return `<div class="block-company-info" style="font-size: 12px; line-height: 1.6;">
           ${lines.join('')}
@@ -107,7 +204,8 @@ function generateReportHTML(report: GeneratedReport): string {
           const absoluteImageUrl = makeAbsoluteUrl(imageUrl);
           
           // Backward compatible caption: prefer settings.caption, fallback to content.caption
-          const caption = settings.caption || content.caption || "";
+          const rawCaption = settings.caption || content.caption || "";
+          const caption = replaceVariables(rawCaption, report.data);
           const showCaption = settings.showCaption !== false; // Default to true
           
           // Determine max-width based on size setting (8cm = medium, scaled proportionally)
@@ -190,10 +288,13 @@ function generateReportHTML(report: GeneratedReport): string {
         
         // Translate header based on survey language
         const defaultTitle = surveyLanguage === 'nl' ? 'Contacten' : 'Contacts';
+        const contactsTitle = content.title 
+          ? replaceVariables(content.title, report.data)
+          : defaultTitle;
         
         return `<div class="block-contacts">
           <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;" />
-          ${content.title ? `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${content.title}</h3>` : `<h3 style="margin: 0 0 1rem 0; font-size: 16px;">${defaultTitle}</h3>`}
+          <h3 style="margin: 0 0 1rem 0; font-size: 16px;">${contactsTitle}</h3>
           ${contactsHTML}
           <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 1rem 0;" />
         </div>`;

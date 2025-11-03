@@ -93,6 +93,11 @@ export default function ReportTemplateBuilder() {
     enabled: !!id,
   });
 
+  // Fetch all projects to extract custom field names for dynamic variables
+  const { data: projects = [] } = useQuery<any[]>({
+    queryKey: ["/api/projects"],
+  });
+
   // Fetch sample data for live preview
   const { data: sampleData } = useQuery({
     queryKey: ["/api/report-templates/sample-data"],
@@ -103,14 +108,28 @@ export default function ReportTemplateBuilder() {
       }
       return response.json();
     },
-    onError: () => {
-      toast({
-        title: "Preview Error",
-        description: "Failed to load sample data for preview",
-        variant: "destructive",
-      });
-    },
   });
+
+  // Generate extended allowed variables by including custom project fields
+  const extendedAllowedVariables = useMemo(() => {
+    const baseVariables = (template?.allowedVariables as string[]) || [];
+    
+    // Extract all unique custom field names from all projects
+    const customFieldNames = new Set<string>();
+    projects.forEach((project: any) => {
+      if (project.customFields && typeof project.customFields === 'object') {
+        Object.keys(project.customFields).forEach(fieldName => {
+          customFieldNames.add(`project.${fieldName}`);
+        });
+      }
+    });
+    
+    // Combine base variables with custom field variables
+    const allVariables = [...baseVariables, ...Array.from(customFieldNames)];
+    
+    // Remove duplicates and return
+    return Array.from(new Set(allVariables));
+  }, [template?.allowedVariables, projects]);
 
   // Generate live preview data whenever blocks change
   const livePreviewData = useMemo(() => {
@@ -552,7 +571,7 @@ export default function ReportTemplateBuilder() {
               block={selectedBlockObj}
               onUpdate={handleUpdateBlock}
               isPending={updateBlockMutation.isPending}
-              allowedVariables={template?.allowedVariables as string[] || []}
+              allowedVariables={extendedAllowedVariables}
             />
           </div>
         </div>

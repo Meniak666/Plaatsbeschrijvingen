@@ -1084,17 +1084,19 @@ function ProjectActionDialogs({
     setSelectedCustomFieldTemplateId(templateId);
     
     if (!templateId || templateId === "none") {
-      // Clear all fields when "None" is selected
-      setCustomFields({});
+      // Don't clear existing fields - just reset template selection
       return;
     }
 
     const template = customFieldTemplates?.find(t => t.id === templateId);
     if (template && template.fieldNames && Array.isArray(template.fieldNames)) {
-      // Create an object with field names as keys and empty strings as values
-      const newFields: Record<string, any> = {};
+      // Merge template field names with existing custom fields
+      // Only add new fields with empty values, preserve existing values
+      const newFields: Record<string, any> = { ...customFields };
       template.fieldNames.forEach((fieldName: string) => {
-        newFields[fieldName] = "";
+        if (!(fieldName in newFields)) {
+          newFields[fieldName] = "";
+        }
       });
       setCustomFields(newFields);
     }

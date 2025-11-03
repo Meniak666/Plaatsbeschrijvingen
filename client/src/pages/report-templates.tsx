@@ -111,17 +111,12 @@ export default function ReportTemplates() {
     },
   });
 
-  // Custom Field Templates form with simple validation
-  const fieldTemplateSchema = z.object({
-    name: z.string().min(1, "Name is required"),
-    fieldNames: z.string().min(1, "At least one field name is required"),
-  });
-
-  const fieldTemplateForm = useForm<z.infer<typeof fieldTemplateSchema>>({
-    resolver: zodResolver(fieldTemplateSchema),
+  // Custom Field Templates form - use imported schema
+  const fieldTemplateForm = useForm<InsertCustomFieldTemplate>({
+    resolver: zodResolver(insertCustomFieldTemplateSchema.omit({ userId: true })),
     defaultValues: {
       name: "",
-      fieldNames: "",
+      fieldNames: [] as any,
     },
   });
 
@@ -273,24 +268,21 @@ export default function ReportTemplates() {
     setEditingFieldTemplate(null);
     fieldTemplateForm.reset({
       name: "",
-      fieldNames: "",
+      fieldNames: [] as any,
     });
     setFieldTemplateOpen(true);
   };
 
   const handleEditFieldTemplate = (template: CustomFieldTemplate) => {
     setEditingFieldTemplate(template);
-    const fieldNamesString = Array.isArray(template.fieldNames) 
-      ? template.fieldNames.join('\n') 
-      : '';
     fieldTemplateForm.reset({
       name: template.name,
-      fieldNames: fieldNamesString,
+      fieldNames: template.fieldNames as any,
     });
     setFieldTemplateOpen(true);
   };
 
-  const onFieldTemplateSubmit = (data: z.infer<typeof fieldTemplateSchema>) => {
+  const onFieldTemplateSubmit = (data: InsertCustomFieldTemplate) => {
     if (!user?.id) {
       toast({
         title: "Error",
@@ -300,15 +292,9 @@ export default function ReportTemplates() {
       return;
     }
 
-    // Parse field names from textarea (split by newline, trim, filter empty)
-    const fieldNames = data.fieldNames
-      .split('\n')
-      .map(line => line.trim())
-      .filter(Boolean);
-
     const submitData: InsertCustomFieldTemplate = {
       name: data.name,
-      fieldNames: fieldNames as any,
+      fieldNames: data.fieldNames,
       userId: user.id,
     };
 
@@ -636,7 +622,14 @@ export default function ReportTemplates() {
                           <FormLabel>Field Names</FormLabel>
                           <FormControl>
                             <Textarea
-                              {...field}
+                              value={Array.isArray(field.value) ? field.value.join('\n') : ''}
+                              onChange={(e) => {
+                                const fieldNames = e.target.value
+                                  .split('\n')
+                                  .map(line => line.trim())
+                                  .filter(Boolean);
+                                field.onChange(fieldNames);
+                              }}
                               placeholder="Enter field names, one per line&#10;e.g.:&#10;siteId&#10;buildingNumber&#10;floorLevel"
                               data-testid="input-field-names"
                               rows={6}

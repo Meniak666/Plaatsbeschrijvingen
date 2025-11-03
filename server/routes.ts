@@ -819,11 +819,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { data: projects, total, totalPages } = await storage.getProjects(page, limit);
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
-      const aiDomains = await storage.getAiDomains();
       
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const templateMap = new Map(templates.map(t => [t.id, t]));
-      const aiDomainMap = new Map(aiDomains.map(d => [d.id, d]));
       
       const projectsWithRelations = projects.map(project => {
         const client = project.clientId ? clientMap.get(project.clientId) : undefined;
@@ -831,7 +829,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ...project,
           client,
           template: client?.templateId ? templateMap.get(client.templateId) : undefined,
-          aiDomain: project.aiDomainId ? aiDomainMap.get(project.aiDomainId) : undefined,
         };
       });
       
@@ -853,11 +850,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { data: projects } = await storage.getProjects(1, 10000);
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
-      const aiDomains = await storage.getAiDomains();
       
       const clientMap = new Map(clients.map(c => [c.id, c]));
       const templateMap = new Map(templates.map(t => [t.id, t]));
-      const aiDomainMap = new Map(aiDomains.map(d => [d.id, d]));
       
       const projectsWithRelations = projects.map(project => {
         const client = project.clientId ? clientMap.get(project.clientId) : undefined;
@@ -865,7 +860,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           ...project,
           client,
           template: client?.templateId ? templateMap.get(client.templateId) : undefined,
-          aiDomain: project.aiDomainId ? aiDomainMap.get(project.aiDomainId) : undefined,
         };
       });
       
@@ -885,17 +879,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Include client relationship with template info
       const clients = await storage.getClients();
       const templates = await storage.getTemplates();
-      const aiDomains = await storage.getAiDomains();
       
       const client = project.clientId ? clients.find(c => c.id === project.clientId) : undefined;
       const template = client?.templateId ? templates.find(t => t.id === client.templateId) : undefined;
-      const aiDomain = project.aiDomainId ? aiDomains.find(d => d.id === project.aiDomainId) : undefined;
       
       res.json({
         ...project,
         client,
         template,
-        aiDomain,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch project" });
@@ -1912,43 +1903,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log("[SURVEYS V2] Created survey:", survey.id);
       
-      // Create AI feedback entries for each site photo
-      if (surveyData.sitePhotosData && surveyData.sitePhotosData.length > 0) {
-        const userId = (req as any).user?.id || null;
-        
-        for (const photoData of surveyData.sitePhotosData) {
-          // Determine feedback type based on user selections
-          let feedbackType: 'confirmation' | 'correction' | 'rejection' = 'confirmation';
-          
-          // If user selected different violations than AI predicted, it's a correction
-          const hasCustomViolations = photoData.customViolations.length > 0;
-          const selectedAllAIPredictions = photoData.selectedIndices.length === photoData.aiPrediction.length;
-          const selectedNoAIPredictions = photoData.selectedIndices.length === 0 && !hasCustomViolations;
-          
-          if (hasCustomViolations || (!selectedAllAIPredictions && !selectedNoAIPredictions)) {
-            feedbackType = 'correction';
-          } else if (selectedNoAIPredictions && photoData.aiPrediction.length > 0) {
-            feedbackType = 'rejection';
-          }
-          
-          // Create the feedback entry
-          // Note: surveyId is null for V2 surveys since they're in surveysV2 table, not surveys table
-          await storage.createAiFeedback({
-            surveyId: null, // V2 surveys are in surveysV2 table, not the old surveys table
-            subsectionId: null, // V2 surveys don't use templates
-            templateId: null,   // V2 surveys don't use templates
-            photoUrl: photoData.photoUrl,
-            aiPrediction: photoData.aiPrediction,
-            userCorrection: photoData.selectedIndices.map(idx => idx.toString()),
-            feedbackType,
-            userId,
-            notes: hasCustomViolations ? `Custom violations: ${photoData.customViolations.join(', ')}` : null,
-          });
-        }
-        
-        console.log("[SURVEYS V2] Created", surveyData.sitePhotosData.length, "AI feedback entries");
-      }
-      
       res.status(201).json(survey);
     } catch (error) {
       console.error("[SURVEYS V2] Failed to create survey:", error);
@@ -2042,50 +1996,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("[SURVEYS V2] Failed to delete survey:", error);
       res.status(500).json({ error: "Failed to delete survey" });
-    }
-  });
-
-  // Get AI training accuracy by category and sentiment
-  app.get("/api/ai/training-accuracy", async (req, res) => {
-    try {
-      const trainingExamples = await storage.getAiTraining();
-
-      // Simplified accuracy calculation based on training examples count
-      // For now, if there are 3+ training examples for a category/sentiment, consider it 100% trained
-      const accuracyMap: Record<string, number> = {};
-      
-      // Group training examples by category and sentiment
-      const trainingGroups: Record<string, typeof trainingExamples> = {};
-      trainingExamples.forEach((example) => {
-        const key = `${example.category}:${example.isGoodPractice}`;
-        if (!trainingGroups[key]) {
-          trainingGroups[key] = [];
-        }
-        trainingGroups[key].push(example);
-      });
-
-      // Calculate accuracy based on number of training examples
-      // 3+ examples = 100% (fully trained)
-      // 2 examples = 66%
-      // 1 example = 33%
-      // 0 examples = 0%
-      Object.entries(trainingGroups).forEach(([key, examples]) => {
-        const count = examples.length;
-        if (count >= 3) {
-          accuracyMap[key] = 100;
-        } else if (count === 2) {
-          accuracyMap[key] = 66;
-        } else if (count === 1) {
-          accuracyMap[key] = 33;
-        } else {
-          accuracyMap[key] = 0;
-        }
-      });
-
-      res.json(accuracyMap);
-    } catch (error) {
-      console.error("[AI] Failed to calculate training accuracy:", error);
-      res.status(500).json({ error: "Failed to calculate training accuracy" });
     }
   });
 

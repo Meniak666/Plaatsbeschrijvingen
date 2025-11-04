@@ -1049,7 +1049,8 @@ function ProjectActionDialogs({
     if (newFieldKey.trim() && projectActionDialog.projectId) {
       const updatedFields = {
         ...customFields,
-        [newFieldKey.trim()]: newFieldValue.trim() || "",
+        // Preserve whitespace and line breaks in values
+        [newFieldKey.trim()]: newFieldValue || "",
       };
       setCustomFields(updatedFields);
       setNewFieldKey("");
@@ -1775,16 +1776,17 @@ function ProjectActionDialogs({
                           <div>
                             <label className="text-sm font-medium text-muted-foreground">Value</label>
                             {editingFieldKey === key ? (
-                              <Input
+                              <Textarea
                                 value={value}
                                 onChange={(e) => handleUpdateCustomField(key, e.target.value)}
                                 onBlur={() => setEditingFieldKey(null)}
                                 autoFocus
+                                className="min-h-[80px] font-mono text-sm"
                                 data-testid={`input-edit-field-${key}`}
                               />
                             ) : (
                               <p 
-                                className="cursor-pointer hover-elevate p-2 rounded border" 
+                                className="cursor-pointer hover-elevate p-2 rounded border whitespace-pre-wrap font-mono text-sm" 
                                 onClick={() => setEditingFieldKey(key)}
                                 data-testid={`text-custom-field-value-${key}`}
                               >
@@ -1828,12 +1830,12 @@ function ProjectActionDialogs({
                       />
                     </div>
                     <div>
-                      <label className="text-sm font-medium">Value</label>
-                      <Input
-                        placeholder="e.g., Commercial"
+                      <label className="text-sm font-medium">Value (supports multiple lines)</label>
+                      <Textarea
+                        placeholder="e.g., John Doe&#10;123 Main St&#10;Tel: 555-1234"
                         value={newFieldValue}
                         onChange={(e) => setNewFieldValue(e.target.value)}
-                        onKeyPress={(e) => e.key === 'Enter' && handleAddCustomField()}
+                        className="min-h-[80px] font-mono text-sm"
                         data-testid="input-new-field-value"
                       />
                     </div>

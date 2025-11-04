@@ -33,7 +33,8 @@ function replaceVariables(text: string, data: any): string {
       switch (prefix) {
         case 'client':
           if (data.client && data.client[fieldName] !== undefined) {
-            return String(data.client[fieldName]);
+            // Convert newlines to <br> tags for HTML rendering
+            return String(data.client[fieldName]).replace(/\n/g, '<br>');
           }
           return '';
         
@@ -48,13 +49,15 @@ function replaceVariables(text: string, data: any): string {
               : data.project.customFields;
             
             if (customFields[fieldName] !== undefined) {
-              return String(customFields[fieldName]);
+              // Convert newlines to <br> tags for HTML rendering
+              return String(customFields[fieldName]).replace(/\n/g, '<br>');
             }
           }
           
           // Otherwise, check direct project field
           if (data.project[fieldName] !== undefined) {
-            return String(data.project[fieldName]);
+            // Convert newlines to <br> tags for HTML rendering
+            return String(data.project[fieldName]).replace(/\n/g, '<br>');
           }
           return '';
         
@@ -70,7 +73,8 @@ function replaceVariables(text: string, data: any): string {
                 day: 'numeric'
               });
             }
-            return String(data[fieldName]);
+            // Convert newlines to <br> tags for HTML rendering
+            return String(data[fieldName]).replace(/\n/g, '<br>');
           }
           return '';
         
@@ -153,7 +157,8 @@ function generateReportHTML(report: GeneratedReport): string {
         // Sanitize HTML to only allow safe formatting tags without attributes
         const sanitizeHtml = (html: string): string => {
           // Allowlist of safe tags (without attributes)
-          const allowedTags = ['b', 'i', 'u', 'strong', 'em'];
+          // 'br' tag is self-closing and used for line breaks from custom fields
+          const allowedTags = ['b', 'i', 'u', 'strong', 'em', 'br'];
           
           // First, escape all HTML
           let escaped = html
@@ -167,9 +172,11 @@ function generateReportHTML(report: GeneratedReport): string {
             const openRegex = new RegExp(`&lt;${tag}(?:\\s[^&]*?)?&gt;`, 'gi');
             escaped = escaped.replace(openRegex, `<${tag}>`);
             
-            // Restore closing tags
-            const closeRegex = new RegExp(`&lt;/${tag}&gt;`, 'gi');
-            escaped = escaped.replace(closeRegex, `</${tag}>`);
+            // Restore closing tags (only for non-self-closing tags)
+            if (tag !== 'br') {
+              const closeRegex = new RegExp(`&lt;/${tag}&gt;`, 'gi');
+              escaped = escaped.replace(closeRegex, `</${tag}>`);
+            }
           });
           
           return escaped;

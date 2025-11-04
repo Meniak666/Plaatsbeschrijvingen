@@ -82,7 +82,8 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
   // Sanitize HTML to only allow safe formatting tags without attributes
   const sanitizeHtml = (html: string): string => {
     // Allowlist of safe tags (without attributes)
-    const allowedTags = ['b', 'i', 'u', 'strong', 'em'];
+    // 'br' tag is self-closing and used for line breaks from custom fields
+    const allowedTags = ['b', 'i', 'u', 'strong', 'em', 'br'];
     
     // First, escape all HTML
     let escaped = html
@@ -96,9 +97,11 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
       const openRegex = new RegExp(`&lt;${tag}(?:\\s[^&]*?)?&gt;`, 'gi');
       escaped = escaped.replace(openRegex, `<${tag}>`);
       
-      // Restore closing tags
-      const closeRegex = new RegExp(`&lt;/${tag}&gt;`, 'gi');
-      escaped = escaped.replace(closeRegex, `</${tag}>`);
+      // Restore closing tags (only for non-self-closing tags)
+      if (tag !== 'br') {
+        const closeRegex = new RegExp(`&lt;/${tag}&gt;`, 'gi');
+        escaped = escaped.replace(closeRegex, `</${tag}>`);
+      }
     });
     
     return escaped;

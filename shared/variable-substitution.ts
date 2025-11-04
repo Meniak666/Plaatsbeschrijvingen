@@ -62,8 +62,8 @@ export function formatValue(value: any, options: SubstitutionOptions = {}): stri
     return value.map(v => formatValue(v, options)).join(", ");
   }
 
-  // Return as string
-  return String(value);
+  // Return as string and convert line breaks to <br> tags for HTML rendering
+  return String(value).replace(/\n/g, '<br>');
 }
 
 export function substituteVariables(

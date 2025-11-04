@@ -98,6 +98,7 @@ function getNestedValue(obj: any, path: string): any {
 /**
  * Replaces all {{variable}} patterns in text with values from data object
  * Supports both flat variables ({{variableName}}) and nested paths ({{project.EXPERT}})
+ * Converts line breaks in variable values to <br> tags for HTML rendering
  */
 export function substituteVariables(text: string, data: ReportData): string {
   if (!text) return text;
@@ -111,7 +112,9 @@ export function substituteVariables(text: string, data: ReportData): string {
     const placeholder = `{{${variable}}}`;
     
     if (value !== undefined && value !== null) {
-      result = result.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), String(value));
+      // Convert newlines to <br> tags for HTML rendering in PDFs
+      const valueStr = String(value).replace(/\n/g, '<br>');
+      result = result.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), valueStr);
     }
   });
   

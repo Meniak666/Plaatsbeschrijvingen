@@ -2,6 +2,9 @@ import { useState, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { 
   ArrowLeft, 
   Plus, 
@@ -17,7 +20,9 @@ import {
   Eye,
   Download,
   FileDown,
-  Settings2
+  Settings2,
+  ChevronDown,
+  ChevronUp
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -32,12 +37,43 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { apiRequest } from "@/lib/queryClient";
 import { queryClient } from "@/lib/queryClient";
 import type { ReportTemplate } from "@shared/schema";
+import { headerConfigSchema, footerConfigSchema } from "@shared/schema";
 import type { LucideIcon } from "lucide-react";
 import { BlockEditorWrapper } from "@/components/block-editors";
 import { BlockPreview } from "@/components/report-preview-blocks";
+
+// Combined header/footer settings schema for the form
+const pdfSettingsSchema = z.object({
+  headerEnabled: z.boolean().default(false),
+  headerShowLogo: z.boolean().default(false),
+  headerLogoUrl: z.string().optional(),
+  headerShowCompanyInfo: z.boolean().default(false),
+  headerCompanyInfoTable: z.string().optional(),
+  headerCustomText: z.string().optional(),
+  footerEnabled: z.boolean().default(false),
+  footerText: z.string().optional(),
+  footerShowPageNumbers: z.boolean().default(true),
+});
 
 // Block type icons and metadata
 const BLOCK_TYPES: Array<{
@@ -81,6 +117,7 @@ export default function ReportTemplateBuilder() {
   const [zoneDialogOpen, setZoneDialogOpen] = useState(false);
   const [selectedBlockType, setSelectedBlockType] = useState<string | null>(null);
   const [showLivePreview, setShowLivePreview] = useState(true); // Toggle for preview panel
+  const [pdfSettingsOpen, setPdfSettingsOpen] = useState(false); // Toggle for PDF settings collapsible
 
   // Fetch template details
   const { data: template, isLoading: templateLoading } = useQuery<ReportTemplate>({
@@ -225,6 +262,88 @@ export default function ReportTemplateBuilder() {
     },
   });
 
+  // PDF Settings Form
+  const pdfSettingsForm = useForm({
+    resolver: zodResolver(pdfSettingsSchema),
+    defaultValues: {
+      headerEnabled: (template?.headerConfig as any)?.enabled || false,
+      headerShowLogo: (template?.headerConfig as any)?.showLogo || false,
+      headerLogoUrl: (template?.headerConfig as any)?.logoUrl || "",
+      headerShowCompanyInfo: (template?.headerConfig as any)?.showCompanyInfo || false,
+      headerCompanyInfoTable: (template?.headerConfig as any)?.companyInfoTable || "",
+      headerCustomText: (template?.headerConfig as any)?.customText || "",
+      footerEnabled: (template?.footerConfig as any)?.enabled || false,
+      footerText: (template?.footerConfig as any)?.footerText || "",
+      footerShowPageNumbers: (template?.footerConfig as any)?.showPageNumbers ?? true,
+    },
+  });
+
+  // Update template header/footer config mutation
+  const updatePdfSettingsMutation = useMutation({
+    mutationFn: async (data: z.infer<typeof pdfSettingsSchema>) => {
+      // Helper to convert empty strings to undefined
+      const emptyToUndefined = (value: string | undefined) => 
+        value && value.trim() !== "" ? value : undefined;
+      
+      // Transform form data and validate with shared schemas
+      const headerConfig = headerConfigSchema.parse({
+        enabled: data.headerEnabled,
+        showLogo: data.headerShowLogo,
+        logoUrl: emptyToUndefined(data.headerLogoUrl),
+        showCompanyInfo: data.headerShowCompanyInfo,
+        companyInfoTable: emptyToUndefined(data.headerCompanyInfoTable),
+        customText: emptyToUndefined(data.headerCustomText),
+      });
+      
+      const footerConfig = footerConfigSchema.parse({
+        enabled: data.footerEnabled,
+        footerText: emptyToUndefined(data.footerText),
+        showPageNumbers: data.footerShowPageNumbers,
+      });
+
+      const response = await apiRequest("PATCH", `/api/report-templates/${id}`, {
+        headerConfig,
+        footerConfig,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates", id] });
+      toast({
+        title: "PDF Settings Saved",
+        description: "Header and footer settings have been updated",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Save Error",
+        description: "Failed to save PDF settings",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Watch header/footer enabled state to auto-save when toggled
+  const headerEnabled = pdfSettingsForm.watch("headerEnabled");
+  const footerEnabled = pdfSettingsForm.watch("footerEnabled");
+
+  // Reset form when template loads with existing config
+  useEffect(() => {
+    if (template) {
+      pdfSettingsForm.reset({
+        headerEnabled: (template.headerConfig as any)?.enabled || false,
+        headerShowLogo: (template.headerConfig as any)?.showLogo || false,
+        headerLogoUrl: (template.headerConfig as any)?.logoUrl || "",
+        headerShowCompanyInfo: (template.headerConfig as any)?.showCompanyInfo || false,
+        headerCompanyInfoTable: (template.headerConfig as any)?.companyInfoTable || "",
+        headerCustomText: (template.headerConfig as any)?.customText || "",
+        footerEnabled: (template.footerConfig as any)?.enabled || false,
+        footerText: (template.footerConfig as any)?.footerText || "",
+        footerShowPageNumbers: (template.footerConfig as any)?.showPageNumbers ?? true,
+      });
+    }
+  }, [template, pdfSettingsForm]);
+
   // Get next order index for a zone
   const getNextOrderIndex = (zone: string): number => {
     const zoneBlocks = blocks.filter((b) => b.layoutZone === zone);
@@ -345,6 +464,258 @@ export default function ReportTemplateBuilder() {
               })}
             </div>
           </div>
+
+          <Separator />
+
+          {/* PDF Settings - Header/Footer Configuration */}
+          <Collapsible
+            open={pdfSettingsOpen}
+            onOpenChange={setPdfSettingsOpen}
+            data-testid="pdf-settings-collapsible"
+          >
+            <CollapsibleTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-between hover-elevate"
+                data-testid="button-toggle-pdf-settings"
+              >
+                <div className="flex items-center gap-2">
+                  <Settings2 className="w-4 h-4" />
+                  <span className="text-sm font-semibold">PDF Settings</span>
+                </div>
+                {pdfSettingsOpen ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-4 mt-4">
+              <p className="text-xs text-muted-foreground">
+                Configure repeating headers and footers for PDF reports
+              </p>
+              
+              <Form {...pdfSettingsForm}>
+                <form
+                  onSubmit={pdfSettingsForm.handleSubmit((data) =>
+                    updatePdfSettingsMutation.mutate(data)
+                  )}
+                  className="space-y-4"
+                >
+                  {/* Header Settings */}
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-sm">Header Settings</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <FormField
+                        control={pdfSettingsForm.control}
+                        name="headerEnabled"
+                        render={({ field }) => (
+                          <FormItem className="flex items-center justify-between space-y-0">
+                            <FormLabel className="text-sm">Enable Header</FormLabel>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                data-testid="switch-header-enabled"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+
+                      {headerEnabled && (
+                        <>
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="headerShowLogo"
+                            render={({ field }) => (
+                              <FormItem className="flex items-center justify-between space-y-0">
+                                <FormLabel className="text-sm">Show Logo</FormLabel>
+                                <FormControl>
+                                  <Switch
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    data-testid="switch-header-show-logo"
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+
+                          {pdfSettingsForm.watch("headerShowLogo") && (
+                            <FormField
+                              control={pdfSettingsForm.control}
+                              name="headerLogoUrl"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel className="text-xs">Logo URL</FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      {...field}
+                                      placeholder="/uploads/logo.png"
+                                      className="text-sm"
+                                      data-testid="input-header-logo-url"
+                                    />
+                                  </FormControl>
+                                  <FormDescription className="text-xs">
+                                    Path to uploaded logo image
+                                  </FormDescription>
+                                </FormItem>
+                              )}
+                            />
+                          )}
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="headerShowCompanyInfo"
+                            render={({ field }) => (
+                              <FormItem className="flex items-center justify-between space-y-0">
+                                <FormLabel className="text-sm">Show Company Info</FormLabel>
+                                <FormControl>
+                                  <Switch
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    data-testid="switch-header-show-company-info"
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+
+                          {pdfSettingsForm.watch("headerShowCompanyInfo") && (
+                            <FormField
+                              control={pdfSettingsForm.control}
+                              name="headerCompanyInfoTable"
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel className="text-xs">Company Info</FormLabel>
+                                  <FormControl>
+                                    <Textarea
+                                      {...field}
+                                      placeholder="Company Name&#10;Address Line 1&#10;Phone: {{company.phone}}"
+                                      rows={3}
+                                      className="text-sm font-mono"
+                                      data-testid="textarea-header-company-info"
+                                    />
+                                  </FormControl>
+                                  <FormDescription className="text-xs">
+                                    Multi-line text (supports variables)
+                                  </FormDescription>
+                                </FormItem>
+                              )}
+                            />
+                          )}
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="headerCustomText"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Custom Header Text</FormLabel>
+                                <FormControl>
+                                  <Textarea
+                                    {...field}
+                                    placeholder="Safety Inspection Report - {{client.name}}"
+                                    rows={2}
+                                    className="text-sm font-mono"
+                                    data-testid="textarea-header-custom-text"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Optional additional text (supports variables)
+                                </FormDescription>
+                              </FormItem>
+                            )}
+                          />
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* Footer Settings */}
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-sm">Footer Settings</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <FormField
+                        control={pdfSettingsForm.control}
+                        name="footerEnabled"
+                        render={({ field }) => (
+                          <FormItem className="flex items-center justify-between space-y-0">
+                            <FormLabel className="text-sm">Enable Footer</FormLabel>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                data-testid="switch-footer-enabled"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+
+                      {footerEnabled && (
+                        <>
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="footerText"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Footer Text</FormLabel>
+                                <FormControl>
+                                  <Textarea
+                                    {...field}
+                                    placeholder="Confidential - {{client.name}}"
+                                    rows={2}
+                                    className="text-sm font-mono"
+                                    data-testid="textarea-footer-text"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Optional footer text (supports variables)
+                                </FormDescription>
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="footerShowPageNumbers"
+                            render={({ field }) => (
+                              <FormItem className="flex items-center justify-between space-y-0">
+                                <FormLabel className="text-sm">Show Page Numbers</FormLabel>
+                                <FormControl>
+                                  <Switch
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    data-testid="switch-footer-show-page-numbers"
+                                  />
+                                </FormControl>
+                              </FormItem>
+                            )}
+                          />
+                        </>
+                      )}
+                    </CardContent>
+                  </Card>
+
+                  {/* Save Button */}
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={updatePdfSettingsMutation.isPending}
+                    data-testid="button-save-pdf-settings"
+                  >
+                    {updatePdfSettingsMutation.isPending ? "Saving..." : "Save PDF Settings"}
+                  </Button>
+                </form>
+              </Form>
+            </CollapsibleContent>
+          </Collapsible>
         </div>
       </div>
 

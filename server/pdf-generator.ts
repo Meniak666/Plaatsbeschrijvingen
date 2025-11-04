@@ -13,6 +13,7 @@ const execAsync = promisify(exec);
  * - {{project.fieldName}} - replaced with data.project.fieldName
  * - {{project.customField}} - replaced with data.project.customFields.customField (from JSON)
  * - {{survey.fieldName}} - replaced with data.fieldName (survey data)
+ * - {{today}} - replaced with today's date (formatted as DD/MM/YYYY)
  * 
  * Preserves indentation for multi-line values
  * Returns empty string if variable doesn't exist
@@ -22,6 +23,17 @@ function replaceVariables(text: string, data: any): string {
   
   return text.replace(/\{\{([^}]+)\}\}/g, (match, variable, offset) => {
     const trimmedVar = variable.trim();
+    
+    // Handle {{today}} special variable
+    if (trimmedVar === 'today') {
+      const today = new Date();
+      return today.toLocaleDateString('nl-NL', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+    }
+    
     const parts = trimmedVar.split('.');
     
     if (parts.length < 2) {
@@ -542,9 +554,10 @@ function generateReportHTML(report: GeneratedReport): string {
   };
   
   // Generate zone HTML preserving block order
-  const headerHTML = renderZone(blocksByZone.header);
+  // NOTE: Header and footer zones are NOT rendered here - they're handled by
+  // Puppeteer's displayHeaderFooter (see generateHeaderTemplate/generateFooterTemplate)
+  // Only the body zone is rendered in the main HTML
   const bodyHTML = renderZone(blocksByZone.body);
-  const footerHTML = renderZone(blocksByZone.footer);
   
   // Complete HTML document
   return `
@@ -705,21 +718,9 @@ function generateReportHTML(report: GeneratedReport): string {
 </head>
 <body>
   <div class="page">
-    ${headerHTML ? `
-    <div class="header">
-      ${headerHTML}
-    </div>
-    ` : ''}
-    
     <div class="body">
       ${bodyHTML}
     </div>
-    
-    ${footerHTML ? `
-    <div class="footer">
-      ${footerHTML}
-    </div>
-    ` : ''}
   </div>
 </body>
 </html>

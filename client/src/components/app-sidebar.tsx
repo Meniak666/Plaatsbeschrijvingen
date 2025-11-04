@@ -78,6 +78,12 @@ const templateItems = [
     icon: MapPin,
     testId: "location-templates",
   },
+  {
+    titleKey: "nav.reportTemplates",
+    url: "/report-templates",
+    icon: FileText,
+    testId: "report-templates",
+  },
 ];
 
 export function AppSidebar() {

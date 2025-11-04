@@ -149,11 +149,54 @@ function generateReportHTML(report: GeneratedReport): string {
       
       case 'text':
         const replacedText = replaceVariables(content.text || '', report.data);
-        const fontSize = settings.fontSize || 14;
+        
+        // Sanitize HTML to only allow safe formatting tags without attributes
+        const sanitizeHtml = (html: string): string => {
+          // Allowlist of safe tags (without attributes)
+          const allowedTags = ['b', 'i', 'u', 'strong', 'em'];
+          
+          // First, escape all HTML
+          let escaped = html
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          
+          // Then restore only safe tags (opening and closing, without any attributes)
+          allowedTags.forEach(tag => {
+            // Restore opening tags (strip any attributes)
+            const openRegex = new RegExp(`&lt;${tag}(?:\\s[^&]*?)?&gt;`, 'gi');
+            escaped = escaped.replace(openRegex, `<${tag}>`);
+            
+            // Restore closing tags
+            const closeRegex = new RegExp(`&lt;/${tag}&gt;`, 'gi');
+            escaped = escaped.replace(closeRegex, `</${tag}>`);
+          });
+          
+          return escaped;
+        };
+        
+        const sanitizedText = sanitizeHtml(replacedText);
+        
+        // Map fontSize to actual pixel values
+        const fontSizeMap: Record<string, string> = {
+          'small': '12px',
+          'medium': '14px',
+          'large': '18px',
+          'xl': '24px'
+        };
+        const fontSize = fontSizeMap[settings.fontSize] || '14px';
+        
+        // Map alignment
         const textAlign = settings.alignment || 'left';
-        const fontWeight = settings.bold ? 'bold' : 'normal';
-        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}px; font-weight: ${fontWeight}; white-space: pre-wrap; width: 100%; margin-bottom: 1rem;">
-          ${replacedText}
+        
+        // Map fontWeight
+        const fontWeight = settings.fontWeight || 'normal';
+        
+        // Width style for full-width option
+        const widthStyle = settings.fullWidth ? 'width: 100%;' : '';
+        
+        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; white-space: pre-wrap; ${widthStyle} margin-bottom: 1rem;">
+          ${sanitizedText}
         </div>`;
       
       case 'reportHeader':

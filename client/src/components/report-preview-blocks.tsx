@@ -74,21 +74,48 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
     switch (settings.alignment) {
       case 'center': return 'text-center';
       case 'right': return 'text-right';
+      case 'justify': return 'text-justify';
       default: return 'text-left';
     }
+  };
+  
+  // Sanitize HTML to only allow safe formatting tags without attributes
+  const sanitizeHtml = (html: string): string => {
+    // Allowlist of safe tags (without attributes)
+    const allowedTags = ['b', 'i', 'u', 'strong', 'em'];
+    
+    // First, escape all HTML
+    let escaped = html
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    
+    // Then restore only safe tags (opening and closing, without any attributes)
+    allowedTags.forEach(tag => {
+      // Restore opening tags (strip any attributes)
+      const openRegex = new RegExp(`&lt;${tag}(?:\\s[^&]*?)?&gt;`, 'gi');
+      escaped = escaped.replace(openRegex, `<${tag}>`);
+      
+      // Restore closing tags
+      const closeRegex = new RegExp(`&lt;/${tag}&gt;`, 'gi');
+      escaped = escaped.replace(closeRegex, `</${tag}>`);
+    });
+    
+    return escaped;
   };
   
   const displayText = reportData 
     ? substituteVariables(content.text, reportData)
     : content.text;
   
+  const sanitizedText = sanitizeHtml(displayText);
+  
   return (
     <div 
-      className={`${getFontSize()} ${getAlignment()} ${settings.bold ? 'font-bold' : ''}`}
+      className={`${getFontSize()} ${getAlignment()} ${settings.fontWeight === 'bold' ? 'font-bold' : ''} ${settings.fullWidth ? 'w-full' : ''}`}
       style={{ whiteSpace: 'pre-wrap' }}
-    >
-      {displayText}
-    </div>
+      dangerouslySetInnerHTML={{ __html: sanitizedText }}
+    />
   );
 }
 

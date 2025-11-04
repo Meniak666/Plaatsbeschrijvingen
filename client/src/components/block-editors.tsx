@@ -26,9 +26,10 @@ import {
 } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
 import { validateVariables } from "@/lib/utils";
-import { AlertCircle, ImageIcon } from "lucide-react";
+import { AlertCircle, ImageIcon, Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify } from "lucide-react";
 import { AssetLibrary } from "@/components/asset-library";
 import { useParams } from "wouter";
+import { useRef } from "react";
 
 interface Block {
   id: string;
@@ -102,6 +103,78 @@ function VariableValidationAlert({ invalidVariables }: { invalidVariables: strin
         <p className="text-xs text-destructive/70 mt-1">
           Please use only the allowed variables shown above.
         </p>
+      </div>
+    </div>
+  );
+}
+
+// Rich Text Formatting Toolbar Component
+function RichTextToolbar({ 
+  textAreaRef, 
+  onFormat 
+}: { 
+  textAreaRef: React.RefObject<HTMLTextAreaElement>; 
+  onFormat: (value: string) => void;
+}) {
+  const wrapSelection = (tag: string) => {
+    const textarea = textAreaRef.current;
+    if (!textarea) return;
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selectedText = textarea.value.substring(start, end);
+    
+    if (selectedText) {
+      const before = textarea.value.substring(0, start);
+      const after = textarea.value.substring(end);
+      const newValue = `${before}<${tag}>${selectedText}</${tag}>${after}`;
+      onFormat(newValue);
+      
+      setTimeout(() => {
+        textarea.focus();
+        const newCursorPos = start + tag.length + 2 + selectedText.length;
+        textarea.setSelectionRange(newCursorPos + tag.length + 3, newCursorPos + tag.length + 3);
+      }, 0);
+    }
+  };
+
+  return (
+    <div className="flex gap-1 p-2 bg-muted rounded-md border">
+      <div className="flex gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => wrapSelection('b')}
+          title="Bold"
+          data-testid="button-format-bold"
+        >
+          <Bold className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => wrapSelection('i')}
+          title="Italic"
+          data-testid="button-format-italic"
+        >
+          <Italic className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => wrapSelection('u')}
+          title="Underline"
+          data-testid="button-format-underline"
+        >
+          <Underline className="h-4 w-4" />
+        </Button>
+      </div>
+      <Separator orientation="vertical" className="h-6 my-auto" />
+      <div className="text-xs text-muted-foreground flex items-center px-2">
+        Select text, then click formatting buttons
       </div>
     </div>
   );
@@ -332,6 +405,8 @@ const textContentSchema = z.object({
 });
 
 export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
+  const textAreaRef = useRef<HTMLTextAreaElement>(null);
+  
   const form = useForm({
     resolver: zodResolver(textSettingsSchema.merge(textContentSchema)),
     defaultValues: {
@@ -354,6 +429,10 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
     onUpdate(block.id, settings, { text });
   };
 
+  const handleFormat = (newValue: string) => {
+    form.setValue("text", newValue);
+  };
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -365,16 +444,18 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
           render={({ field }) => (
             <FormItem>
               <FormLabel>Content</FormLabel>
+              <RichTextToolbar textAreaRef={textAreaRef} onFormat={handleFormat} />
               <FormControl>
                 <Textarea
                   {...field}
+                  ref={textAreaRef}
                   placeholder="Enter text content (use {{variableName}} for dynamic values)"
                   rows={6}
                   data-testid="textarea-text-content"
                 />
               </FormControl>
               <FormDescription>
-                Use {"{{"} and {"}}"}  to insert variables from the list above
+                Use {"{{"} and {"}}"}  to insert variables, or select text and use formatting buttons
               </FormDescription>
               <FormMessage />
             </FormItem>

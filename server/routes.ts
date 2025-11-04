@@ -4283,13 +4283,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Fetch related entities
+      const project = survey.projectId ? await storage.getProject(survey.projectId) : null;
       const client = survey.clientId ? await storage.getClient(survey.clientId) : null;
       const contacts = client ? await storage.getContactsByClient(client.id) : [];
       
-      // Transform location survey data to flat object
+      // Transform location survey data with project custom fields
       const { transformLocationSurveyDataForReport } = await import('./utils.js');
       const reportData = transformLocationSurveyDataForReport({
         survey,
+        project: project || undefined,
         client: client || undefined,
         contacts,
       });

@@ -553,24 +553,54 @@ export function transformSurveyV2DataForReport(surveyData: {
 export function transformLocationSurveyDataForReport(surveyData: {
   survey: any;
   client?: any;
+  project?: any;
   contacts?: any[];
 }): Record<string, any> {
-  const { survey, client, contacts } = surveyData;
+  const { survey, client, project, contacts } = surveyData;
   
-  // Create flat data object with all available variables
+  // Create data object with nested structure for dot notation support
   const data: Record<string, any> = {
     // Survey fields
     surveyId: survey?.id || '',
     surveyName: survey?.name || '',
     surveyDate: survey?.date ? new Date(survey.date).toLocaleDateString() : '',
     
-    // Client fields
+    // Client fields (flat for backward compatibility)
     clientId: client?.id || '',
     clientName: client?.name || '',
     clientNumber: client?.number || '',
     clientAddress: client?.address || '',
     clientEmail: client?.email || '',
     clientPhone: client?.phone || '',
+    
+    // Client object (nested for dot notation)
+    client: client ? {
+      id: client.id || '',
+      name: client.name || '',
+      number: client.number || '',
+      address: client.address || '',
+      email: client.email || '',
+      phone: client.phone || '',
+    } : {},
+    
+    // Project object (nested for dot notation including custom fields)
+    project: project ? {
+      id: project.id || '',
+      name: project.name || '',
+      address: project.address || '',
+      status: project.status || '',
+      // Safely parse and spread custom fields
+      ...(project.customFields ? (() => {
+        try {
+          return typeof project.customFields === 'string' 
+            ? JSON.parse(project.customFields)
+            : project.customFields;
+        } catch (error) {
+          console.error('Error parsing project customFields:', error);
+          return {};
+        }
+      })() : {}),
+    } : {},
     
     // Company info (from environment or config)
     companyName: process.env.COMPANY_NAME || 'SafetyPro Inspections Inc.',

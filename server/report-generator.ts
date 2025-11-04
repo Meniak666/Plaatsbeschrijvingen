@@ -78,7 +78,26 @@ export interface GeneratedReport {
 }
 
 /**
+ * Gets a nested value from an object using dot notation
+ * @param obj - The object to get the value from
+ * @param path - The dot-separated path (e.g., "project.EXPERT")
+ * @returns The value at the path, or undefined if not found
+ */
+function getNestedValue(obj: any, path: string): any {
+  const keys = path.split('.');
+  let value = obj;
+  
+  for (const key of keys) {
+    if (value == null) return undefined;
+    value = value[key];
+  }
+  
+  return value;
+}
+
+/**
  * Replaces all {{variable}} patterns in text with values from data object
+ * Supports both flat variables ({{variableName}}) and nested paths ({{project.EXPERT}})
  */
 export function substituteVariables(text: string, data: ReportData): string {
   if (!text) return text;
@@ -87,7 +106,8 @@ export function substituteVariables(text: string, data: ReportData): string {
   let result = text;
   
   variables.forEach(variable => {
-    const value = data[variable];
+    // Support nested paths with dot notation (e.g., project.EXPERT, client.name)
+    const value = getNestedValue(data, variable);
     const placeholder = `{{${variable}}}`;
     
     if (value !== undefined && value !== null) {
@@ -147,11 +167,37 @@ export function generateReport(
  */
 export function generateSampleData(): ReportData {
   return {
-    // Project info
+    // Project info (flat for backward compatibility)
     projectName: 'Downtown Office Building',
     projectAddress: '123 Main Street, Suite 500',
     address: '123 Main Street, Suite 500',
     clientName: 'ABC Construction Corp',
+    
+    // Nested project object with custom fields
+    project: {
+      id: 'sample-project-123',
+      name: 'Downtown Office Building',
+      address: '123 Main Street, Suite 500',
+      status: 'active',
+      // Sample custom fields (these can be any field name users add)
+      'OPMAKEN PLAATSBESCHRIJVING NAAR AANLEIDING VAN': 'Renovatie werkzaamheden',
+      'AARD': 'Bouwkundig onderzoek',
+      'LIGGING': 'Centrum, commerciële zone',
+      'OPDRACHT': 'Plaatsbeschrijving en veiligheidsrapportage',
+      'EXPERT': 'Joeri Van Eeckhaut voor AB-Solid bvba, Koedreef 32, 9070 Destelbergen',
+      'DATUM EXPERTISE': new Date().toLocaleDateString('nl-NL'),
+      'OPDRACHTGEVER': 'ABC Construction Corp',
+    },
+    
+    // Nested client object
+    client: {
+      id: 'sample-client-456',
+      name: 'ABC Construction Corp',
+      number: 'CLI-001',
+      address: '789 Business Park Drive',
+      email: 'info@abcconstruction.com',
+      phone: '+1 (555) 888-9999',
+    },
     
     // Company info
     companyName: 'SafetyPro Inspections Inc.',

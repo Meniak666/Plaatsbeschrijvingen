@@ -15,10 +15,11 @@ app.use(
     secret: process.env.SESSION_SECRET || "safetypro-secret-key-change-in-production",
     resave: false,
     saveUninitialized: false,
+    rolling: true, // Reset maxAge on every request
     cookie: {
       secure: process.env.NODE_ENV === "production",
       httpOnly: true,
-      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours (default, can be extended by "Remember Me")
     },
   })
 );

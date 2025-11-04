@@ -564,6 +564,7 @@ export function transformLocationSurveyDataForReport(surveyData: {
     surveyId: survey?.id || '',
     surveyName: survey?.name || '',
     surveyDate: survey?.date ? new Date(survey.date).toLocaleDateString() : '',
+    globalPhotoUrl: survey?.globalPhotoUrl || '', // Site image URL for siteImage blocks
     
     // Client fields (flat for backward compatibility)
     clientId: client?.id || '',

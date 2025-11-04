@@ -172,6 +172,86 @@ async function imageToBase64DataUrl(imagePath: string): Promise<string | null> {
 }
 
 /**
+ * Measures the actual height of HTML content by rendering it in a headless browser
+ * Returns height in millimeters with extra padding for safety
+ */
+async function measureContentHeight(html: string): Promise<number> {
+  if (!html) return 0;
+  
+  let browser;
+  try {
+    // Launch headless browser
+    await execAsync('apt-get update && apt-get install -y chromium-browser || true');
+    browser = await puppeteer.launch({
+      headless: true,
+      executablePath: '/usr/bin/chromium-browser',
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-gpu'
+      ]
+    });
+    
+    const page = await browser.newPage();
+    
+    // Set viewport to A4 width (210mm = ~794px at 96dpi)
+    await page.setViewport({ width: 794, height: 1123 });
+    
+    // Create a minimal HTML page with the content
+    const fullHtml = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: Arial, sans-serif; }
+          </style>
+        </head>
+        <body>
+          ${html}
+        </body>
+      </html>
+    `;
+    
+    await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
+    
+    // Measure the height of the content
+    const height = await page.evaluate(() => {
+      const body = document.body;
+      const html = document.documentElement;
+      return Math.max(
+        body.scrollHeight,
+        body.offsetHeight,
+        html.clientHeight,
+        html.scrollHeight,
+        html.offsetHeight
+      );
+    });
+    
+    await browser.close();
+    
+    // Convert pixels to mm (96 DPI: 1 inch = 96px, 1 inch = 25.4mm)
+    const heightInMm = (height * 25.4) / 96;
+    
+    // Add 5mm padding for safety
+    const heightWithPadding = heightInMm + 5;
+    
+    console.log('[PDF] Measured content height:', height, 'px =', heightInMm.toFixed(2), 'mm, with padding:', heightWithPadding.toFixed(2), 'mm');
+    
+    return Math.ceil(heightWithPadding);
+  } catch (error) {
+    console.error('[PDF] Error measuring content height:', error);
+    // Return a safe default if measurement fails
+    return 30;
+  } finally {
+    if (browser) {
+      await browser.close();
+    }
+  }
+}
+
+/**
  * Converts relative URLs to absolute URLs for Puppeteer
  */
 function makeAbsoluteUrl(url: string): string {
@@ -958,9 +1038,21 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   const footerTemplate = generateBlockBasedFooterTemplate(pageFooterBlocks, report.data);
   const displayHeaderFooter = !!headerTemplate || !!footerTemplate;
   
-  // Calculate margins based on header/footer presence (using default margins)
-  const topMargin = headerTemplate ? '30mm' : '0mm';
-  const bottomMargin = footerTemplate ? '20mm' : '0mm';
+  // Dynamically calculate margins based on actual content height
+  let topMargin = '0mm';
+  let bottomMargin = '0mm';
+  
+  if (headerTemplate) {
+    const headerHeight = await measureContentHeight(headerTemplate);
+    topMargin = `${headerHeight}mm`;
+    console.log('[PDF] Dynamic header margin:', topMargin);
+  }
+  
+  if (footerTemplate) {
+    const footerHeight = await measureContentHeight(footerTemplate);
+    bottomMargin = `${footerHeight}mm`;
+    console.log('[PDF] Dynamic footer margin:', bottomMargin);
+  }
   
   // Find the Chromium binary path installed by Nix
   let chromiumPath: string | undefined;

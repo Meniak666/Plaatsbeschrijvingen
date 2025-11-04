@@ -298,8 +298,11 @@ function generateReportHTML(report: GeneratedReport): string {
         if (report.data.locationsData && Array.isArray(report.data.locationsData)) {
           let html = '<div class="block-report-data">';
           
-          // Loop through each location
+          // Loop through each location - wrap each in a div to keep together
           report.data.locationsData.forEach((location: any, index: number) => {
+            // Wrap the entire location (title + description + photos) in a div for page-break control
+            html += '<div class="location-item">';
+            
             // Location title as h2 heading with index number
             html += `
               <h2 style="font-size: 18px; font-weight: bold; margin: 1.5rem 0 0.75rem 0;">
@@ -310,7 +313,7 @@ function generateReportHTML(report: GeneratedReport): string {
             // Location description as paragraph (if exists)
             if (location.description) {
               html += `
-                <p style="font-size: 12px; margin: 0 0 1rem 0; white-space: pre-wrap;">
+                <p style="font-size: 14px; margin: 0 0 1rem 0; white-space: pre-wrap;">
                   ${location.description}
                 </p>
               `;
@@ -328,6 +331,8 @@ function generateReportHTML(report: GeneratedReport): string {
               });
               html += '</div>';
             }
+            
+            html += '</div>'; // Close location-item div
           });
           
           html += '</div>';
@@ -489,9 +494,10 @@ function generateReportHTML(report: GeneratedReport): string {
     
     .block-report-data {
       margin: 1rem 0;
-      padding: 1rem;
-      background: #f9f9f9;
-      border-radius: 4px;
+    }
+    
+    .location-item {
+      margin-bottom: 2rem;
     }
     
     .placeholder {
@@ -526,8 +532,24 @@ function generateReportHTML(report: GeneratedReport): string {
         break-inside: avoid;
       }
       
-      /* Prevent page breaks inside content blocks */
-      .block-report-data > div {
+      /* Smart page-break handling for location items */
+      .location-item {
+        /* Try to keep location title + description + first row of photos together */
+        /* But allow page break if content is too large for one page */
+        page-break-inside: auto;
+        break-inside: auto;
+      }
+      
+      /* Always keep heading with next element (description or photos) */
+      .location-item h2 {
+        page-break-after: avoid;
+        break-after: avoid-page;
+        orphans: 3;
+        widows: 3;
+      }
+      
+      /* Keep individual photo grids together when possible */
+      .location-item > div {
         page-break-inside: avoid;
         break-inside: avoid;
       }

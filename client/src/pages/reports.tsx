@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown, Trash2 } from "lucide-react";
+import { FileText, Calendar, Building2, TrendingUp, Filter, FileDown, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -260,41 +260,56 @@ export default function Reports() {
           </div>
         )}
 
-        <Dialog open={templateDialogOpen} onOpenChange={setTemplateDialogOpen}>
+        <Dialog open={templateDialogOpen} onOpenChange={(open) => !downloadReportMutation.isPending && setTemplateDialogOpen(open)}>
           <DialogContent data-testid="dialog-select-template">
             <DialogHeader>
               <DialogTitle>Select Report Template</DialogTitle>
               <DialogDescription>
-                Choose a report template to generate a PDF report for this survey.
+                {downloadReportMutation.isPending 
+                  ? "Generating PDF report... This may take a moment for large reports."
+                  : "Choose a report template to generate a PDF report for this survey."}
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-2 max-h-[400px] overflow-y-auto">
-              {reportTemplates && reportTemplates.length > 0 ? (
-                reportTemplates.map((template) => (
-                  <Card
-                    key={template.id}
-                    className="hover-elevate cursor-pointer"
-                    onClick={() => handleTemplateSelect(template.id)}
-                    data-testid={`template-option-${template.id}`}
-                  >
-                    <CardHeader className="p-4">
-                      <CardTitle className="text-base">{template.name}</CardTitle>
-                      {template.description && (
-                        <CardDescription className="text-sm">
-                          {template.description}
-                        </CardDescription>
-                      )}
-                    </CardHeader>
-                  </Card>
-                ))
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <FileText className="h-12 w-12 mx-auto mb-2 opacity-50" />
-                  <p>No report templates available.</p>
-                  <p className="text-sm mt-1">Create a template first.</p>
-                </div>
-              )}
-            </div>
+            
+            {/* Loading overlay */}
+            {downloadReportMutation.isPending && (
+              <div className="flex flex-col items-center justify-center py-12 gap-4">
+                <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                <p className="text-sm text-muted-foreground">Generating PDF report...</p>
+                <p className="text-xs text-muted-foreground">Please wait, this may take up to 60 seconds</p>
+              </div>
+            )}
+            
+            {/* Template list */}
+            {!downloadReportMutation.isPending && (
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {reportTemplates && reportTemplates.length > 0 ? (
+                  reportTemplates.map((template) => (
+                    <Card
+                      key={template.id}
+                      className="hover-elevate cursor-pointer"
+                      onClick={() => handleTemplateSelect(template.id)}
+                      data-testid={`template-option-${template.id}`}
+                    >
+                      <CardHeader className="p-4">
+                        <CardTitle className="text-base">{template.name}</CardTitle>
+                        {template.description && (
+                          <CardDescription className="text-sm">
+                            {template.description}
+                          </CardDescription>
+                        )}
+                      </CardHeader>
+                    </Card>
+                  ))
+                ) : (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <FileText className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                    <p>No report templates available.</p>
+                    <p className="text-sm mt-1">Create a template first.</p>
+                  </div>
+                )}
+              </div>
+            )}
           </DialogContent>
         </Dialog>
 

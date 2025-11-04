@@ -4011,9 +4011,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { surveyItemId, order, caption } = req.body;
+      
+      // Compress the uploaded photo
+      const compressionResult = await compressImage(req.file.path, {
+        width: 800,
+        height: 600,
+        quality: 70,
+        format: "jpeg",
+      });
+      
       const photoData = {
         surveyItemId,
-        url: `/uploads/${req.file.filename}`,
+        url: `/uploads/${compressionResult.filename}`,
         filename: req.file.originalname,
         caption: caption || null,
         order: parseInt(order) || 0,

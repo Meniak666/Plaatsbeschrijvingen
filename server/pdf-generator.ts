@@ -684,7 +684,9 @@ function generateReportHTML(report: GeneratedReport): string {
     @media print {
       .page {
         margin: 0;
-        padding: 15mm;
+        padding: 15mm 15mm 15mm 15mm;
+        padding-top: 0mm;
+        padding-bottom: 0mm;
       }
       
       /* Prevent page breaks after headings */
@@ -780,7 +782,8 @@ function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: any): s
   }
   
   // Simplified block rendering for headers (no complex layouts, just sequential rendering)
-  let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm; border-bottom: 1px solid #e0e0e0;">';
+  // Note: No border to avoid visible lines in PDF
+  let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm 5mm 15mm;">';
   
   pageHeaderBlocks.forEach(block => {
     const content = block.processedContent || {};
@@ -789,11 +792,15 @@ function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: any): s
     switch (block.type) {
       case 'logo':
         const logoUrl = settings.logoUrl || content.logoUrl;
+        console.log('[HEADER] Logo block:', { logoUrl, settings, content });
         if (logoUrl) {
           const absoluteLogoUrl = makeAbsoluteUrl(logoUrl);
+          console.log('[HEADER] Logo URL:', logoUrl, '-> Absolute:', absoluteLogoUrl);
           headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">
             <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
           </div>`;
+        } else {
+          console.log('[HEADER] No logoUrl found, settings:', settings, 'content:', content);
         }
         break;
       
@@ -823,7 +830,8 @@ function generateBlockBasedFooterTemplate(pageFooterBlocks: any[], data: any): s
   }
   
   // Simplified block rendering for footers
-  let footerHTML = '<div style="width: 100%; font-size: 9px; padding: 5mm 15mm; border-top: 1px solid #e0e0e0;">';
+  // Note: No border to avoid visible lines in PDF
+  let footerHTML = '<div style="width: 100%; font-size: 9px; padding: 5mm 15mm 10mm 15mm;">';
   
   pageFooterBlocks.forEach(block => {
     const content = block.processedContent || {};
@@ -855,6 +863,17 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   // Separate pageHeader and pageFooter blocks from the report's blocks
   const pageHeaderBlocks = report.blocks.filter(b => b.layoutZone === 'pageHeader').sort((a, b) => a.orderIndex - b.orderIndex);
   const pageFooterBlocks = report.blocks.filter(b => b.layoutZone === 'pageFooter').sort((a, b) => a.orderIndex - b.orderIndex);
+  
+  // Debug: Log pageHeader blocks to see what data we have
+  if (pageHeaderBlocks.length > 0) {
+    console.log('[PDF] Page header blocks:', JSON.stringify(pageHeaderBlocks.map(b => ({
+      type: b.type,
+      layoutZone: b.layoutZone,
+      settings: b.settings,
+      content: b.content,
+      processedContent: b.processedContent
+    })), null, 2));
+  }
   
   // Generate header and footer templates from blocks
   const headerTemplate = generateBlockBasedHeaderTemplate(pageHeaderBlocks, report.data);

@@ -617,6 +617,9 @@ function generateReportHTML(report: GeneratedReport): string {
         if (report.data.locationsData && Array.isArray(report.data.locationsData)) {
           let html = '<div class="block-report-data">';
           
+          // Track global photo number for continuous numbering across all locations
+          let globalPhotoNumber = 1;
+          
           // Loop through each location - wrap each in a div to keep together
           report.data.locationsData.forEach((location: any, index: number) => {
             // Wrap the entire location (title + description + photos) in a div for page-break control
@@ -645,9 +648,10 @@ function generateReportHTML(report: GeneratedReport): string {
                 html += `
                   <div style="text-align: center;">
                     <img src="${makeAbsoluteUrl(photoUrl)}" alt="Location photo" style="width: 8cm; height: 6cm; object-fit: cover; border-radius: 4px;" />
-                    <p style="margin-top: 0.25rem; font-size: 11px; color: #666;">Foto ${photoIndex + 1}</p>
+                    <p style="margin-top: 0.25rem; font-size: 11px; color: #666;">Foto ${globalPhotoNumber}</p>
                   </div>
                 `;
+                globalPhotoNumber++; // Increment global counter for continuous numbering
               });
               html += '</div>';
             }

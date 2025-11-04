@@ -293,7 +293,8 @@ export function TitleBlockPreview({ block, reportData }: BlockPreviewProps) {
   const content = block.processedContent || block.content;
   const settings = block.settings || {};
   
-  const text = settings.text || content?.text || "Section Title";
+  // The text is already processed with variables if block.processedContent exists
+  const text = content?.text || settings.text || "Section Title";
   const backgroundColor = settings.backgroundColor || "#1E40AF";
   const textColor = settings.textColor || "#FFFFFF";
   const fontSize = settings.fontSize || "medium";

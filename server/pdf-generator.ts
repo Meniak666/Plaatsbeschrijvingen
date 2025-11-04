@@ -307,7 +307,8 @@ function generateReportHTML(report: GeneratedReport): string {
         return '';
       
       case 'titleBlock':
-        const titleText = settings.text || content.text || "Section Title";
+        const rawTitleText = settings.text || content.text || "Section Title";
+        const titleText = replaceVariables(rawTitleText, report.data);
         const titleBgColor = settings.backgroundColor || "#1E40AF";
         const titleTextColor = settings.textColor || "#FFFFFF";
         const titleFontSize = settings.fontSize || "medium";

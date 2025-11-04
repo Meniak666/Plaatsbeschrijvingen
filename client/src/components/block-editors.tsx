@@ -1380,7 +1380,7 @@ const titleBlockSettingsSchema = z.object({
   padding: z.enum(["small", "medium", "large"]).default("medium"),
 });
 
-export function TitleBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
+export function TitleBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
   const form = useForm({
     resolver: zodResolver(titleBlockSettingsSchema),
     defaultValues: {
@@ -1398,7 +1398,15 @@ export function TitleBlockEditor({ block, onUpdate, isPending }: BlockEditorProp
   const watchPadding = form.watch("padding");
   const watchText = form.watch("text");
 
+  // Validation for UI display (updates reactively)
+  const validation = validateVariables(watchText || "", allowedVariables);
+
   function onSubmit(values: z.infer<typeof titleBlockSettingsSchema>) {
+    // Re-validate with latest form values at submission time
+    const submitValidation = validateVariables(values.text || "", allowedVariables);
+    if (!submitValidation.isValid) {
+      return;
+    }
     onUpdate(block.id, values, { text: values.text });
   }
 
@@ -1412,13 +1420,19 @@ export function TitleBlockEditor({ block, onUpdate, isPending }: BlockEditorProp
             <FormItem>
               <FormLabel>Title Text</FormLabel>
               <FormControl>
-                <Input {...field} placeholder="Section Title" data-testid="input-titleblock-text" />
+                <Input {...field} placeholder="Section Title or {{variableName}}" data-testid="input-titleblock-text" />
               </FormControl>
-              <FormDescription>The title text to display</FormDescription>
+              <FormDescription>The title text to display. Use variables like {"{{"} variableName {"}}"} for dynamic content.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
+
+        {allowedVariables && allowedVariables.length > 0 && (
+          <VariablePicker variables={allowedVariables} />
+        )}
+
+        <VariableValidationAlert invalidVariables={validation.invalidVariables} />
 
         <Separator />
 

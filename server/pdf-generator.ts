@@ -172,26 +172,66 @@ async function imageToBase64DataUrl(imagePath: string): Promise<string | null> {
 }
 
 /**
+ * Finds the Chromium executable path in the Nix environment
+ */
+async function findChromiumPath(): Promise<string | undefined> {
+  try {
+    const { stdout } = await execAsync('which chromium-browser || which chromium || echo ""');
+    const path = stdout.trim();
+    if (path && path !== '') {
+      console.log('[PDF] Found Chromium at:', path);
+      return path;
+    }
+  } catch (error) {
+    console.log('[PDF] Chromium not found via which, trying default paths');
+  }
+  
+  // Try common Nix paths
+  const nixPaths = [
+    '/nix/store/*/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/chromium'
+  ];
+  
+  for (const pattern of nixPaths) {
+    try {
+      const { stdout } = await execAsync(`ls ${pattern} 2>/dev/null | head -n 1`);
+      const path = stdout.trim();
+      if (path) {
+        console.log('[PDF] Found Chromium at:', path);
+        return path;
+      }
+    } catch {}
+  }
+  
+  return undefined;
+}
+
+/**
  * Measures the actual height of HTML content by rendering it in a headless browser
  * Returns height in millimeters with extra padding for safety
  */
-async function measureContentHeight(html: string): Promise<number> {
+async function measureContentHeight(html: string, chromiumPath?: string): Promise<number> {
   if (!html) return 0;
   
   let browser;
   try {
-    // Launch headless browser
-    await execAsync('apt-get update && apt-get install -y chromium-browser || true');
-    browser = await puppeteer.launch({
+    // Launch headless browser - use provided path or fall back to Puppeteer's bundled browser
+    const launchOptions: any = {
       headless: true,
-      executablePath: '/usr/bin/chromium-browser',
       args: [
         '--no-sandbox',
         '--disable-setuid-sandbox',
         '--disable-dev-shm-usage',
         '--disable-gpu'
       ]
-    });
+    };
+    
+    if (chromiumPath) {
+      launchOptions.executablePath = chromiumPath;
+    }
+    
+    browser = await puppeteer.launch(launchOptions);
     
     const page = await browser.newPage();
     
@@ -228,8 +268,6 @@ async function measureContentHeight(html: string): Promise<number> {
         html.offsetHeight
       );
     });
-    
-    await browser.close();
     
     // Convert pixels to mm (96 DPI: 1 inch = 96px, 1 inch = 25.4mm)
     const heightInMm = (height * 25.4) / 96;
@@ -1033,6 +1071,15 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
     })), null, 2));
   }
   
+  // Find the Chromium binary path first (needed for both measurement and PDF generation)
+  // Falls back to Puppeteer's bundled browser if system chromium not found
+  let chromiumPath: string | undefined;
+  chromiumPath = await findChromiumPath();
+  
+  if (!chromiumPath) {
+    console.log('[PDF] System chromium not found, will use Puppeteer bundled browser');
+  }
+  
   // Generate header and footer templates from blocks
   const headerTemplate = await generateBlockBasedHeaderTemplate(pageHeaderBlocks, report.data);
   const footerTemplate = generateBlockBasedFooterTemplate(pageFooterBlocks, report.data);
@@ -1043,37 +1090,33 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   let bottomMargin = '0mm';
   
   if (headerTemplate) {
-    const headerHeight = await measureContentHeight(headerTemplate);
+    const headerHeight = await measureContentHeight(headerTemplate, chromiumPath);
     topMargin = `${headerHeight}mm`;
     console.log('[PDF] Dynamic header margin:', topMargin);
   }
   
   if (footerTemplate) {
-    const footerHeight = await measureContentHeight(footerTemplate);
+    const footerHeight = await measureContentHeight(footerTemplate, chromiumPath);
     bottomMargin = `${footerHeight}mm`;
     console.log('[PDF] Dynamic footer margin:', bottomMargin);
   }
   
-  // Find the Chromium binary path installed by Nix
-  let chromiumPath: string | undefined;
-  try {
-    const { stdout } = await execAsync('which chromium');
-    chromiumPath = stdout.trim();
-  } catch (error) {
-    console.warn('Could not find chromium via which command, falling back to default');
-  }
-  
-  // Launch Puppeteer browser with system Chromium
-  const browser = await puppeteer.launch({
+  // Launch Puppeteer browser - use system chromium if found, otherwise fall back to bundled browser
+  const launchOptions: any = {
     headless: true,
-    executablePath: chromiumPath,
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
       '--disable-gpu',
     ],
-  });
+  };
+  
+  if (chromiumPath) {
+    launchOptions.executablePath = chromiumPath;
+  }
+  
+  const browser = await puppeteer.launch(launchOptions);
   
   try {
     const page = await browser.newPage();

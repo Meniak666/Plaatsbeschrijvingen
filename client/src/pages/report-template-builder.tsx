@@ -24,7 +24,9 @@ import {
   ChevronDown,
   ChevronUp,
   Heading,
-  Copy
+  Copy,
+  Upload,
+  X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -830,15 +832,71 @@ export default function ReportTemplateBuilder() {
                             name="headerLeftLogoUrl"
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel className="text-xs">Left Logo URL</FormLabel>
-                                <FormControl>
-                                  <Input
-                                    {...field}
-                                    placeholder="/uploads/company-logo.png"
-                                    className="text-sm"
-                                    data-testid="input-header-left-logo-url"
-                                  />
-                                </FormControl>
+                                <FormLabel className="text-xs">Left Logo</FormLabel>
+                                <div className="space-y-2">
+                                  <div className="flex gap-2 items-center">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        const input = document.createElement('input');
+                                        input.type = 'file';
+                                        input.accept = 'image/*';
+                                        input.onchange = async (e) => {
+                                          const file = (e.target as HTMLInputElement).files?.[0];
+                                          if (!file) return;
+                                          
+                                          const formData = new FormData();
+                                          formData.append('file', file);
+                                          
+                                          try {
+                                            const response = await fetch('/api/upload', {
+                                              method: 'POST',
+                                              body: formData,
+                                            });
+                                            const data = await response.json();
+                                            field.onChange(data.url);
+                                            toast({ title: "Logo uploaded successfully" });
+                                          } catch (error) {
+                                            toast({ 
+                                              title: "Upload failed", 
+                                              variant: "destructive" 
+                                            });
+                                          }
+                                        };
+                                        input.click();
+                                      }}
+                                      data-testid="button-upload-header-left-logo"
+                                    >
+                                      <Upload className="h-4 w-4 mr-2" />
+                                      Browse Logo
+                                    </Button>
+                                    {field.value && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => field.onChange('')}
+                                        data-testid="button-clear-header-left-logo"
+                                      >
+                                        <X className="h-4 w-4" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                  {field.value && (
+                                    <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
+                                      <img 
+                                        src={field.value} 
+                                        alt="Left logo preview" 
+                                        className="h-8 w-8 object-contain"
+                                      />
+                                      <span className="text-xs text-muted-foreground truncate flex-1">
+                                        {field.value}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
                                 <FormDescription className="text-xs">
                                   Company logo displayed on the left
                                 </FormDescription>
@@ -851,15 +909,71 @@ export default function ReportTemplateBuilder() {
                             name="headerRightLogoUrl"
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel className="text-xs">Right Logo URL</FormLabel>
-                                <FormControl>
-                                  <Input
-                                    {...field}
-                                    placeholder="/uploads/client-logo.png"
-                                    className="text-sm"
-                                    data-testid="input-header-right-logo-url"
-                                  />
-                                </FormControl>
+                                <FormLabel className="text-xs">Right Logo</FormLabel>
+                                <div className="space-y-2">
+                                  <div className="flex gap-2 items-center">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        const input = document.createElement('input');
+                                        input.type = 'file';
+                                        input.accept = 'image/*';
+                                        input.onchange = async (e) => {
+                                          const file = (e.target as HTMLInputElement).files?.[0];
+                                          if (!file) return;
+                                          
+                                          const formData = new FormData();
+                                          formData.append('file', file);
+                                          
+                                          try {
+                                            const response = await fetch('/api/upload', {
+                                              method: 'POST',
+                                              body: formData,
+                                            });
+                                            const data = await response.json();
+                                            field.onChange(data.url);
+                                            toast({ title: "Logo uploaded successfully" });
+                                          } catch (error) {
+                                            toast({ 
+                                              title: "Upload failed", 
+                                              variant: "destructive" 
+                                            });
+                                          }
+                                        };
+                                        input.click();
+                                      }}
+                                      data-testid="button-upload-header-right-logo"
+                                    >
+                                      <Upload className="h-4 w-4 mr-2" />
+                                      Browse Logo
+                                    </Button>
+                                    {field.value && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => field.onChange('')}
+                                        data-testid="button-clear-header-right-logo"
+                                      >
+                                        <X className="h-4 w-4" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                  {field.value && (
+                                    <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
+                                      <img 
+                                        src={field.value} 
+                                        alt="Right logo preview" 
+                                        className="h-8 w-8 object-contain"
+                                      />
+                                      <span className="text-xs text-muted-foreground truncate flex-1">
+                                        {field.value}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
                                 <FormDescription className="text-xs">
                                   Client/partner logo displayed on the right
                                 </FormDescription>

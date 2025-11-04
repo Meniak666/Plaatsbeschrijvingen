@@ -657,34 +657,18 @@ export default function ReportTemplateBuilder() {
               })}
             </div>
           </div>
+        </div>
+      </div>
 
-          <Separator />
-
-          {/* PDF Settings - Header/Footer Configuration */}
-          <Collapsible
-            open={pdfSettingsOpen}
-            onOpenChange={setPdfSettingsOpen}
-            data-testid="pdf-settings-collapsible"
-          >
-            <CollapsibleTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full justify-between hover-elevate"
-                data-testid="button-toggle-pdf-settings"
-              >
-                <div className="flex items-center gap-2">
-                  <Settings2 className="w-4 h-4" />
-                  <span className="text-sm font-semibold">PDF Settings</span>
-                </div>
-                {pdfSettingsOpen ? (
-                  <ChevronUp className="w-4 h-4" />
-                ) : (
-                  <ChevronDown className="w-4 h-4" />
-                )}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-4 mt-4">
+      {/* Main Content Area - Canvas and/or Preview */}
+      <div className="flex-1 flex">
+        {/* Main Canvas */}
+        <div className={`overflow-y-auto ${showLivePreview ? 'w-1/2 border-r' : 'flex-1'}`}>
+          <div className="p-6 max-w-5xl mx-auto space-y-6">
+          {/* Canvas Header */}
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold">{t("reportTemplates.builder.canvas")}</h1>
               <p className="text-xs text-muted-foreground">
                 Configure repeating headers and footers for PDF reports
               </p>

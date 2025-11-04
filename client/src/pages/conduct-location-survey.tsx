@@ -107,7 +107,8 @@ export default function ConductLocationSurveyPage() {
         credentials: "include",
       });
       if (!response.ok) {
-        throw new Error("Upload failed");
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || "Upload failed");
       }
       return response.json();
     },
@@ -118,9 +119,13 @@ export default function ConductLocationSurveyPage() {
         title: `${data.count} ${data.count === 1 ? 'photo' : 'photos'} uploaded successfully` 
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       setUploadProgress(null);
-      toast({ title: "Upload failed", variant: "destructive" });
+      toast({ 
+        title: "Upload failed", 
+        description: error.message,
+        variant: "destructive" 
+      });
     },
   });
 
@@ -136,6 +141,22 @@ export default function ConductLocationSurveyPage() {
 
   const handleFileSelect = (files: FileList | null) => {
     if (!files || files.length === 0 || !selectedItemId) return;
+
+    // Warn if too many files selected (browser may freeze)
+    const MAX_FILES_WARNING = 100;
+    if (files.length > MAX_FILES_WARNING) {
+      const confirmed = window.confirm(
+        `You selected ${files.length} photos. For best performance, we recommend uploading in batches of ${MAX_FILES_WARNING} photos or fewer.\n\n` +
+        `Uploading too many photos at once may cause the browser to freeze.\n\n` +
+        `Do you want to continue anyway?`
+      );
+      if (!confirmed) return;
+    }
+
+    // Show progress immediately for large batches
+    if (files.length > 20) {
+      setUploadProgress(0);
+    }
 
     const formData = new FormData();
     formData.append("surveyItemId", selectedItemId);

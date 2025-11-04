@@ -4052,14 +4052,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "surveyItemId is required" });
       }
 
-      // Get existing photo count to continue ordering
-      const existingPhotos = await storage.getLocationSurveyPhotos(surveyItemId);
-      let startOrder = existingPhotos.length;
-
       // Store files array for type safety
       const files = req.files as Express.Multer.File[];
       
+      // Hard limit: reject batches over 250 photos to protect server
+      const MAX_BATCH_SIZE = 250;
+      if (files.length > MAX_BATCH_SIZE) {
+        console.warn(`[BULK UPLOAD] Rejected upload: ${files.length} photos exceeds limit of ${MAX_BATCH_SIZE}`);
+        return res.status(400).json({ 
+          error: `Too many files. Maximum ${MAX_BATCH_SIZE} photos per upload. Please upload in smaller batches.`,
+          maxAllowed: MAX_BATCH_SIZE,
+          received: files.length
+        });
+      }
+
       console.log(`[BULK UPLOAD] Processing ${files.length} photos in batches`);
+
+      // Get existing photo count to continue ordering
+      const existingPhotos = await storage.getLocationSurveyPhotos(surveyItemId);
+      let startOrder = existingPhotos.length;
 
       // Process photos in batches of 10 to prevent memory issues and timeouts
       const BATCH_SIZE = 10;

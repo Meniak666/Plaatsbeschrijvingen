@@ -67,12 +67,6 @@ const menuItems = [
 
 const templateItems = [
   {
-    titleKey: "nav.surveyTemplates",
-    url: "/survey-templates",
-    icon: ClipboardList,
-    testId: "survey-templates",
-  },
-  {
     titleKey: "nav.locationTemplates",
     url: "/location-templates",
     icon: MapPin,

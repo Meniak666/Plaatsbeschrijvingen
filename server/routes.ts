@@ -3959,6 +3959,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Location Surveys - Upload global photo
+  app.post("/api/location-surveys/global-photo", requireAuth, upload.single("photo"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      const { surveyId } = req.body;
+      if (!surveyId) {
+        return res.status(400).json({ error: "surveyId is required" });
+      }
+
+      // Compress the uploaded photo with same settings as location photos
+      const compressionResult = await compressImage(req.file.path, {
+        width: 800,
+        height: 600,
+        quality: 70,
+        format: "jpeg",
+      });
+
+      const photoUrl = `/uploads/${compressionResult.filename}`;
+
+      // Update survey with global photo URL
+      const survey = await storage.updateLocationSurvey(surveyId, { globalPhotoUrl: photoUrl });
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+
+      res.status(200).json({ url: photoUrl });
+    } catch (error) {
+      console.error("Error uploading global photo:", error);
+      res.status(500).json({ error: "Failed to upload global photo" });
+    }
+  });
+
+  // Location Surveys - Delete global photo
+  app.delete("/api/location-surveys/:id/global-photo", requireAuth, async (req, res) => {
+    try {
+      const survey = await storage.updateLocationSurvey(req.params.id, { globalPhotoUrl: null });
+      if (!survey) {
+        return res.status(404).json({ error: "Survey not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting global photo:", error);
+      res.status(500).json({ error: "Failed to delete global photo" });
+    }
+  });
+
   // Location Survey Items - Create item
   app.post("/api/location-survey-items", requireAuth, async (req, res) => {
     try {

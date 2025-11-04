@@ -776,6 +776,7 @@ export const locationSurveys = pgTable("location_surveys", {
   conductedBy: text("conducted_by").notNull(), // Auto-filled from authenticated user
   date: timestamp("date").defaultNow().notNull(),
   notes: text("notes"), // General survey notes
+  globalPhotoUrl: text("global_photo_url"), // Optional global site image that maps to Site Image block in PDFs
   status: text("status").default("draft").notNull(), // draft, in_progress, completed
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({

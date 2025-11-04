@@ -205,6 +205,7 @@ function generateReportHTML(report: GeneratedReport): string {
           // Determine max-width based on size setting (8cm = medium, scaled proportionally)
           const size = settings.size || 'medium';
           let maxWidth = '8cm'; // default (medium = 8cm as requested)
+          let isFullWidth = false;
           switch (size) {
             case 'small':
               maxWidth = '6cm'; // smaller than medium
@@ -217,11 +218,16 @@ function generateReportHTML(report: GeneratedReport): string {
               break;
             case 'full':
               maxWidth = '100%';
+              isFullWidth = true;
               break;
           }
           
-          return `<div class="block-site-image" style="text-align: center; margin: 1rem 0;">
-            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="max-width: ${maxWidth}; height: auto; border-radius: 8px;" />
+          // For full-width images, don't use text-align wrapper to avoid alignment constraints
+          const wrapperStyle = isFullWidth ? 'margin: 1rem 0;' : 'text-align: center; margin: 1rem 0;';
+          const imageStyle = isFullWidth ? 'width: 100%; height: auto; display: block;' : `max-width: ${maxWidth}; height: auto; border-radius: 8px;`;
+          
+          return `<div class="block-site-image" style="${wrapperStyle}">
+            <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="${imageStyle}" />
             ${showCaption && caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${caption}</p>` : ''}
           </div>`;
         }

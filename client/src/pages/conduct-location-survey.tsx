@@ -27,6 +27,7 @@ export default function ConductLocationSurveyPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const globalPhotoInputRef = useRef<HTMLInputElement>(null);
 
   const { data: survey, isLoading } = useQuery<SurveyWithItems>({
     queryKey: ["/api/location-surveys", id],
@@ -139,6 +140,64 @@ export default function ConductLocationSurveyPage() {
     },
   });
 
+  const uploadGlobalPhotoMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append("photo", file);
+      formData.append("surveyId", id!);
+      
+      const response = await fetch("/api/location-surveys/global-photo", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || "Upload failed");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/location-surveys", id] });
+      toast({ title: "Global photo uploaded successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "Upload failed", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const deleteGlobalPhotoMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("DELETE", `/api/location-surveys/${id}/global-photo`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/location-surveys", id] });
+      toast({ title: "Global photo removed" });
+    },
+  });
+
+  const handleGlobalPhotoSelect = (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Invalid file type",
+        description: "Please select an image file",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    uploadGlobalPhotoMutation.mutate(file);
+  };
+
   const handleFileSelect = (files: FileList | null) => {
     if (!files || files.length === 0 || !selectedItemId) return;
 
@@ -226,6 +285,65 @@ export default function ConductLocationSurveyPage() {
           <p className="text-sm text-muted-foreground" data-testid="text-locations-count">
             {survey.items.length} locations
           </p>
+        </div>
+
+        {/* Global Photo Section */}
+        <div className="p-4 border-b">
+          <h3 className="text-sm font-semibold mb-2" data-testid="text-global-photo-heading">Global Site Photo</h3>
+          <p className="text-xs text-muted-foreground mb-3">
+            Optional photo that appears in the Site Image block of PDF reports
+          </p>
+          {survey.globalPhotoUrl ? (
+            <div className="space-y-2">
+              <img 
+                src={survey.globalPhotoUrl} 
+                alt="Global site photo" 
+                className="w-full rounded-md border"
+                data-testid="img-global-photo"
+              />
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => globalPhotoInputRef.current?.click()}
+                  disabled={uploadGlobalPhotoMutation.isPending}
+                  data-testid="button-change-global-photo"
+                >
+                  {uploadGlobalPhotoMutation.isPending ? "Uploading..." : "Change"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => deleteGlobalPhotoMutation.mutate()}
+                  disabled={deleteGlobalPhotoMutation.isPending}
+                  data-testid="button-remove-global-photo"
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => globalPhotoInputRef.current?.click()}
+              disabled={uploadGlobalPhotoMutation.isPending}
+              data-testid="button-add-global-photo"
+            >
+              <Upload className="h-3 w-3 mr-2" />
+              {uploadGlobalPhotoMutation.isPending ? "Uploading..." : "Add Photo"}
+            </Button>
+          )}
+          <input
+            ref={globalPhotoInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => handleGlobalPhotoSelect(e.target.files)}
+            data-testid="input-global-photo"
+          />
         </div>
 
         <div className="p-4 space-y-2">

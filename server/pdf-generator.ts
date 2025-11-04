@@ -2,6 +2,8 @@ import puppeteer from 'puppeteer';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { GeneratedReport } from './report-generator.js';
+import fs from 'fs/promises';
+import path from 'path';
 
 const execAsync = promisify(exec);
 
@@ -133,6 +135,40 @@ function replaceVariables(text: string, data: any): string {
       return '';
     }
   });
+}
+
+/**
+ * Converts an image file to base64 data URL for embedding in PDFs
+ * This is needed for Puppeteer's headerTemplate/footerTemplate which can't load external images
+ */
+async function imageToBase64DataUrl(imagePath: string): Promise<string | null> {
+  try {
+    // Remove leading slash and construct full path
+    const fullPath = path.join(process.cwd(), imagePath.startsWith('/') ? imagePath.substring(1) : imagePath);
+    
+    // Read the image file
+    const imageBuffer = await fs.readFile(fullPath);
+    
+    // Detect image type from extension
+    const ext = path.extname(imagePath).toLowerCase();
+    const mimeTypes: Record<string, string> = {
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.gif': 'image/gif',
+      '.svg': 'image/svg+xml',
+      '.webp': 'image/webp'
+    };
+    
+    const mimeType = mimeTypes[ext] || 'image/png';
+    
+    // Convert to base64 data URL
+    const base64 = imageBuffer.toString('base64');
+    return `data:${mimeType};base64,${base64}`;
+  } catch (error) {
+    console.error('[PDF] Failed to convert image to base64:', imagePath, error);
+    return null;
+  }
 }
 
 /**
@@ -771,8 +807,9 @@ function generateReportHTML(report: GeneratedReport): string {
 /**
  * Generates header template HTML for Puppeteer PDF with repeating headers from blocks
  * This renders blocks from the pageHeader zone on every page
+ * NOTE: Async because it converts logo images to base64 for Puppeteer compatibility
  */
-function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: any): string {
+async function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: any): Promise<string> {
   if (!pageHeaderBlocks || pageHeaderBlocks.length === 0) {
     return '';
   }
@@ -781,7 +818,8 @@ function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: any): s
   // Note: No border to avoid visible lines in PDF
   let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm 5mm 15mm;">';
   
-  pageHeaderBlocks.forEach(block => {
+  // Process blocks sequentially to handle async image conversion
+  for (const block of pageHeaderBlocks) {
     const content = block.processedContent || {};
     const settings = block.settings || {};
     
@@ -790,11 +828,16 @@ function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: any): s
         const logoUrl = settings.logoUrl || content.logoUrl;
         console.log('[HEADER] Logo block:', { logoUrl, settings, content });
         if (logoUrl) {
-          const absoluteLogoUrl = makeAbsoluteUrl(logoUrl);
-          console.log('[HEADER] Logo URL:', logoUrl, '-> Absolute:', absoluteLogoUrl);
-          headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">
-            <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
-          </div>`;
+          // Convert image to base64 for Puppeteer headerTemplate compatibility
+          const base64Url = await imageToBase64DataUrl(logoUrl);
+          if (base64Url) {
+            console.log('[HEADER] Logo converted to base64, length:', base64Url.length);
+            headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">
+              <img src="${base64Url}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
+            </div>`;
+          } else {
+            console.log('[HEADER] Failed to convert logo to base64:', logoUrl);
+          }
         } else {
           console.log('[HEADER] No logoUrl found, settings:', settings, 'content:', content);
         }
@@ -810,7 +853,7 @@ function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: any): s
         headerHTML += `<div style="white-space: pre-wrap; margin-bottom: 5mm; line-height: 1.4;">${companyInfo}</div>`;
         break;
     }
-  });
+  }
   
   headerHTML += '</div>';
   return headerHTML;
@@ -872,7 +915,7 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   }
   
   // Generate header and footer templates from blocks
-  const headerTemplate = generateBlockBasedHeaderTemplate(pageHeaderBlocks, report.data);
+  const headerTemplate = await generateBlockBasedHeaderTemplate(pageHeaderBlocks, report.data);
   const footerTemplate = generateBlockBasedFooterTemplate(pageFooterBlocks, report.data);
   const displayHeaderFooter = !!headerTemplate || !!footerTemplate;
   

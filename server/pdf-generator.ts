@@ -553,6 +553,12 @@ function generateReportHTML(report: GeneratedReport): string {
       margin-bottom: 1rem;
     }
     
+    /* Remove any default margins from formatting tags */
+    b, strong, i, em, u {
+      margin: 0;
+      padding: 0;
+    }
+    
     .block-report-header {
       margin-bottom: 2rem;
     }

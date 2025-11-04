@@ -13,12 +13,13 @@ const execAsync = promisify(exec);
  * - {{project.customField}} - replaced with data.project.customFields.customField (from JSON)
  * - {{survey.fieldName}} - replaced with data.fieldName (survey data)
  * 
+ * Preserves indentation for multi-line values
  * Returns empty string if variable doesn't exist
  */
 function replaceVariables(text: string, data: any): string {
   if (!text) return text;
   
-  return text.replace(/\{\{([^}]+)\}\}/g, (match, variable) => {
+  return text.replace(/\{\{([^}]+)\}\}/g, (match, variable, offset) => {
     const trimmedVar = variable.trim();
     const parts = trimmedVar.split('.');
     
@@ -29,37 +30,36 @@ function replaceVariables(text: string, data: any): string {
     const [prefix, ...fieldParts] = parts;
     const fieldName = fieldParts.join('.');
     
+    let valueStr = '';
+    
     try {
       switch (prefix) {
         case 'client':
           if (data.client && data.client[fieldName] !== undefined) {
-            // Convert newlines to <br> tags for HTML rendering
-            return String(data.client[fieldName]).replace(/\n/g, '<br>');
+            valueStr = String(data.client[fieldName]);
           }
-          return '';
+          break;
         
         case 'project':
-          if (!data.project) return '';
-          
-          // Check if this is a custom field (check customFields JSON object first)
-          if (data.project.customFields) {
-            // Parse customFields if it's a string
-            const customFields = typeof data.project.customFields === 'string' 
-              ? JSON.parse(data.project.customFields) 
-              : data.project.customFields;
+          if (data.project) {
+            // Check if this is a custom field (check customFields JSON object first)
+            if (data.project.customFields) {
+              // Parse customFields if it's a string
+              const customFields = typeof data.project.customFields === 'string' 
+                ? JSON.parse(data.project.customFields) 
+                : data.project.customFields;
+              
+              if (customFields[fieldName] !== undefined) {
+                valueStr = String(customFields[fieldName]);
+              }
+            }
             
-            if (customFields[fieldName] !== undefined) {
-              // Convert newlines to <br> tags for HTML rendering
-              return String(customFields[fieldName]).replace(/\n/g, '<br>');
+            // Otherwise, check direct project field
+            if (!valueStr && data.project[fieldName] !== undefined) {
+              valueStr = String(data.project[fieldName]);
             }
           }
-          
-          // Otherwise, check direct project field
-          if (data.project[fieldName] !== undefined) {
-            // Convert newlines to <br> tags for HTML rendering
-            return String(data.project[fieldName]).replace(/\n/g, '<br>');
-          }
-          return '';
+          break;
         
         case 'survey':
           // Survey data is at the root level of data object
@@ -67,20 +67,41 @@ function replaceVariables(text: string, data: any): string {
             // Format dates nicely if it's a date field
             if (fieldName === 'date' && data[fieldName]) {
               const date = new Date(data[fieldName]);
-              return date.toLocaleDateString('nl-NL', {
+              valueStr = date.toLocaleDateString('nl-NL', {
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric'
               });
+            } else {
+              valueStr = String(data[fieldName]);
             }
-            // Convert newlines to <br> tags for HTML rendering
-            return String(data[fieldName]).replace(/\n/g, '<br>');
           }
-          return '';
-        
-        default:
-          return '';
+          break;
       }
+      
+      if (!valueStr) return '';
+      
+      // Convert newlines to <br> tags
+      valueStr = valueStr.replace(/\n/g, '<br>');
+      
+      // Detect indentation: find start of current line and count leading spaces
+      const textBeforeVariable = text.substring(0, offset);
+      const lastNewlineIndex = textBeforeVariable.lastIndexOf('\n');
+      const lineStart = lastNewlineIndex === -1 ? 0 : lastNewlineIndex + 1;
+      const lineBeforeVariable = text.substring(lineStart, offset);
+      
+      // Extract leading whitespace (spaces and tabs)
+      const indentMatch = lineBeforeVariable.match(/^([ \t]*)/);
+      const indent = indentMatch ? indentMatch[1] : '';
+      
+      // If the value contains <br> tags (from multi-line content),
+      // add the same indentation after each <br> tag
+      if (indent && valueStr.includes('<br>')) {
+        valueStr = valueStr.replace(/<br>/g, `<br>${indent}`);
+      }
+      
+      return valueStr;
+      
     } catch (error) {
       console.error(`Error replacing variable ${match}:`, error);
       return '';

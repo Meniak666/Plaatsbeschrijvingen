@@ -74,7 +74,7 @@ export function substituteVariables(
   // Regular expression to match {{variable}} or {{variable|format}}
   const variableRegex = /\{\{([^}|]+)(?:\|([^}]+))?\}\}/g;
 
-  return text.replace(variableRegex, (match, variablePath, formatOptions) => {
+  return text.replace(variableRegex, (match, variablePath, formatOptions, offset) => {
     // Get the value from context using dot notation
     const value = getNestedValue(context, variablePath.trim());
 
@@ -91,7 +91,26 @@ export function substituteVariables(
       }
     }
 
-    return formatValue(value, opts);
+    // Get formatted value
+    let formattedValue = formatValue(value, opts);
+    
+    // Detect indentation: find start of current line and count leading spaces
+    const textBeforeVariable = text.substring(0, offset);
+    const lastNewlineIndex = textBeforeVariable.lastIndexOf('\n');
+    const lineStart = lastNewlineIndex === -1 ? 0 : lastNewlineIndex + 1;
+    const lineBeforeVariable = text.substring(lineStart, offset);
+    
+    // Extract leading whitespace (spaces and tabs)
+    const indentMatch = lineBeforeVariable.match(/^([ \t]*)/);
+    const indent = indentMatch ? indentMatch[1] : '';
+    
+    // If the formatted value contains <br> tags (from multi-line content),
+    // add the same indentation after each <br> tag
+    if (indent && formattedValue.includes('<br>')) {
+      formattedValue = formattedValue.replace(/<br>/g, `<br>${indent}`);
+    }
+
+    return formattedValue;
   });
 }
 

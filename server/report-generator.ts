@@ -99,26 +99,43 @@ function getNestedValue(obj: any, path: string): any {
  * Replaces all {{variable}} patterns in text with values from data object
  * Supports both flat variables ({{variableName}}) and nested paths ({{project.EXPERT}})
  * Converts line breaks in variable values to <br> tags for HTML rendering
+ * Preserves indentation for multi-line values
  */
 export function substituteVariables(text: string, data: ReportData): string {
   if (!text) return text;
   
-  const variables = extractVariables(text);
-  let result = text;
+  // Use regex replace to capture indentation context
+  const variableRegex = /\{\{([^}]+)\}\}/g;
   
-  variables.forEach(variable => {
-    // Support nested paths with dot notation (e.g., project.EXPERT, client.name)
-    const value = getNestedValue(data, variable);
-    const placeholder = `{{${variable}}}`;
+  return text.replace(variableRegex, (match, variablePath, offset) => {
+    // Get the value using dot notation
+    const value = getNestedValue(data, variablePath.trim());
     
-    if (value !== undefined && value !== null) {
-      // Convert newlines to <br> tags for HTML rendering in PDFs
-      const valueStr = String(value).replace(/\n/g, '<br>');
-      result = result.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), valueStr);
+    if (value === undefined || value === null) {
+      return match; // Keep placeholder if no value found
     }
+    
+    // Convert newlines to <br> tags
+    let valueStr = String(value).replace(/\n/g, '<br>');
+    
+    // Detect indentation: find start of current line and count leading spaces
+    const textBeforeVariable = text.substring(0, offset);
+    const lastNewlineIndex = textBeforeVariable.lastIndexOf('\n');
+    const lineStart = lastNewlineIndex === -1 ? 0 : lastNewlineIndex + 1;
+    const lineBeforeVariable = text.substring(lineStart, offset);
+    
+    // Extract leading whitespace (spaces and tabs)
+    const indentMatch = lineBeforeVariable.match(/^([ \t]*)/);
+    const indent = indentMatch ? indentMatch[1] : '';
+    
+    // If the value contains <br> tags (from multi-line content),
+    // add the same indentation after each <br> tag
+    if (indent && valueStr.includes('<br>')) {
+      valueStr = valueStr.replace(/<br>/g, `<br>${indent}`);
+    }
+    
+    return valueStr;
   });
-  
-  return result;
 }
 
 /**

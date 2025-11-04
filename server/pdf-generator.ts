@@ -814,44 +814,83 @@ async function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: a
     return '';
   }
   
-  // Simplified block rendering for headers (no complex layouts, just sequential rendering)
-  // Note: No border to avoid visible lines in PDF
+  // Group consecutive logo blocks to align them horizontally
+  const groupedBlocks: any[][] = [];
+  let currentLogoGroup: any[] = [];
+  
+  for (const block of pageHeaderBlocks) {
+    if (block.type === 'logo') {
+      currentLogoGroup.push(block);
+    } else {
+      // If we have accumulated logos, add them as a group
+      if (currentLogoGroup.length > 0) {
+        groupedBlocks.push([...currentLogoGroup]);
+        currentLogoGroup = [];
+      }
+      // Add non-logo block individually
+      groupedBlocks.push([block]);
+    }
+  }
+  // Don't forget remaining logos
+  if (currentLogoGroup.length > 0) {
+    groupedBlocks.push(currentLogoGroup);
+  }
+  
+  // Render header with proper alignment
   let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm 5mm 15mm;">';
   
-  // Process blocks sequentially to handle async image conversion
-  for (const block of pageHeaderBlocks) {
-    const content = block.processedContent || {};
-    const settings = block.settings || {};
-    
-    switch (block.type) {
-      case 'logo':
+  for (const group of groupedBlocks) {
+    if (group.length > 1 && group[0].type === 'logo') {
+      // Multiple logos - use flexbox to align horizontally
+      headerHTML += '<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5mm;">';
+      
+      for (const block of group) {
+        const content = block.processedContent || {};
+        const settings = block.settings || {};
         const logoUrl = settings.logoUrl || content.logoUrl;
-        console.log('[HEADER] Logo block:', { logoUrl, settings, content });
+        
         if (logoUrl) {
-          // Convert image to base64 for Puppeteer headerTemplate compatibility
           const base64Url = await imageToBase64DataUrl(logoUrl);
           if (base64Url) {
-            console.log('[HEADER] Logo converted to base64, length:', base64Url.length);
-            headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">
+            const alignment = settings.alignment || 'left';
+            const justifyContent = alignment === 'right' ? 'flex-end' : alignment === 'center' ? 'center' : 'flex-start';
+            headerHTML += `<div style="display: flex; justify-content: ${justifyContent}; flex: 1;">
               <img src="${base64Url}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
             </div>`;
-          } else {
-            console.log('[HEADER] Failed to convert logo to base64:', logoUrl);
           }
-        } else {
-          console.log('[HEADER] No logoUrl found, settings:', settings, 'content:', content);
         }
-        break;
+      }
       
-      case 'text':
-        const replacedText = replaceVariables(content.text || '', data);
-        headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">${replacedText}</div>`;
-        break;
+      headerHTML += '</div>';
+    } else {
+      // Single block - render normally
+      const block = group[0];
+      const content = block.processedContent || {};
+      const settings = block.settings || {};
       
-      case 'companyInfo':
-        const companyInfo = replaceVariables(content.companyInfo || '', data);
-        headerHTML += `<div style="white-space: pre-wrap; margin-bottom: 5mm; line-height: 1.4;">${companyInfo}</div>`;
-        break;
+      switch (block.type) {
+        case 'logo':
+          const logoUrl = settings.logoUrl || content.logoUrl;
+          if (logoUrl) {
+            const base64Url = await imageToBase64DataUrl(logoUrl);
+            if (base64Url) {
+              headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">
+                <img src="${base64Url}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
+              </div>`;
+            }
+          }
+          break;
+        
+        case 'text':
+          const replacedText = replaceVariables(content.text || '', data);
+          headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">${replacedText}</div>`;
+          break;
+        
+        case 'companyInfo':
+          const companyInfo = replaceVariables(content.companyInfo || '', data);
+          headerHTML += `<div style="white-space: pre-wrap; margin-bottom: 5mm; line-height: 1.4;">${companyInfo}</div>`;
+          break;
+      }
     }
   }
   

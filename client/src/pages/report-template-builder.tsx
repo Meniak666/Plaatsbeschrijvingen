@@ -22,7 +22,8 @@ import {
   FileDown,
   Settings2,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Heading
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -101,6 +102,7 @@ const BLOCK_TYPES: Array<{
   { id: "logo", label: "Logo", icon: Image, description: "Company or site logo" },
   { id: "companyInfo", label: "Company Info", icon: Building2, description: "Company details and contact" },
   { id: "reportHeader", label: "Report Header", icon: FileText, description: "Report title and metadata" },
+  { id: "titleBlock", label: "Title Block", icon: Heading, description: "Styled section title with background" },
   { id: "siteImage", label: "Site Image", icon: MapPin, description: "Project site photographs" },
   { id: "contacts", label: "Contact List", icon: Users, description: "Project contact information" },
   { id: "text", label: "Text Block", icon: Type, description: "Custom text content" },

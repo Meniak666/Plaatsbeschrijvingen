@@ -270,6 +270,7 @@ function generateReportHTML(report: GeneratedReport): string {
           const rawCaption = settings.caption || content.caption || "";
           const caption = replaceVariables(rawCaption, report.data);
           const showCaption = settings.showCaption !== false; // Default to true
+          const showBorder = settings.showBorder ?? false;
           
           // Determine max-width based on size setting or fullWidth setting
           // fullWidth takes precedence for consistency with text blocks
@@ -294,7 +295,8 @@ function generateReportHTML(report: GeneratedReport): string {
           
           // For full-width images, don't use text-align wrapper to avoid alignment constraints
           const wrapperStyle = isFullWidth ? 'margin: 1rem 0;' : 'text-align: center; margin: 1rem 0;';
-          const imageStyle = isFullWidth ? 'width: 100%; height: auto; display: block;' : `max-width: ${maxWidth}; height: auto; border-radius: 8px;`;
+          const borderStyle = showBorder ? 'border: 2px solid #333;' : '';
+          const imageStyle = isFullWidth ? `width: 100%; height: auto; display: block; ${borderStyle}` : `max-width: ${maxWidth}; height: auto; border-radius: 8px; ${borderStyle}`;
           
           return `<div class="block-site-image" style="${wrapperStyle}">
             <img src="${absoluteImageUrl}" alt="${caption || 'Site Image'}" style="${imageStyle}" />
@@ -303,6 +305,43 @@ function generateReportHTML(report: GeneratedReport): string {
         }
         // Don't render anything if no image URL is available (instead of placeholder)
         return '';
+      
+      case 'titleBlock':
+        const titleText = settings.text || content.text || "Section Title";
+        const titleBgColor = settings.backgroundColor || "#1E40AF";
+        const titleTextColor = settings.textColor || "#FFFFFF";
+        const titleFontSize = settings.fontSize || "medium";
+        const titlePadding = settings.padding || "medium";
+        
+        let titleFontSizePx = "24px";
+        switch (titleFontSize) {
+          case "small":
+            titleFontSizePx = "18px";
+            break;
+          case "medium":
+            titleFontSizePx = "24px";
+            break;
+          case "large":
+            titleFontSizePx = "32px";
+            break;
+        }
+        
+        let titlePaddingPx = "16px";
+        switch (titlePadding) {
+          case "small":
+            titlePaddingPx = "12px";
+            break;
+          case "medium":
+            titlePaddingPx = "16px";
+            break;
+          case "large":
+            titlePaddingPx = "24px";
+            break;
+        }
+        
+        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 1rem 0;">
+          ${titleText}
+        </div>`;
       
       case 'contacts':
         if (!Array.isArray(report.data.contacts) || report.data.contacts.length === 0) {
@@ -399,10 +438,11 @@ function generateReportHTML(report: GeneratedReport): string {
             // All location photos in a 2-column grid (if includePhotos !== false)
             if (location.photoUrls && Array.isArray(location.photoUrls) && location.photoUrls.length > 0 && settings.includePhotos !== false) {
               html += '<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 1.5rem;">';
-              location.photoUrls.forEach((photoUrl: string) => {
+              location.photoUrls.forEach((photoUrl: string, photoIndex: number) => {
                 html += `
-                  <div>
+                  <div style="text-align: center;">
                     <img src="${makeAbsoluteUrl(photoUrl)}" alt="Location photo" style="width: 8cm; height: 6cm; object-fit: cover; border-radius: 4px;" />
+                    <p style="margin-top: 0.25rem; font-size: 11px; color: #666;">Foto ${photoIndex + 1}</p>
                   </div>
                 `;
               });

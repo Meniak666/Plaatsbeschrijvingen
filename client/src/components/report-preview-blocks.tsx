@@ -266,12 +266,14 @@ export function SiteImageBlockPreview({ block, reportData }: BlockPreviewProps) 
     }
   };
   
+  const showBorder = settings.showBorder ?? false;
+  
   return (
     <div className="space-y-2">
       <img 
         src={imageUrl} 
         alt={caption || "Site image"}
-        className={`rounded-md ${getSizeClasses()}`}
+        className={`rounded-md ${getSizeClasses()} ${showBorder ? 'border-2 border-border' : ''}`}
         style={{ 
           objectFit: 'contain',
           maxHeight: size === 'full' ? '600px' : size === 'large' ? '500px' : size === 'medium' ? '400px' : '300px',
@@ -283,6 +285,58 @@ export function SiteImageBlockPreview({ block, reportData }: BlockPreviewProps) 
           {caption}
         </p>
       )}
+    </div>
+  );
+}
+
+export function TitleBlockPreview({ block, reportData }: BlockPreviewProps) {
+  const content = block.processedContent || block.content;
+  const settings = block.settings || {};
+  
+  const text = settings.text || content?.text || "Section Title";
+  const backgroundColor = settings.backgroundColor || "#1E40AF";
+  const textColor = settings.textColor || "#FFFFFF";
+  const fontSize = settings.fontSize || "medium";
+  const padding = settings.padding || "medium";
+  
+  const getFontSize = () => {
+    switch (fontSize) {
+      case "small":
+        return "18px";
+      case "medium":
+        return "24px";
+      case "large":
+        return "32px";
+      default:
+        return "24px";
+    }
+  };
+  
+  const getPadding = () => {
+    switch (padding) {
+      case "small":
+        return "12px";
+      case "medium":
+        return "16px";
+      case "large":
+        return "24px";
+      default:
+        return "16px";
+    }
+  };
+  
+  return (
+    <div 
+      style={{
+        backgroundColor,
+        color: textColor,
+        fontSize: getFontSize(),
+        padding: getPadding(),
+        fontWeight: "bold",
+        borderRadius: "4px",
+      }}
+    >
+      {text}
     </div>
   );
 }
@@ -712,6 +766,8 @@ export function BlockPreview({ block, reportData }: BlockPreviewProps) {
       return <ReportHeaderBlockPreview block={block} reportData={reportData} />;
     case 'companyInfo':
       return <CompanyInfoBlockPreview block={block} reportData={reportData} />;
+    case 'titleBlock':
+      return <TitleBlockPreview block={block} reportData={reportData} />;
     case 'siteImage':
       return <SiteImageBlockPreview block={block} reportData={reportData} />;
     case 'contacts':

@@ -562,7 +562,7 @@ export const reportTemplateZonesRelations = relations(reportTemplateZones, ({ on
 export const reportTemplateBlocks = pgTable("report_template_blocks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   templateId: varchar("template_id").references(() => reportTemplates.id, { onDelete: "cascade" }).notNull(),
-  type: text("type").notNull(), // logo, companyInfo, reportHeader, siteImage, contacts, text, reportData
+  type: text("type").notNull(), // logo, companyInfo, reportHeader, titleBlock, siteImage, contacts, text, reportData
   orderIndex: integer("order_index").notNull(),
   layoutZone: text("layout_zone").notNull(), // References reportTemplateZones.zoneKey
   alignment: text("alignment").default("left").notNull(), // left, center, right (for horizontal positioning)
@@ -698,7 +698,9 @@ export const insertReportTemplateSchema = createInsertSchema(reportTemplates).om
   footerConfig: footerConfigSchema.nullable().optional(),
 });
 export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZones).omit({ id: true, createdAt: true });
-export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true });
+export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true }).extend({
+  type: z.enum(["logo", "companyInfo", "reportHeader", "titleBlock", "siteImage", "contacts", "text", "reportData"]),
+});
 export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });
 export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
 

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -849,6 +850,7 @@ export function CompanyInfoBlockEditor({ block, onUpdate, isPending, allowedVari
 const siteImageSettingsSchema = z.object({
   size: z.enum(["small", "medium", "large", "full"]).default("medium"),
   caption: z.string().optional(),
+  showBorder: z.boolean().default(false),
 });
 
 export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
@@ -863,6 +865,7 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
     defaultValues: {
       size: block.settings?.size || "medium",
       caption: block.settings?.caption || "",
+      showBorder: block.settings?.showBorder ?? false,
     },
   });
 
@@ -965,6 +968,26 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
               </FormControl>
               <FormDescription>Optional caption with variable support</FormDescription>
               <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="showBorder"
+          render={({ field }) => (
+            <FormItem className="flex items-center justify-between rounded-md border p-3">
+              <div className="space-y-0.5">
+                <FormLabel>Show Border</FormLabel>
+                <FormDescription>Add a border around the image</FormDescription>
+              </div>
+              <FormControl>
+                <Switch
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="switch-siteimage-border"
+                />
+              </FormControl>
             </FormItem>
           )}
         />
@@ -1348,6 +1371,192 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
   );
 }
 
+// Title Block Editor
+const titleBlockSettingsSchema = z.object({
+  text: z.string().min(1, "Title text is required"),
+  backgroundColor: z.string().default("#1E40AF"),
+  textColor: z.string().default("#FFFFFF"),
+  fontSize: z.enum(["small", "medium", "large"]).default("medium"),
+  padding: z.enum(["small", "medium", "large"]).default("medium"),
+});
+
+export function TitleBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
+  const form = useForm({
+    resolver: zodResolver(titleBlockSettingsSchema),
+    defaultValues: {
+      text: block.settings?.text || block.content?.text || "",
+      backgroundColor: block.settings?.backgroundColor || "#1E40AF",
+      textColor: block.settings?.textColor || "#FFFFFF",
+      fontSize: block.settings?.fontSize || "medium",
+      padding: block.settings?.padding || "medium",
+    },
+  });
+
+  const watchBackgroundColor = form.watch("backgroundColor");
+  const watchTextColor = form.watch("textColor");
+  const watchFontSize = form.watch("fontSize");
+  const watchPadding = form.watch("padding");
+  const watchText = form.watch("text");
+
+  function onSubmit(values: z.infer<typeof titleBlockSettingsSchema>) {
+    onUpdate(block.id, values, { text: values.text });
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="text"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Title Text</FormLabel>
+              <FormControl>
+                <Input {...field} placeholder="Section Title" data-testid="input-titleblock-text" />
+              </FormControl>
+              <FormDescription>The title text to display</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Separator />
+
+        <FormField
+          control={form.control}
+          name="fontSize"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Text Size</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-titleblock-fontsize">
+                    <SelectValue placeholder="Select size" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="small">Small (18px)</SelectItem>
+                  <SelectItem value="medium">Medium (24px)</SelectItem>
+                  <SelectItem value="large">Large (32px)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="padding"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Padding</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-titleblock-padding">
+                    <SelectValue placeholder="Select padding" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="small">Small</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="large">Large</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Separator />
+
+        <FormField
+          control={form.control}
+          name="backgroundColor"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Background Color</FormLabel>
+              <div className="flex items-center gap-2">
+                <FormControl>
+                  <Input 
+                    {...field} 
+                    type="color" 
+                    className="w-20 h-10 p-1 cursor-pointer" 
+                    data-testid="input-titleblock-bgcolor"
+                  />
+                </FormControl>
+                <Input 
+                  {...field} 
+                  type="text" 
+                  placeholder="#1E40AF" 
+                  className="flex-1"
+                  data-testid="input-titleblock-bgcolor-text"
+                />
+              </div>
+              <FormDescription>Background color for the title block</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="textColor"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Text Color</FormLabel>
+              <div className="flex items-center gap-2">
+                <FormControl>
+                  <Input 
+                    {...field} 
+                    type="color" 
+                    className="w-20 h-10 p-1 cursor-pointer" 
+                    data-testid="input-titleblock-textcolor"
+                  />
+                </FormControl>
+                <Input 
+                  {...field} 
+                  type="text" 
+                  placeholder="#FFFFFF" 
+                  className="flex-1"
+                  data-testid="input-titleblock-textcolor-text"
+                />
+              </div>
+              <FormDescription>Text color for the title</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <Separator />
+
+        <div className="p-4 border rounded-md">
+          <Label className="text-sm font-semibold mb-2 block">Preview</Label>
+          <div 
+            style={{
+              backgroundColor: watchBackgroundColor,
+              color: watchTextColor,
+              fontSize: watchFontSize === "large" ? "32px" : watchFontSize === "medium" ? "24px" : "18px",
+              padding: watchPadding === "large" ? "24px" : watchPadding === "medium" ? "16px" : "12px",
+              fontWeight: "bold",
+            }}
+          >
+            {watchText || "Section Title"}
+          </div>
+        </div>
+
+        <Separator />
+
+        <BlockAlignmentControl block={block} onUpdate={onUpdate} isPending={isPending} />
+
+        <Button type="submit" disabled={isPending} data-testid="button-save-titleblock">
+          Save Changes
+        </Button>
+      </form>
+    </Form>
+  );
+}
+
 // Main Block Editor Component
 interface BlockEditorWrapperProps {
   block: Block | null;
@@ -1381,6 +1590,8 @@ export function BlockEditorWrapper({ block, onUpdate, isPending, allowedVariable
       return <ReportHeaderBlockEditor {...editorProps} />;
     case "companyInfo":
       return <CompanyInfoBlockEditor {...editorProps} />;
+    case "titleBlock":
+      return <TitleBlockEditor {...editorProps} />;
     case "siteImage":
       return <SiteImageBlockEditor {...editorProps} />;
     case "contacts":

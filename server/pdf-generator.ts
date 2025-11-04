@@ -297,7 +297,9 @@ function generateReportHTML(report: GeneratedReport): string {
           }
           
           // For full-width images, don't use text-align wrapper to avoid alignment constraints
-          const wrapperStyle = isFullWidth ? 'margin: 1rem 0;' : 'text-align: center; margin: 1rem 0;';
+          const baseWrapperStyle = isFullWidth ? 'margin: 1rem 0;' : 'text-align: center; margin: 1rem 0;';
+          const pageBreakStyle = settings.pageBreakAfter ? 'page-break-after: always;' : '';
+          const wrapperStyle = `${baseWrapperStyle} ${pageBreakStyle}`;
           const borderStyle = showBorder ? 'border: 2px solid #333;' : '';
           const imageStyle = isFullWidth ? `width: 100%; height: auto; display: block; ${borderStyle}` : `max-width: ${maxWidth}; height: auto; border-radius: 8px; ${borderStyle}`;
           

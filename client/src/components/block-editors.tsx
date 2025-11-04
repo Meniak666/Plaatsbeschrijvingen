@@ -876,6 +876,7 @@ const siteImageSettingsSchema = z.object({
   size: z.enum(["small", "medium", "large", "full"]).default("medium"),
   caption: z.string().optional(),
   showBorder: z.boolean().default(false),
+  pageBreakAfter: z.boolean().default(false),
 });
 
 export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditorProps) {
@@ -891,6 +892,7 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
       size: block.settings?.size || "medium",
       caption: block.settings?.caption || "",
       showBorder: block.settings?.showBorder ?? false,
+      pageBreakAfter: block.settings?.pageBreakAfter ?? false,
     },
   });
 
@@ -1013,6 +1015,29 @@ export function SiteImageBlockEditor({ block, onUpdate, isPending }: BlockEditor
                   data-testid="switch-siteimage-border"
                 />
               </FormControl>
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="pageBreakAfter"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-siteimage-pagebreak"
+                />
+              </FormControl>
+              <div className="space-y-1 leading-none">
+                <FormLabel className="!mt-0">Page Break After</FormLabel>
+                <FormDescription className="text-xs">
+                  Start a new page after this image in PDF reports
+                </FormDescription>
+              </div>
+              <FormMessage />
             </FormItem>
           )}
         />

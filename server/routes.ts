@@ -1074,6 +1074,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Clone a project
+  app.post("/api/projects/:id/clone", async (req, res) => {
+    try {
+      const originalProject = await storage.getProject(req.params.id);
+      if (!originalProject) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      // Create new project with "(Copy)" suffix
+      const newProjectName = `${originalProject.name} (Copy)`;
+      const newProject = await storage.createProject({
+        name: newProjectName,
+        clientId: originalProject.clientId,
+        address: originalProject.address,
+        description: originalProject.description,
+        number: originalProject.number,
+        latitude: originalProject.latitude,
+        longitude: originalProject.longitude,
+        startDate: originalProject.startDate,
+        endDate: originalProject.endDate,
+        scheduleType: originalProject.scheduleType,
+        weekday: originalProject.weekday,
+        monthDay: originalProject.monthDay,
+        scheduleCount: originalProject.scheduleCount,
+        customFields: originalProject.customFields as any,
+        vgpEnabled: originalProject.vgpEnabled,
+        vgpDate: originalProject.vgpDate,
+        aiDomainId: originalProject.aiDomainId,
+      });
+
+      // Note: We don't clone surveys or scheduled surveys as they are time-specific
+
+      res.status(201).json(newProject);
+    } catch (error) {
+      console.error("Error cloning project:", error);
+      res.status(500).json({ error: "Failed to clone project" });
+    }
+  });
+
   // Bulk geocode all projects with addresses but missing coordinates
   app.post("/api/projects/geocode-all", async (req, res) => {
     try {
@@ -3265,6 +3304,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting report template:", error);
       res.status(500).json({ error: "Failed to delete report template" });
+    }
+  });
+
+  // Clone a report template
+  app.post("/api/report-templates/:id/clone", async (req, res) => {
+    try {
+      const originalTemplate = await storage.getReportTemplate(req.params.id);
+      if (!originalTemplate) {
+        return res.status(404).json({ error: "Report template not found" });
+      }
+
+      // Create new template with "(Copy)" suffix
+      const newTemplateName = `${originalTemplate.name} (Copy)`;
+      const newTemplate = await storage.createReportTemplate({
+        name: newTemplateName,
+        description: originalTemplate.description || null,
+        defaultLocale: originalTemplate.defaultLocale,
+        thumbnailUrl: originalTemplate.thumbnailUrl,
+        allowedVariables: originalTemplate.allowedVariables,
+        headerConfig: originalTemplate.headerConfig,
+        footerConfig: originalTemplate.footerConfig,
+      });
+
+      // Clone all blocks from the original template
+      const originalBlocks = await storage.getReportTemplateBlocks(req.params.id);
+      for (const block of originalBlocks) {
+        await storage.createReportTemplateBlock({
+          templateId: newTemplate.id,
+          type: block.type,
+          layoutZone: block.layoutZone,
+          orderIndex: block.orderIndex,
+          alignment: block.alignment,
+          settings: block.settings,
+          content: block.content,
+        });
+      }
+
+      res.status(201).json(newTemplate);
+    } catch (error) {
+      console.error("Error cloning report template:", error);
+      res.status(500).json({ error: "Failed to clone report template" });
     }
   });
 

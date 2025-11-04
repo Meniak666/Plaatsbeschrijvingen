@@ -23,7 +23,8 @@ import {
   Settings2,
   ChevronDown,
   ChevronUp,
-  Heading
+  Heading,
+  Copy
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -290,6 +291,31 @@ export default function ReportTemplateBuilder() {
       toast({
         title: "Download Error",
         description: "Failed to download test PDF",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Clone template mutation
+  const cloneTemplateMutation = useMutation({
+    mutationFn: async () => {
+      if (!id) throw new Error("No template ID");
+      const response = await apiRequest("POST", `/api/report-templates/${id}/clone`, {});
+      return response.json();
+    },
+    onSuccess: (newTemplate) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates"] });
+      toast({
+        title: "Template Cloned",
+        description: `Created "${newTemplate.name}"`,
+      });
+      // Navigate to the new template
+      navigate(`/report-templates/${newTemplate.id}/builder`);
+    },
+    onError: () => {
+      toast({
+        title: "Clone Error",
+        description: "Failed to clone template",
         variant: "destructive",
       });
     },
@@ -1059,6 +1085,24 @@ export default function ReportTemplateBuilder() {
               >
                 <Eye className="w-4 h-4 mr-2" />
                 {showLivePreview ? "Hide" : "Show"} Preview
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={() => cloneTemplateMutation.mutate()}
+                disabled={cloneTemplateMutation.isPending}
+                data-testid="button-clone-template"
+              >
+                {cloneTemplateMutation.isPending ? (
+                  <>
+                    <div className="w-4 h-4 mr-2 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    Cloning...
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 mr-2" />
+                    Clone Template
+                  </>
+                )}
               </Button>
               <Button 
                 variant="default" 

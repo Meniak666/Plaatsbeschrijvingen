@@ -188,6 +188,28 @@ export default function Projects() {
     },
   });
 
+  const cloneMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest("POST", `/api/projects/${id}/clone`, {});
+      return response.json();
+    },
+    onSuccess: (newProject) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      toast({ 
+        title: "Project Cloned",
+        description: `Created "${newProject.name}"`,
+      });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Clone Failed", 
+        description: error.message || "Failed to clone project",
+        variant: "destructive"
+      });
+    },
+  });
+
   const geocodeAllMutation = useMutation({
     mutationFn: () => apiRequest("POST", "/api/projects/geocode-all", {}),
     onSuccess: (data: any) => {
@@ -697,6 +719,15 @@ export default function Projects() {
                         data-testid={`button-edit-project-${project.id}`}
                       >
                         <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => cloneMutation.mutate(project.id)}
+                        disabled={cloneMutation.isPending}
+                        data-testid={`button-clone-project-${project.id}`}
+                      >
+                        <Copy className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"

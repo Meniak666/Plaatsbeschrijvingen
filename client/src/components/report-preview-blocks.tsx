@@ -293,6 +293,12 @@ export function SiteImageBlockPreview({ block, reportData }: BlockPreviewProps) 
           {caption}
         </p>
       )}
+      {settings.pageBreakAfter && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground border-t border-dashed pt-1" data-testid="indicator-pagebreak-image">
+          <FileText className="w-3 h-3" />
+          <span>Page break after this image</span>
+        </div>
+      )}
     </div>
   );
 }

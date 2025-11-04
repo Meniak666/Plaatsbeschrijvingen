@@ -230,6 +230,20 @@ function generateReportHTML(report: GeneratedReport): string {
             }
           });
           
+          // Special handling for <span> tags with class attributes (for Puppeteer page numbers)
+          // Allow only pageNumber and totalPages classes which are safe and required for PDF pagination
+          // Note: The escape step above doesn't convert quotes, so we match plain double quotes here
+          escaped = escaped.replace(
+            /&lt;span\s+class="(pageNumber|totalPages)"&gt;/gi,
+            '<span class="$1">'
+          );
+          // Only restore closing span tags that follow a restored opening span tag
+          // This prevents unmatched closing tags from being emitted
+          escaped = escaped.replace(
+            /(<span class="(?:pageNumber|totalPages)">)&lt;\/span&gt;/gi,
+            '$1</span>'
+          );
+          
           return escaped;
         };
         

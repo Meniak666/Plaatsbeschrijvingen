@@ -118,6 +118,8 @@ export default function ReportTemplateBuilder() {
   const [selectedBlockType, setSelectedBlockType] = useState<string | null>(null);
   const [showLivePreview, setShowLivePreview] = useState(true); // Toggle for preview panel
   const [pdfSettingsOpen, setPdfSettingsOpen] = useState(false); // Toggle for PDF settings collapsible
+  const [draggedBlockId, setDraggedBlockId] = useState<string | null>(null); // Track which block is being dragged
+  const [dragOverBlockId, setDragOverBlockId] = useState<string | null>(null); // Track which block is being dragged over
 
   // Fetch template details
   const { data: template, isLoading: templateLoading } = useQuery<ReportTemplate>({
@@ -243,6 +245,19 @@ export default function ReportTemplateBuilder() {
         description: "Block has been removed from the template",
       });
       setSelectedBlock(null);
+    },
+  });
+
+  // Reorder blocks mutation
+  const reorderBlocksMutation = useMutation({
+    mutationFn: async (data: { id: string; orderIndex: number }[]) => {
+      const response = await apiRequest("POST", `/api/report-template-blocks/reorder`, {
+        blocks: data,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates", id, "blocks"] });
     },
   });
 
@@ -380,6 +395,92 @@ export default function ReportTemplateBuilder() {
   // Update block settings/content
   const handleUpdateBlock = (blockId: string, settings: any, content: any, alignment?: "left" | "center" | "right") => {
     updateBlockMutation.mutate({ blockId, settings, content, alignment });
+  };
+
+  // Drag and drop handlers
+  const handleDragStart = (e: React.DragEvent, blockId: string) => {
+    setDraggedBlockId(blockId);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/html", e.currentTarget.innerHTML);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedBlockId(null);
+    setDragOverBlockId(null);
+  };
+
+  const handleDragOver = (e: React.DragEvent, blockId: string) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    // Short-circuit to avoid superfluous renders
+    if (draggedBlockId !== blockId && dragOverBlockId !== blockId) {
+      setDragOverBlockId(blockId);
+    }
+  };
+
+  const handleDragLeave = () => {
+    setDragOverBlockId(null);
+  };
+
+  const handleDrop = (e: React.DragEvent, targetBlockId: string, zone: string) => {
+    e.preventDefault();
+    
+    if (!draggedBlockId || draggedBlockId === targetBlockId) {
+      setDraggedBlockId(null);
+      setDragOverBlockId(null);
+      return;
+    }
+
+    const draggedBlock = blocks.find(b => b.id === draggedBlockId);
+    const targetBlock = blocks.find(b => b.id === targetBlockId);
+
+    if (!draggedBlock || !targetBlock) {
+      setDraggedBlockId(null);
+      setDragOverBlockId(null);
+      return;
+    }
+
+    // Only allow reordering within the same zone
+    if (draggedBlock.layoutZone !== targetBlock.layoutZone) {
+      toast({
+        title: "Cannot Reorder",
+        description: "Blocks can only be reordered within the same zone",
+        variant: "destructive",
+      });
+      setDraggedBlockId(null);
+      setDragOverBlockId(null);
+      return;
+    }
+
+    // Get all blocks in the zone, sorted by orderIndex
+    const zoneBlocks = getBlocksForZone(zone);
+    
+    // Find the indices of the dragged and target blocks
+    const draggedIndex = zoneBlocks.findIndex(b => b.id === draggedBlockId);
+    const targetIndex = zoneBlocks.findIndex(b => b.id === targetBlockId);
+
+    if (draggedIndex === -1 || targetIndex === -1) {
+      setDraggedBlockId(null);
+      setDragOverBlockId(null);
+      return;
+    }
+
+    // Reorder the array
+    const reorderedBlocks = [...zoneBlocks];
+    const [removed] = reorderedBlocks.splice(draggedIndex, 1);
+    reorderedBlocks.splice(targetIndex, 0, removed);
+
+    // Create update array with new orderIndex values
+    const updates = reorderedBlocks.map((block, index) => ({
+      id: block.id,
+      orderIndex: index,
+    }));
+
+    // Send reorder mutation
+    reorderBlocksMutation.mutate(updates);
+
+    setDraggedBlockId(null);
+    setDragOverBlockId(null);
   };
 
   // Get selected block object
@@ -817,18 +918,32 @@ export default function ReportTemplateBuilder() {
                     zoneBlocks.map((block) => {
                       const blockMeta = BLOCK_TYPES.find((bt) => bt.id === block.type);
                       const BlockIcon = blockMeta?.icon;
+                      const isDragging = draggedBlockId === block.id;
+                      const isDragOver = dragOverBlockId === block.id;
                       return (
                         <Card
                           key={block.id}
-                          className={`hover-elevate cursor-pointer ${
+                          className={`transition-all ${
+                            isDragging ? "opacity-50" : ""
+                          } ${
+                            isDragOver ? "border-primary border-2" : ""
+                          } ${
                             selectedBlock === block.id ? "ring-2 ring-primary" : ""
+                          } ${
+                            !block.isLocked ? "hover-elevate cursor-move" : "cursor-pointer"
                           }`}
                           onClick={() => setSelectedBlock(block.id)}
+                          draggable={!block.isLocked}
+                          onDragStart={(e) => !block.isLocked && handleDragStart(e, block.id)}
+                          onDragEnd={handleDragEnd}
+                          onDragOver={(e) => !block.isLocked && handleDragOver(e, block.id)}
+                          onDragLeave={handleDragLeave}
+                          onDrop={(e) => !block.isLocked && handleDrop(e, block.id, zone.id)}
                           data-testid={`block-${block.id}`}
                         >
                           <CardContent className="p-4">
                             <div className="flex items-center gap-3">
-                              <GripVertical className="w-4 h-4 text-muted-foreground" />
+                              <GripVertical className={`w-4 h-4 ${block.isLocked ? 'text-muted-foreground/30' : 'text-muted-foreground cursor-grab active:cursor-grabbing'}`} />
                               {BlockIcon && <BlockIcon className="w-4 h-4 text-primary" />}
                               <div className="flex-1">
                                 <div className="font-medium text-sm">

@@ -64,15 +64,31 @@ import { BlockPreview } from "@/components/report-preview-blocks";
 
 // Combined header/footer settings schema for the form
 const pdfSettingsSchema = z.object({
+  // Header settings
   headerEnabled: z.boolean().default(false),
   headerShowLogo: z.boolean().default(false),
   headerLogoUrl: z.string().optional(),
   headerShowCompanyInfo: z.boolean().default(false),
   headerCompanyInfoTable: z.string().optional(),
   headerCustomText: z.string().optional(),
+  // Enhanced header fields
+  headerLeftLogoUrl: z.string().optional(),
+  headerRightLogoUrl: z.string().optional(),
+  headerTableData: z.string().optional(),
+  headerMarginTop: z.coerce.number().default(30),
+  headerMarginBottom: z.coerce.number().default(20),
+  
+  // Footer settings
   footerEnabled: z.boolean().default(false),
   footerText: z.string().optional(),
   footerShowPageNumbers: z.boolean().default(true),
+  // Enhanced footer fields
+  footerTopLeftText: z.string().optional(),
+  footerTopRightText: z.string().optional(),
+  footerMiddleText: z.string().optional(),
+  footerBottomText: z.string().optional(),
+  footerMarginTop: z.coerce.number().default(20),
+  footerMarginBottom: z.coerce.number().default(20),
 });
 
 // Block type icons and metadata
@@ -287,9 +303,20 @@ export default function ReportTemplateBuilder() {
       headerShowCompanyInfo: (template?.headerConfig as any)?.showCompanyInfo || false,
       headerCompanyInfoTable: (template?.headerConfig as any)?.companyInfoTable || "",
       headerCustomText: (template?.headerConfig as any)?.customText || "",
+      headerLeftLogoUrl: (template?.headerConfig as any)?.leftLogoUrl || "",
+      headerRightLogoUrl: (template?.headerConfig as any)?.rightLogoUrl || "",
+      headerTableData: (template?.headerConfig as any)?.tableData || "",
+      headerMarginTop: (template?.headerConfig as any)?.marginTop || 30,
+      headerMarginBottom: (template?.headerConfig as any)?.marginBottom || 20,
       footerEnabled: (template?.footerConfig as any)?.enabled || false,
       footerText: (template?.footerConfig as any)?.footerText || "",
       footerShowPageNumbers: (template?.footerConfig as any)?.showPageNumbers ?? true,
+      footerTopLeftText: (template?.footerConfig as any)?.topLeftText || "",
+      footerTopRightText: (template?.footerConfig as any)?.topRightText || "",
+      footerMiddleText: (template?.footerConfig as any)?.middleText || "",
+      footerBottomText: (template?.footerConfig as any)?.bottomText || "",
+      footerMarginTop: (template?.footerConfig as any)?.marginTop || 20,
+      footerMarginBottom: (template?.footerConfig as any)?.marginBottom || 20,
     },
   });
 
@@ -308,12 +335,23 @@ export default function ReportTemplateBuilder() {
         showCompanyInfo: data.headerShowCompanyInfo,
         companyInfoTable: emptyToUndefined(data.headerCompanyInfoTable),
         customText: emptyToUndefined(data.headerCustomText),
+        leftLogoUrl: emptyToUndefined(data.headerLeftLogoUrl),
+        rightLogoUrl: emptyToUndefined(data.headerRightLogoUrl),
+        tableData: emptyToUndefined(data.headerTableData),
+        marginTop: data.headerMarginTop,
+        marginBottom: data.headerMarginBottom,
       });
       
       const footerConfig = footerConfigSchema.parse({
         enabled: data.footerEnabled,
         footerText: emptyToUndefined(data.footerText),
         showPageNumbers: data.footerShowPageNumbers,
+        topLeftText: emptyToUndefined(data.footerTopLeftText),
+        topRightText: emptyToUndefined(data.footerTopRightText),
+        middleText: emptyToUndefined(data.footerMiddleText),
+        bottomText: emptyToUndefined(data.footerBottomText),
+        marginTop: data.footerMarginTop,
+        marginBottom: data.footerMarginBottom,
       });
 
       const response = await apiRequest("PATCH", `/api/report-templates/${id}`, {
@@ -352,9 +390,20 @@ export default function ReportTemplateBuilder() {
         headerShowCompanyInfo: (template.headerConfig as any)?.showCompanyInfo || false,
         headerCompanyInfoTable: (template.headerConfig as any)?.companyInfoTable || "",
         headerCustomText: (template.headerConfig as any)?.customText || "",
+        headerLeftLogoUrl: (template.headerConfig as any)?.leftLogoUrl || "",
+        headerRightLogoUrl: (template.headerConfig as any)?.rightLogoUrl || "",
+        headerTableData: (template.headerConfig as any)?.tableData || "",
+        headerMarginTop: (template.headerConfig as any)?.marginTop || 30,
+        headerMarginBottom: (template.headerConfig as any)?.marginBottom || 20,
         footerEnabled: (template.footerConfig as any)?.enabled || false,
         footerText: (template.footerConfig as any)?.footerText || "",
         footerShowPageNumbers: (template.footerConfig as any)?.showPageNumbers ?? true,
+        footerTopLeftText: (template.footerConfig as any)?.topLeftText || "",
+        footerTopRightText: (template.footerConfig as any)?.topRightText || "",
+        footerMiddleText: (template.footerConfig as any)?.middleText || "",
+        footerBottomText: (template.footerConfig as any)?.bottomText || "",
+        footerMarginTop: (template.footerConfig as any)?.marginTop || 20,
+        footerMarginBottom: (template.footerConfig as any)?.marginBottom || 20,
       });
     }
   }, [template, pdfSettingsForm]);
@@ -744,6 +793,73 @@ export default function ReportTemplateBuilder() {
                               </FormItem>
                             )}
                           />
+
+                          <Separator className="my-4" />
+                          <p className="text-xs font-semibold text-muted-foreground mb-3">Enhanced Professional Layout</p>
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="headerLeftLogoUrl"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Left Logo URL</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="/uploads/company-logo.png"
+                                    className="text-sm"
+                                    data-testid="input-header-left-logo-url"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Company logo displayed on the left
+                                </FormDescription>
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="headerRightLogoUrl"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Right Logo URL</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="/uploads/client-logo.png"
+                                    className="text-sm"
+                                    data-testid="input-header-right-logo-url"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Client/partner logo displayed on the right
+                                </FormDescription>
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="headerTableData"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Header Table Content</FormLabel>
+                                <FormControl>
+                                  <Textarea
+                                    {...field}
+                                    placeholder="Adres: {{project.address}}&#10;Site ID: {{project.siteId}}&#10;Datum van rapport: {{survey.date}}"
+                                    rows={4}
+                                    className="text-sm font-mono"
+                                    data-testid="textarea-header-table-data"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Table content with variables (one entry per line)
+                                </FormDescription>
+                              </FormItem>
+                            )}
+                          />
                         </>
                       )}
                     </CardContent>
@@ -809,6 +925,93 @@ export default function ReportTemplateBuilder() {
                                     data-testid="switch-footer-show-page-numbers"
                                   />
                                 </FormControl>
+                              </FormItem>
+                            )}
+                          />
+
+                          <Separator className="my-4" />
+                          <p className="text-xs font-semibold text-muted-foreground mb-3">Enhanced Professional Layout</p>
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="footerTopLeftText"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Top Row - Left Text</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="Printdatum {{survey.printDate}}"
+                                    className="text-sm font-mono"
+                                    data-testid="input-footer-top-left-text"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Text displayed on the left (e.g., print date)
+                                </FormDescription>
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="footerTopRightText"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Top Row - Right Text</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="Paginanummer: {{PAGE_NUMBER}}/{{TOTAL_PAGES}}"
+                                    className="text-sm font-mono"
+                                    data-testid="input-footer-top-right-text"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Text on the right. Use {"{PAGE_NUMBER}"} and {"{TOTAL_PAGES}"}
+                                </FormDescription>
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="footerMiddleText"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Middle Row - Company Line</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="AB-SOLID bvba – Bureau voor Expertise en Veiligheidscoördinatie"
+                                    className="text-sm font-mono"
+                                    data-testid="input-footer-middle-text"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Company name and description (full width)
+                                </FormDescription>
+                              </FormItem>
+                            )}
+                          />
+
+                          <FormField
+                            control={pdfSettingsForm.control}
+                            name="footerBottomText"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel className="text-xs">Bottom Row - Contact Line</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="Koedreef 32, 9070 Destelbergen    tel 09 396 81 71    contact@ab-solid.eu"
+                                    className="text-sm font-mono"
+                                    data-testid="input-footer-bottom-text"
+                                  />
+                                </FormControl>
+                                <FormDescription className="text-xs">
+                                  Address and contact details (full width)
+                                </FormDescription>
                               </FormItem>
                             )}
                           />

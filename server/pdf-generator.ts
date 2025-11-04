@@ -690,6 +690,60 @@ function generateHeaderTemplate(template: any, data: any): string {
     return '';
   }
   
+  // Check if using enhanced layout (has new fields)
+  const hasEnhancedLayout = headerConfig.leftLogoUrl || headerConfig.rightLogoUrl || headerConfig.tableData;
+  
+  if (hasEnhancedLayout) {
+    // Render enhanced professional header layout
+    let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm; border-bottom: 1px solid #e0e0e0;">';
+    
+    // Row 1: Logos (left and right)
+    if (headerConfig.leftLogoUrl || headerConfig.rightLogoUrl) {
+      headerHTML += '<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5mm;">';
+      
+      // Left logo
+      if (headerConfig.leftLogoUrl) {
+        const absoluteLeftLogoUrl = makeAbsoluteUrl(headerConfig.leftLogoUrl);
+        headerHTML += `<img src="${absoluteLeftLogoUrl}" style="height: 20mm;" />`;
+      } else {
+        headerHTML += '<div></div>';
+      }
+      
+      // Right logo
+      if (headerConfig.rightLogoUrl) {
+        const absoluteRightLogoUrl = makeAbsoluteUrl(headerConfig.rightLogoUrl);
+        headerHTML += `<img src="${absoluteRightLogoUrl}" style="height: 20mm;" />`;
+      }
+      
+      headerHTML += '</div>';
+    }
+    
+    // Row 2: Table data
+    if (headerConfig.tableData) {
+      const replacedTableData = replaceVariables(headerConfig.tableData, data);
+      const lines = replacedTableData.split('\n').filter(line => line.trim());
+      
+      if (lines.length > 0) {
+        headerHTML += '<div style="border: 1px solid #333; padding: 3mm; font-size: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm;">';
+        lines.forEach(line => {
+          const parts = line.split(':');
+          if (parts.length >= 2) {
+            const label = parts[0].trim();
+            const value = parts.slice(1).join(':').trim();
+            headerHTML += `<div><strong>${label}:</strong></div><div>${value}</div>`;
+          } else {
+            headerHTML += `<div style="grid-column: 1 / -1;">${line}</div>`;
+          }
+        });
+        headerHTML += '</div>';
+      }
+    }
+    
+    headerHTML += '</div>';
+    return headerHTML;
+  }
+  
+  // Legacy layout (backward compatibility)
   let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm; border-bottom: 1px solid #e0e0e0;">';
   
   // Logo
@@ -724,6 +778,55 @@ function generateFooterTemplate(template: any, data: any): string {
     return '';
   }
   
+  // Check if using enhanced layout (has new fields)
+  const hasEnhancedLayout = footerConfig.topLeftText || footerConfig.topRightText || 
+                              footerConfig.middleText || footerConfig.bottomText;
+  
+  if (hasEnhancedLayout) {
+    // Render enhanced professional footer layout
+    let footerHTML = '<div style="width: 100%; font-size: 9px; padding: 5mm 15mm; border-top: 1px solid #e0e0e0;">';
+    
+    // Top row: Date (left) and Page numbers (right)
+    if (footerConfig.topLeftText || footerConfig.topRightText) {
+      footerHTML += '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3mm; color: #888;">';
+      
+      // Left text (e.g., print date)
+      if (footerConfig.topLeftText) {
+        let leftText = replaceVariables(footerConfig.topLeftText, data);
+        footerHTML += `<div style="font-style: italic;">${leftText}</div>`;
+      } else {
+        footerHTML += '<div></div>';
+      }
+      
+      // Right text (e.g., page numbers)
+      if (footerConfig.topRightText) {
+        let rightText = replaceVariables(footerConfig.topRightText, data);
+        // Replace page number placeholders with Puppeteer's special classes
+        rightText = rightText.replace(/\{\{PAGE_NUMBER\}\}/g, '<span class="pageNumber"></span>');
+        rightText = rightText.replace(/\{\{TOTAL_PAGES\}\}/g, '<span class="totalPages"></span>');
+        footerHTML += `<div style="font-style: italic;">${rightText}</div>`;
+      }
+      
+      footerHTML += '</div>';
+    }
+    
+    // Middle row: Company name and description (full width)
+    if (footerConfig.middleText) {
+      const middleText = replaceVariables(footerConfig.middleText, data);
+      footerHTML += `<div style="margin-bottom: 2mm; font-weight: bold; text-align: left;">${middleText}</div>`;
+    }
+    
+    // Bottom row: Contact details (full width)
+    if (footerConfig.bottomText) {
+      const bottomText = replaceVariables(footerConfig.bottomText, data);
+      footerHTML += `<div style="text-align: left;">${bottomText}</div>`;
+    }
+    
+    footerHTML += '</div>';
+    return footerHTML;
+  }
+  
+  // Legacy layout (backward compatibility)
   let footerHTML = '<div style="width: 100%; font-size: 9px; padding: 5mm 15mm; border-top: 1px solid #e0e0e0; display: flex; justify-content: space-between; align-items: center;">';
   
   // Footer text (left side)
@@ -752,9 +855,11 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   const footerTemplate = generateFooterTemplate(report.template, report.data);
   const displayHeaderFooter = !!headerTemplate || !!footerTemplate;
   
-  // Calculate margins based on header/footer presence
-  const topMargin = headerTemplate ? '30mm' : '0mm';
-  const bottomMargin = footerTemplate ? '20mm' : '0mm';
+  // Calculate margins based on header/footer presence and configuration
+  const headerConfig = report.template.headerConfig as any;
+  const footerConfig = report.template.footerConfig as any;
+  const topMargin = headerTemplate ? `${headerConfig?.marginTop || 30}mm` : '0mm';
+  const bottomMargin = footerTemplate ? `${footerConfig?.marginBottom || 20}mm` : '0mm';
   
   // Find the Chromium binary path installed by Nix
   let chromiumPath: string | undefined;

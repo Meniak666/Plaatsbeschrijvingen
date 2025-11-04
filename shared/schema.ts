@@ -630,17 +630,34 @@ export type ScoringConfig = z.infer<typeof scoringConfigSchema>;
 // PDF Header/Footer Configuration Zod Schemas
 export const headerConfigSchema = z.object({
   enabled: z.boolean().default(false),
+  // Legacy fields (backward compatibility)
   showLogo: z.boolean().default(false),
   logoUrl: z.string().optional(),
   showCompanyInfo: z.boolean().default(false),
   companyInfoTable: z.string().optional(), // Multi-line text with variable support
   customText: z.string().optional(), // Additional custom text with variable support
+  
+  // Enhanced layout fields for professional headers
+  leftLogoUrl: z.string().optional(), // Left logo (e.g., company logo)
+  rightLogoUrl: z.string().optional(), // Right logo (e.g., client logo)
+  tableData: z.string().optional(), // Table content with variables (e.g., Address, Site ID, Date)
+  marginTop: z.number().default(30), // Top margin in mm
+  marginBottom: z.number().default(20), // Bottom margin in mm
 });
 
 export const footerConfigSchema = z.object({
   enabled: z.boolean().default(false),
+  // Legacy fields (backward compatibility)
   footerText: z.string().optional(), // Footer text with variable support
   showPageNumbers: z.boolean().default(true),
+  
+  // Enhanced layout fields for professional footers
+  topLeftText: z.string().optional(), // Top row left (e.g., print date)
+  topRightText: z.string().optional(), // Top row right (e.g., page numbers) - use {PAGE_NUMBER} and {TOTAL_PAGES}
+  middleText: z.string().optional(), // Middle row full width (e.g., company name and description)
+  bottomText: z.string().optional(), // Bottom row full width (e.g., address and contact details)
+  marginTop: z.number().default(20), // Top margin in mm
+  marginBottom: z.number().default(20), // Bottom margin in mm
 });
 
 // Header/Footer Configuration Types

@@ -757,10 +757,20 @@ export default function ReportTemplateBuilder() {
               <Button 
                 variant="default" 
                 onClick={() => downloadTestPDFMutation.mutate()}
+                disabled={downloadTestPDFMutation.isPending}
                 data-testid="button-download-test-pdf"
               >
-                <FileDown className="w-4 h-4 mr-2" />
-                Download Test PDF
+                {downloadTestPDFMutation.isPending ? (
+                  <>
+                    <div className="w-4 h-4 mr-2 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                    Generating PDF...
+                  </>
+                ) : (
+                  <>
+                    <FileDown className="w-4 h-4 mr-2" />
+                    Download Test PDF
+                  </>
+                )}
               </Button>
             </div>
           </div>
@@ -912,58 +922,125 @@ export default function ReportTemplateBuilder() {
                   )}
 
                   {ZONES.map((zone) => {
-                    const zoneBlocks = livePreviewData.blocks?.filter(
+                    const zoneBlocks = (livePreviewData.blocks?.filter(
                       (block: any) => block.layoutZone === zone.id
-                    ) || [];
+                    ) || []).sort((a: any, b: any) => a.orderIndex - b.orderIndex);
                     
                     if (zoneBlocks.length === 0) return null;
                     
-                    // Group blocks by alignment (matching PDF generator logic)
-                    // Check both block.alignment and block.settings.alignment
-                    const getAlignment = (b: any) => b.alignment || b.settings?.alignment || "left";
-                    const leftBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "left");
-                    const centerBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "center");
-                    const rightBlocks = zoneBlocks.filter((b: any) => getAlignment(b) === "right");
+                    // Render blocks in order, grouping consecutive normal blocks by alignment
+                    const renderBlocksInOrder = () => {
+                      const elements: JSX.Element[] = [];
+                      let pendingNormalBlocks: { left: any[], center: any[], right: any[] } = { left: [], center: [], right: [] };
+                      let groupKey = 0;
+                      
+                      const flushNormalBlocks = () => {
+                        const hasLeft = pendingNormalBlocks.left.length > 0;
+                        const hasCenter = pendingNormalBlocks.center.length > 0;
+                        const hasRight = pendingNormalBlocks.right.length > 0;
+                        
+                        if (!hasLeft && !hasCenter && !hasRight) return;
+                        
+                        const alignmentCount = (hasLeft ? 1 : 0) + (hasCenter ? 1 : 0) + (hasRight ? 1 : 0);
+                        
+                        if (alignmentCount === 1) {
+                          // Only one alignment - render vertically
+                          if (hasLeft) {
+                            pendingNormalBlocks.left.forEach(block => {
+                              elements.push(
+                                <div key={block.id} className="p-4 border rounded-md bg-card w-full">
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                </div>
+                              );
+                            });
+                          }
+                          if (hasCenter) {
+                            pendingNormalBlocks.center.forEach(block => {
+                              elements.push(
+                                <div key={block.id} className="p-4 border rounded-md bg-card w-full text-center">
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                </div>
+                              );
+                            });
+                          }
+                          if (hasRight) {
+                            pendingNormalBlocks.right.forEach(block => {
+                              elements.push(
+                                <div key={block.id} className="p-4 border rounded-md bg-card w-full text-right">
+                                  <BlockPreview block={block} reportData={livePreviewData.data} />
+                                </div>
+                              );
+                            });
+                          }
+                        } else {
+                          // Multiple alignments - use flex layout
+                          elements.push(
+                            <div key={`group-${groupKey++}`} className="flex gap-6 items-start w-full">
+                              {hasLeft && (
+                                <div className="flex-1 space-y-4">
+                                  {pendingNormalBlocks.left.map((block: any) => (
+                                    <div key={block.id} className="p-4 border rounded-md bg-card">
+                                      <BlockPreview block={block} reportData={livePreviewData.data} />
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                              {hasCenter && (
+                                <div className="flex-1 space-y-4">
+                                  {pendingNormalBlocks.center.map((block: any) => (
+                                    <div key={block.id} className="p-4 border rounded-md text-center bg-card">
+                                      <BlockPreview block={block} reportData={livePreviewData.data} />
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                              {hasRight && (
+                                <div className="flex-1 space-y-4">
+                                  {pendingNormalBlocks.right.map((block: any) => (
+                                    <div key={block.id} className="p-4 border rounded-md text-right bg-card">
+                                      <BlockPreview block={block} reportData={livePreviewData.data} />
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        }
+                        
+                        pendingNormalBlocks = { left: [], center: [], right: [] };
+                      };
+                      
+                      zoneBlocks.forEach((block: any) => {
+                        if (block.settings?.fullWidth === true) {
+                          // Flush pending normal blocks before full-width block
+                          flushNormalBlocks();
+                          // Render full-width block immediately
+                          elements.push(
+                            <div key={block.id} className="p-4 border rounded-md bg-card w-full">
+                              <BlockPreview block={block} reportData={livePreviewData.data} />
+                            </div>
+                          );
+                        } else {
+                          // Accumulate normal blocks by alignment
+                          const alignment = block.alignment || block.settings?.alignment || 'left';
+                          if (alignment === 'left') pendingNormalBlocks.left.push(block);
+                          else if (alignment === 'center') pendingNormalBlocks.center.push(block);
+                          else if (alignment === 'right') pendingNormalBlocks.right.push(block);
+                        }
+                      });
+                      
+                      // Flush any remaining normal blocks
+                      flushNormalBlocks();
+                      
+                      return elements;
+                    };
                     
                     return (
                       <div key={zone.id} className="space-y-3">
                         <div className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
                           {zone.label}
                         </div>
-                        <div className="flex gap-6 items-start">
-                          {/* Left Column */}
-                          {leftBlocks.length > 0 && (
-                            <div className="flex-1 space-y-4">
-                              {leftBlocks.map((block: any) => (
-                                <div key={block.id} className="p-4 border rounded-md bg-card">
-                                  <BlockPreview block={block} reportData={livePreviewData.data} />
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          
-                          {/* Center Column */}
-                          {centerBlocks.length > 0 && (
-                            <div className="flex-1 space-y-4">
-                              {centerBlocks.map((block: any) => (
-                                <div key={block.id} className="p-4 border rounded-md text-center bg-card">
-                                  <BlockPreview block={block} reportData={livePreviewData.data} />
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          
-                          {/* Right Column */}
-                          {rightBlocks.length > 0 && (
-                            <div className="flex-1 space-y-4">
-                              {rightBlocks.map((block: any) => (
-                                <div key={block.id} className="p-4 border rounded-md text-right bg-card">
-                                  <BlockPreview block={block} reportData={livePreviewData.data} />
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
+                        {renderBlocksInOrder()}
                       </div>
                     );
                   })}

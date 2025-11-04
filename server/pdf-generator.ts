@@ -125,19 +125,10 @@ function generateReportHTML(report: GeneratedReport): string {
     }
   });
   
-  // Group blocks by alignment within each zone
-  // Check both block.alignment and block.settings.alignment
-  const groupByAlignment = (zoneBlocks: any[]) => {
-    const getAlignment = (b: any) => b.alignment || b.settings?.alignment || "left";
-    const left = zoneBlocks.filter(b => getAlignment(b) === "left");
-    const center = zoneBlocks.filter(b => getAlignment(b) === "center");
-    const right = zoneBlocks.filter(b => getAlignment(b) === "right");
-    return { left, center, right };
-  };
-  
-  const headerAligned = groupByAlignment(blocksByZone.header);
-  const bodyAligned = groupByAlignment(blocksByZone.body);
-  const footerAligned = groupByAlignment(blocksByZone.footer);
+  // Sort blocks within each zone by orderIndex to preserve order
+  blocksByZone.header.sort((a, b) => a.orderIndex - b.orderIndex);
+  blocksByZone.body.sort((a, b) => a.orderIndex - b.orderIndex);
+  blocksByZone.footer.sort((a, b) => a.orderIndex - b.orderIndex);
   
   // Generate HTML for each block
   const renderBlock = (block: any): string => {
@@ -158,11 +149,10 @@ function generateReportHTML(report: GeneratedReport): string {
       
       case 'text':
         const replacedText = replaceVariables(content.text || '', report.data);
-        const isFullWidth = settings.fullWidth === true;
-        const textStyle = isFullWidth 
-          ? `text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap; width: 100%; grid-column: 1 / -1; margin-left: 0; margin-right: 0;`
-          : `text-align: ${settings.alignment || 'left'}; font-size: ${settings.fontSize || 14}px; white-space: pre-wrap;`;
-        return `<div class="block-text ${isFullWidth ? 'full-width' : ''}" style="${textStyle}">
+        const fontSize = settings.fontSize || 14;
+        const textAlign = settings.alignment || 'left';
+        const fontWeight = settings.bold ? 'bold' : 'normal';
+        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}px; font-weight: ${fontWeight}; white-space: pre-wrap; width: 100%; margin-bottom: 1rem;">
           ${replacedText}
         </div>`;
       
@@ -354,50 +344,79 @@ function generateReportHTML(report: GeneratedReport): string {
     }
   };
   
-  // Helper to render a zone with horizontal alignment
-  const renderZone = (aligned: { left: any[], center: any[], right: any[] }) => {
-    // Return empty string if all alignment buckets are empty
-    if (aligned.left.length === 0 && aligned.center.length === 0 && aligned.right.length === 0) {
-      return '';
-    }
+  // Helper to render a zone with horizontal alignment, preserving block order
+  const renderZone = (zoneBlocks: any[]) => {
+    if (zoneBlocks.length === 0) return '';
     
-    // If only one alignment group has content, render it without flex layout
-    const hasLeft = aligned.left.length > 0;
-    const hasCenter = aligned.center.length > 0;
-    const hasRight = aligned.right.length > 0;
-    const alignmentCount = (hasLeft ? 1 : 0) + (hasCenter ? 1 : 0) + (hasRight ? 1 : 0);
+    let html = '';
+    let pendingNormalBlocks: { left: any[], center: any[], right: any[] } = { left: [], center: [], right: [] };
     
-    if (alignmentCount === 1) {
-      // Only one alignment group - render blocks stacked vertically
-      if (hasLeft) return aligned.left.map(renderBlock).join('\n');
-      if (hasCenter) return aligned.center.map(renderBlock).join('\n');
-      if (hasRight) return aligned.right.map(renderBlock).join('\n');
-    }
+    // Helper to flush pending normal blocks as a column group
+    const flushNormalBlocks = () => {
+      const hasLeft = pendingNormalBlocks.left.length > 0;
+      const hasCenter = pendingNormalBlocks.center.length > 0;
+      const hasRight = pendingNormalBlocks.right.length > 0;
+      
+      if (!hasLeft && !hasCenter && !hasRight) return;
+      
+      const alignmentCount = (hasLeft ? 1 : 0) + (hasCenter ? 1 : 0) + (hasRight ? 1 : 0);
+      
+      if (alignmentCount === 1) {
+        // Only one alignment - render blocks vertically
+        if (hasLeft) html += pendingNormalBlocks.left.map(renderBlock).join('\n');
+        if (hasCenter) html += pendingNormalBlocks.center.map(renderBlock).join('\n');
+        if (hasRight) html += pendingNormalBlocks.right.map(renderBlock).join('\n');
+      } else {
+        // Multiple alignments - use flex layout
+        const leftHTML = pendingNormalBlocks.left.map(renderBlock).join('\n');
+        const centerHTML = pendingNormalBlocks.center.map(renderBlock).join('\n');
+        const rightHTML = pendingNormalBlocks.right.map(renderBlock).join('\n');
+        
+        html += `
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; width: 100%; margin-bottom: 1rem;">
+            ${hasLeft ? `<div style="flex: 1; min-width: 0;">
+              ${leftHTML}
+            </div>` : ''}
+            ${hasCenter ? `<div style="flex: 1; min-width: 0; text-align: center;">
+              ${centerHTML}
+            </div>` : ''}
+            ${hasRight ? `<div style="flex: 1; min-width: 0; text-align: right;">
+              ${rightHTML}
+            </div>` : ''}
+          </div>
+        `;
+      }
+      
+      // Reset pending blocks
+      pendingNormalBlocks = { left: [], center: [], right: [] };
+    };
     
-    // Multiple alignment groups - use flex layout
-    const leftHTML = aligned.left.map(renderBlock).join('\n');
-    const centerHTML = aligned.center.map(renderBlock).join('\n');
-    const rightHTML = aligned.right.map(renderBlock).join('\n');
+    // Iterate through blocks in order
+    zoneBlocks.forEach(block => {
+      if (block.settings?.fullWidth === true) {
+        // Flush any pending normal blocks before rendering full-width block
+        flushNormalBlocks();
+        // Render full-width block immediately
+        html += renderBlock(block) + '\n';
+      } else {
+        // Accumulate normal blocks by alignment
+        const alignment = block.alignment || block.settings?.alignment || 'left';
+        if (alignment === 'left') pendingNormalBlocks.left.push(block);
+        else if (alignment === 'center') pendingNormalBlocks.center.push(block);
+        else if (alignment === 'right') pendingNormalBlocks.right.push(block);
+      }
+    });
     
-    return `
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; width: 100%;">
-        ${hasLeft ? `<div style="flex: 1; min-width: 0;">
-          ${leftHTML}
-        </div>` : ''}
-        ${hasCenter ? `<div style="flex: 1; min-width: 0; text-align: center;">
-          ${centerHTML}
-        </div>` : ''}
-        ${hasRight ? `<div style="flex: 1; min-width: 0; text-align: right;">
-          ${rightHTML}
-        </div>` : ''}
-      </div>
-    `;
+    // Flush any remaining normal blocks
+    flushNormalBlocks();
+    
+    return html;
   };
   
-  // Generate zone HTML with horizontal alignment
-  const headerHTML = renderZone(headerAligned);
-  const bodyHTML = renderZone(bodyAligned);
-  const footerHTML = renderZone(footerAligned);
+  // Generate zone HTML preserving block order
+  const headerHTML = renderZone(blocksByZone.header);
+  const bodyHTML = renderZone(blocksByZone.body);
+  const footerHTML = renderZone(blocksByZone.footer);
   
   // Complete HTML document
   return `
@@ -643,11 +662,25 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   try {
     const page = await browser.newPage();
     
-    // Set content with faster loading and timeout
+    // Set content and wait for network to be idle (ensures images load)
     await page.setContent(html, {
-      waitUntil: 'domcontentloaded',
-      timeout: 60000,
+      waitUntil: 'networkidle0',
+      timeout: 90000,
     });
+    
+    // Additional wait to ensure all images are fully rendered
+    await page.evaluate(() => {
+      return Promise.all(
+        Array.from(document.images)
+          .filter(img => !img.complete)
+          .map(img => new Promise(resolve => {
+            img.onload = img.onerror = resolve;
+          }))
+      );
+    });
+    
+    // Small additional delay to ensure rendering is complete
+    await new Promise(resolve => setTimeout(resolve, 1000));
     
     // Generate PDF with optional headers/footers
     const pdf = await page.pdf({

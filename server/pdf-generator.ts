@@ -901,11 +901,9 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   const footerTemplate = generateFooterTemplate(report.template, report.data);
   const displayHeaderFooter = !!headerTemplate || !!footerTemplate;
   
-  // Calculate margins based on header/footer presence and configuration
-  const headerConfig = report.template.headerConfig as any;
-  const footerConfig = report.template.footerConfig as any;
-  const topMargin = headerTemplate ? `${headerConfig?.marginTop || 30}mm` : '0mm';
-  const bottomMargin = footerTemplate ? `${footerConfig?.marginBottom || 20}mm` : '0mm';
+  // Calculate margins based on header/footer presence (using default margins)
+  const topMargin = headerTemplate ? '30mm' : '0mm';
+  const bottomMargin = footerTemplate ? '20mm' : '0mm';
   
   // Find the Chromium binary path installed by Nix
   let chromiumPath: string | undefined;

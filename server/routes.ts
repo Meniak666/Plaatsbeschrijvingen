@@ -3328,8 +3328,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         defaultLocale: originalTemplate.defaultLocale,
         thumbnailUrl: originalTemplate.thumbnailUrl,
         allowedVariables: originalTemplate.allowedVariables,
-        headerConfig: originalTemplate.headerConfig,
-        footerConfig: originalTemplate.footerConfig,
       });
 
       // Clone all blocks from the original template

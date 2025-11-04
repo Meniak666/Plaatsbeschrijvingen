@@ -36,12 +36,23 @@ export function validateVariables(text: string, allowedVariables: string[]): Var
   const variables = extractVariables(text);
   const uniqueVariables = Array.from(new Set(variables));
   
+  // Always allow project.* variables (for dynamic custom fields)
+  // This allows users to reference any custom field they've added to projects
   const invalidVariables = uniqueVariables.filter(
-    variable => !allowedVariables.includes(variable)
+    variable => {
+      // Allow if in the allowed list
+      if (allowedVariables.includes(variable)) return false;
+      
+      // Allow all project.* variables (dynamic custom fields)
+      if (variable.startsWith('project.')) return false;
+      
+      // Otherwise, it's invalid
+      return true;
+    }
   );
   
   const validVariables = uniqueVariables.filter(
-    variable => allowedVariables.includes(variable)
+    variable => allowedVariables.includes(variable) || variable.startsWith('project.')
   );
   
   return {

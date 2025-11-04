@@ -450,12 +450,17 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
                   {...field}
                   ref={textAreaRef}
                   placeholder="Enter text content (use {{variableName}} for dynamic values)"
-                  rows={6}
+                  rows={8}
                   data-testid="textarea-text-content"
                 />
               </FormControl>
-              <FormDescription>
-                Use {"{{"} and {"}}"}  to insert variables, or select text and use formatting buttons
+              <FormDescription className="space-y-1">
+                <div className="font-semibold">How to use:</div>
+                <ul className="list-disc list-inside space-y-0.5 text-xs">
+                  <li><strong>Rich Text Formatting:</strong> Select text and click Bold/Italic/Underline buttons above</li>
+                  <li><strong>Variables:</strong> Type {"{{"}variable.name{"}}"}  or click variable badges to copy</li>
+                  <li><strong>Custom Fields:</strong> Use {"{{"}project.FIELDNAME{"}}"}  for any custom field added to your projects (e.g., {"{{"}project.EXPERT{"}}"})</li>
+                </ul>
               </FormDescription>
               <FormMessage />
             </FormItem>

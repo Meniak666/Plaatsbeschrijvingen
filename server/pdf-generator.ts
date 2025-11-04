@@ -750,7 +750,7 @@ function generateHeaderTemplate(template: any, data: any): string {
       // Left logo
       if (headerConfig.leftLogoUrl) {
         const absoluteLeftLogoUrl = makeAbsoluteUrl(headerConfig.leftLogoUrl);
-        headerHTML += `<img src="${absoluteLeftLogoUrl}" style="height: 20mm;" />`;
+        headerHTML += `<img src="${absoluteLeftLogoUrl}" style="height: 20mm; object-fit: contain;" />`;
       } else {
         headerHTML += '<div></div>';
       }
@@ -758,30 +758,49 @@ function generateHeaderTemplate(template: any, data: any): string {
       // Right logo
       if (headerConfig.rightLogoUrl) {
         const absoluteRightLogoUrl = makeAbsoluteUrl(headerConfig.rightLogoUrl);
-        headerHTML += `<img src="${absoluteRightLogoUrl}" style="height: 20mm;" />`;
+        headerHTML += `<img src="${absoluteRightLogoUrl}" style="height: 20mm; object-fit: contain;" />`;
       }
       
       headerHTML += '</div>';
     }
     
-    // Row 2: Table data
+    // Row 2: Custom header text (if provided)
+    if (headerConfig.customText) {
+      const replacedText = replaceVariables(headerConfig.customText, data);
+      headerHTML += `<div style="white-space: pre-wrap; margin-bottom: 3mm; line-height: 1.4;">${replacedText}</div>`;
+    }
+    
+    // Row 3: Table data (2-column bordered table)
     if (headerConfig.tableData) {
       const replacedTableData = replaceVariables(headerConfig.tableData, data);
       const lines = replacedTableData.split('\n').filter(line => line.trim());
       
       if (lines.length > 0) {
-        headerHTML += '<div style="border: 1px solid #333; padding: 3mm; font-size: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm;">';
-        lines.forEach(line => {
-          const parts = line.split(':');
-          if (parts.length >= 2) {
-            const label = parts[0].trim();
-            const value = parts.slice(1).join(':').trim();
-            headerHTML += `<div><strong>${label}:</strong></div><div>${value}</div>`;
-          } else {
-            headerHTML += `<div style="grid-column: 1 / -1;">${line}</div>`;
-          }
+        // Create a proper table with 2 columns
+        headerHTML += '<table style="width: 100%; border-collapse: collapse; border: 1px solid #333; font-size: 9px; margin-bottom: 0;">';
+        headerHTML += '<tr>';
+        
+        // Split lines into two columns (first half in left column, second half in right column)
+        const midpoint = Math.ceil(lines.length / 2);
+        const leftColumnLines = lines.slice(0, midpoint);
+        const rightColumnLines = lines.slice(midpoint);
+        
+        // Left column
+        headerHTML += '<td style="border-right: 1px solid #333; padding: 3mm; vertical-align: top; width: 50%;">';
+        leftColumnLines.forEach(line => {
+          headerHTML += `${line}<br/>`;
         });
-        headerHTML += '</div>';
+        headerHTML += '</td>';
+        
+        // Right column
+        headerHTML += '<td style="padding: 3mm; vertical-align: top; width: 50%;">';
+        rightColumnLines.forEach(line => {
+          headerHTML += `${line}<br/>`;
+        });
+        headerHTML += '</td>';
+        
+        headerHTML += '</tr>';
+        headerHTML += '</table>';
       }
     }
     

@@ -84,9 +84,11 @@ const BLOCK_TYPES: Array<{
 ];
 
 const ZONES = [
+  { id: "pageHeader", label: "Page Header (Repeating)", description: "Repeats on every PDF page - use for logos, company info, or report titles" },
   { id: "header", label: "Header", description: "Top header area (use alignment for left/center/right positioning)" },
   { id: "body", label: "Body", description: "Main content area" },
   { id: "footer", label: "Footer", description: "Bottom section" },
+  { id: "pageFooter", label: "Page Footer (Repeating)", description: "Repeats on every PDF page - use for page numbers, contact info, or disclaimers" },
 ];
 
 interface Block {

@@ -12,6 +12,9 @@ const execAsync = promisify(exec);
  * - {{project.fieldName}} - replaced with data.project.fieldName
  * - {{project.customField}} - replaced with data.project.customFields.customField (from JSON)
  * - {{survey.fieldName}} - replaced with data.fieldName (survey data)
+ * - {{meta.printDate}} - current date when PDF is generated
+ * - {{meta.page}} - current page number (uses CSS for PDF generation)
+ * - {{meta.totalPages}} - total number of pages (uses CSS for PDF generation)
  * 
  * Preserves indentation for multi-line values
  * Returns empty string if variable doesn't exist
@@ -34,6 +37,29 @@ function replaceVariables(text: string, data: any): string {
     
     try {
       switch (prefix) {
+        case 'meta':
+          // Meta variables for PDF metadata
+          switch (fieldName) {
+            case 'printDate':
+              // Current date formatted in Dutch locale
+              const now = new Date();
+              valueStr = now.toLocaleDateString('nl-NL', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+              });
+              break;
+            case 'page':
+              // Return CSS class for Puppeteer to replace with page number
+              return '<span class="pageNumber"></span>';
+            case 'totalPages':
+              // Return CSS class for Puppeteer to replace with total pages
+              return '<span class="totalPages"></span>';
+            default:
+              return '';
+          }
+          break;
+        
         case 'client':
           if (data.client && data.client[fieldName] !== undefined) {
             valueStr = String(data.client[fieldName]);

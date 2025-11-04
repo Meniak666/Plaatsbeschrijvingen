@@ -256,17 +256,15 @@ async function measureContentHeight(html: string, chromiumPath?: string): Promis
     
     await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
     
-    // Measure the height of the content
+    // Measure the height of the actual content (not the entire viewport)
     const height = await page.evaluate(() => {
-      const body = document.body;
-      const html = document.documentElement;
-      return Math.max(
-        body.scrollHeight,
-        body.offsetHeight,
-        html.clientHeight,
-        html.scrollHeight,
-        html.offsetHeight
-      );
+      // Get the first child element inside body (the actual content div)
+      const contentElement = document.body.firstElementChild;
+      if (contentElement) {
+        return contentElement.scrollHeight;
+      }
+      // Fallback to body scroll height
+      return document.body.scrollHeight;
     });
     
     // Convert pixels to mm (96 DPI: 1 inch = 96px, 1 inch = 25.4mm)

@@ -303,23 +303,21 @@ function generateReportHTML(report: GeneratedReport): string {
             // Wrap the entire location (title + description + photos) in a div for page-break control
             html += '<div class="location-item">';
             
+            // Wrap title + description together to prevent page breaks between them
+            html += '<div class="location-header">';
+            
             // Location title as h2 heading with index number
-            html += `
-              <h2 style="font-size: 18px; font-weight: bold; margin: 1.5rem 0 0.75rem 0;">
-                ${index + 1}. ${location.title || `Location ${index + 1}`}
-              </h2>
-            `;
+            html += `<h2 style="font-size: 18px; font-weight: bold; margin: 1.5rem 0 0.75rem 0;">${index + 1}. ${location.title || `Location ${index + 1}`}</h2>`;
             
             // Location description as paragraph (if exists)
             if (location.description) {
               // Trim whitespace from each line to prevent unwanted indentation
               const cleanedDescription = location.description.split('\n').map((line: string) => line.trim()).join('\n');
-              html += `
-                <p style="font-size: 14px; margin: 0 0 1rem 0; white-space: pre-wrap;">
-                  ${cleanedDescription}
-                </p>
-              `;
+              // Use single-line template to avoid template literal indentation
+              html += `<p style="font-size: 14px; margin: 0 0 1rem 0; white-space: pre-wrap; text-align: left;">${cleanedDescription}</p>`;
             }
+            
+            html += '</div>'; // Close location-header
             
             // All location photos in a 2-column grid (if includePhotos !== false)
             if (location.photoUrls && Array.isArray(location.photoUrls) && location.photoUrls.length > 0 && settings.includePhotos !== false) {
@@ -536,28 +534,35 @@ function generateReportHTML(report: GeneratedReport): string {
       
       /* Smart page-break handling for location items */
       .location-item {
-        /* Start new locations on new page if less than 8cm space remaining */
-        /* This prevents orphaned titles at bottom of pages */
+        margin-bottom: 2rem;
         page-break-before: auto;
         break-before: auto;
       }
       
-      /* Prevent page break between title and description */
-      .location-item h2 {
+      /* Keep title and description together - NEVER break them apart */
+      .location-header {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
         page-break-after: avoid;
         break-after: avoid-page;
+      }
+      
+      /* Prevent page break between title and description */
+      .location-item h2 {
+        page-break-after: avoid !important;
+        break-after: avoid-page !important;
         margin-bottom: 0.75rem;
       }
       
       .location-item p {
         page-break-after: avoid;
         break-after: avoid-page;
-        page-break-before: avoid;
-        break-before: avoid-page;
+        page-break-before: avoid !important;
+        break-before: avoid-page !important;
       }
       
       /* Keep photo grids together, but allow break if too large */
-      .location-item > div {
+      .location-item > div:not(.location-header) {
         page-break-inside: auto;
         break-inside: auto;
       }

@@ -630,6 +630,9 @@ export type ScoringConfig = z.infer<typeof scoringConfigSchema>;
 // PDF Header/Footer Configuration Zod Schemas
 export const headerConfigSchema = z.object({
   enabled: z.boolean().default(false),
+  // Legacy fields (backward compatibility)
+  showLogo: z.boolean().default(false),
+  logoUrl: z.string().optional(),
   showCompanyInfo: z.boolean().default(false),
   companyInfoTable: z.string().optional(), // Multi-line text with variable support
   customText: z.string().optional(), // Additional custom text with variable support

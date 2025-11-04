@@ -2,7 +2,6 @@ import puppeteer from 'puppeteer';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { GeneratedReport } from './report-generator.js';
-import { getAppUrl } from './routes.js';
 
 const execAsync = promisify(exec);
 
@@ -13,7 +12,6 @@ const execAsync = promisify(exec);
  * - {{project.fieldName}} - replaced with data.project.fieldName
  * - {{project.customField}} - replaced with data.project.customFields.customField (from JSON)
  * - {{survey.fieldName}} - replaced with data.fieldName (survey data)
- * - {{today}} - replaced with today's date (formatted as DD/MM/YYYY)
  * 
  * Preserves indentation for multi-line values
  * Returns empty string if variable doesn't exist
@@ -23,17 +21,6 @@ function replaceVariables(text: string, data: any): string {
   
   return text.replace(/\{\{([^}]+)\}\}/g, (match, variable, offset) => {
     const trimmedVar = variable.trim();
-    
-    // Handle {{today}} special variable
-    if (trimmedVar === 'today') {
-      const today = new Date();
-      return today.toLocaleDateString('nl-NL', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      });
-    }
-    
     const parts = trimmedVar.split('.');
     
     if (parts.length < 2) {
@@ -133,8 +120,9 @@ function makeAbsoluteUrl(url: string): string {
     return url;
   }
   
-  // Convert relative URL to absolute using the correct app URL
-  const baseUrl = getAppUrl();
+  // Convert relative URL to absolute using localhost
+  // In production, you might want to use an environment variable for the base URL
+  const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
   const absoluteUrl = url.startsWith('/') ? `${baseUrl}${url}` : `${baseUrl}/${url}`;
   
   return absoluteUrl;
@@ -554,10 +542,9 @@ function generateReportHTML(report: GeneratedReport): string {
   };
   
   // Generate zone HTML preserving block order
-  // NOTE: Header and footer zones are NOT rendered here - they're handled by
-  // Puppeteer's displayHeaderFooter (see generateHeaderTemplate/generateFooterTemplate)
-  // Only the body zone is rendered in the main HTML
+  const headerHTML = renderZone(blocksByZone.header);
   const bodyHTML = renderZone(blocksByZone.body);
+  const footerHTML = renderZone(blocksByZone.footer);
   
   // Complete HTML document
   return `
@@ -718,9 +705,21 @@ function generateReportHTML(report: GeneratedReport): string {
 </head>
 <body>
   <div class="page">
+    ${headerHTML ? `
+    <div class="header">
+      ${headerHTML}
+    </div>
+    ` : ''}
+    
     <div class="body">
       ${bodyHTML}
     </div>
+    
+    ${footerHTML ? `
+    <div class="footer">
+      ${footerHTML}
+    </div>
+    ` : ''}
   </div>
 </body>
 </html>
@@ -751,7 +750,7 @@ function generateHeaderTemplate(template: any, data: any): string {
       // Left logo
       if (headerConfig.leftLogoUrl) {
         const absoluteLeftLogoUrl = makeAbsoluteUrl(headerConfig.leftLogoUrl);
-        headerHTML += `<img src="${absoluteLeftLogoUrl}" style="height: 20mm; object-fit: contain;" />`;
+        headerHTML += `<img src="${absoluteLeftLogoUrl}" style="height: 20mm;" />`;
       } else {
         headerHTML += '<div></div>';
       }
@@ -759,49 +758,30 @@ function generateHeaderTemplate(template: any, data: any): string {
       // Right logo
       if (headerConfig.rightLogoUrl) {
         const absoluteRightLogoUrl = makeAbsoluteUrl(headerConfig.rightLogoUrl);
-        headerHTML += `<img src="${absoluteRightLogoUrl}" style="height: 20mm; object-fit: contain;" />`;
+        headerHTML += `<img src="${absoluteRightLogoUrl}" style="height: 20mm;" />`;
       }
       
       headerHTML += '</div>';
     }
     
-    // Row 2: Custom header text (if provided)
-    if (headerConfig.customText) {
-      const replacedText = replaceVariables(headerConfig.customText, data);
-      headerHTML += `<div style="white-space: pre-wrap; margin-bottom: 3mm; line-height: 1.4;">${replacedText}</div>`;
-    }
-    
-    // Row 3: Table data (2-column bordered table)
+    // Row 2: Table data
     if (headerConfig.tableData) {
       const replacedTableData = replaceVariables(headerConfig.tableData, data);
       const lines = replacedTableData.split('\n').filter(line => line.trim());
       
       if (lines.length > 0) {
-        // Create a proper table with 2 columns
-        headerHTML += '<table style="width: 100%; border-collapse: collapse; border: 1px solid #333; font-size: 9px; margin-bottom: 0;">';
-        headerHTML += '<tr>';
-        
-        // Split lines into two columns (first half in left column, second half in right column)
-        const midpoint = Math.ceil(lines.length / 2);
-        const leftColumnLines = lines.slice(0, midpoint);
-        const rightColumnLines = lines.slice(midpoint);
-        
-        // Left column
-        headerHTML += '<td style="border-right: 1px solid #333; padding: 3mm; vertical-align: top; width: 50%;">';
-        leftColumnLines.forEach(line => {
-          headerHTML += `${line}<br/>`;
+        headerHTML += '<div style="border: 1px solid #333; padding: 3mm; font-size: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm;">';
+        lines.forEach(line => {
+          const parts = line.split(':');
+          if (parts.length >= 2) {
+            const label = parts[0].trim();
+            const value = parts.slice(1).join(':').trim();
+            headerHTML += `<div><strong>${label}:</strong></div><div>${value}</div>`;
+          } else {
+            headerHTML += `<div style="grid-column: 1 / -1;">${line}</div>`;
+          }
         });
-        headerHTML += '</td>';
-        
-        // Right column
-        headerHTML += '<td style="padding: 3mm; vertical-align: top; width: 50%;">';
-        rightColumnLines.forEach(line => {
-          headerHTML += `${line}<br/>`;
-        });
-        headerHTML += '</td>';
-        
-        headerHTML += '</tr>';
-        headerHTML += '</table>';
+        headerHTML += '</div>';
       }
     }
     
@@ -809,8 +789,14 @@ function generateHeaderTemplate(template: any, data: any): string {
     return headerHTML;
   }
   
-  // Simple layout (for compatibility when enhanced layout is not configured)
+  // Legacy layout (backward compatibility)
   let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm; border-bottom: 1px solid #e0e0e0;">';
+  
+  // Logo
+  if (headerConfig.showLogo && headerConfig.logoUrl) {
+    const absoluteLogoUrl = makeAbsoluteUrl(headerConfig.logoUrl);
+    headerHTML += `<img src="${absoluteLogoUrl}" style="height: 20mm; margin-bottom: 5mm;" />`;
+  }
   
   // Company info table
   if (headerConfig.showCompanyInfo && headerConfig.companyInfoTable) {
@@ -918,12 +904,7 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   // Calculate margins based on header/footer presence and configuration
   const headerConfig = report.template.headerConfig as any;
   const footerConfig = report.template.footerConfig as any;
-  
-  // Check if using enhanced header layout (needs more space)
-  const hasEnhancedHeader = headerConfig?.leftLogoUrl || headerConfig?.rightLogoUrl || headerConfig?.tableData;
-  const defaultTopMargin = hasEnhancedHeader ? 50 : 30; // Enhanced header needs ~50mm
-  
-  const topMargin = headerTemplate ? `${headerConfig?.marginTop || defaultTopMargin}mm` : '0mm';
+  const topMargin = headerTemplate ? `${headerConfig?.marginTop || 30}mm` : '0mm';
   const bottomMargin = footerTemplate ? `${footerConfig?.marginBottom || 20}mm` : '0mm';
   
   // Find the Chromium binary path installed by Nix

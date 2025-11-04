@@ -142,19 +142,11 @@ function makeAbsoluteUrl(url: string): string {
   if (!url) return url;
   
   // If already absolute URL, return as-is
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:') || url.startsWith('file://')) {
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
     return url;
   }
   
-  // For Puppeteer headerTemplate/footerTemplate, we need to use file:// URLs
-  // because they run in a separate context and can't access http://localhost
-  if (url.startsWith('/uploads/')) {
-    // Convert to absolute file path
-    const filePath = process.cwd() + url;
-    return `file://${filePath}`;
-  }
-  
-  // Fallback to localhost URL for other paths
+  // Convert relative URL to absolute using localhost
   const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
   const absoluteUrl = url.startsWith('/') ? `${baseUrl}${url}` : `${baseUrl}/${url}`;
   
@@ -750,7 +742,6 @@ function generateReportHTML(report: GeneratedReport): string {
     
     @page {
       size: A4;
-      margin: 0;
     }
   </style>
 </head>

@@ -814,8 +814,15 @@ export default function ReportTemplateBuilder() {
                     
                     return (
                       <div key={zone.id} className="space-y-3">
-                        <div className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                          {zone.label}
+                        <div className="flex items-center gap-2">
+                          <div className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+                            {zone.label}
+                          </div>
+                          {(zone.id === 'pageHeader' || zone.id === 'pageFooter') && (
+                            <Badge variant="secondary" className="text-xs">
+                              Repeats on every page
+                            </Badge>
+                          )}
                         </div>
                         {renderBlocksInOrder()}
                       </div>

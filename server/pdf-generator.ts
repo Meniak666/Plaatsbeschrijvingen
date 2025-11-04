@@ -165,9 +165,11 @@ function generateReportHTML(report: GeneratedReport): string {
   
   // Group blocks by zone using new zone keys
   const blocksByZone: Record<string, any[]> = {
+    pageHeader: [],
     header: [],
     body: [],
     footer: [],
+    pageFooter: [],
   };
   
   blocks.forEach(block => {
@@ -177,9 +179,11 @@ function generateReportHTML(report: GeneratedReport): string {
   });
   
   // Sort blocks within each zone by orderIndex to preserve order
+  blocksByZone.pageHeader.sort((a, b) => a.orderIndex - b.orderIndex);
   blocksByZone.header.sort((a, b) => a.orderIndex - b.orderIndex);
   blocksByZone.body.sort((a, b) => a.orderIndex - b.orderIndex);
   blocksByZone.footer.sort((a, b) => a.orderIndex - b.orderIndex);
+  blocksByZone.pageFooter.sort((a, b) => a.orderIndex - b.orderIndex);
   
   // Generate HTML for each block
   const renderBlock = (block: any): string => {
@@ -753,164 +757,76 @@ function generateReportHTML(report: GeneratedReport): string {
 }
 
 /**
- * Generates header template HTML for Puppeteer PDF with repeating headers
+ * Generates header template HTML for Puppeteer PDF with repeating headers from blocks
+ * This renders blocks from the pageHeader zone on every page
  */
-function generateHeaderTemplate(template: any, data: any): string {
-  const headerConfig = template.headerConfig as any;
-  
-  if (!headerConfig || !headerConfig.enabled) {
+function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: any): string {
+  if (!pageHeaderBlocks || pageHeaderBlocks.length === 0) {
     return '';
   }
   
-  // Check if using enhanced layout (has new fields)
-  const hasEnhancedLayout = headerConfig.leftLogoUrl || headerConfig.rightLogoUrl || headerConfig.tableData;
-  
-  if (hasEnhancedLayout) {
-    // Render enhanced professional header layout
-    let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm; border-bottom: 1px solid #e0e0e0;">';
-    
-    // Row 1: Logos (left and right)
-    if (headerConfig.leftLogoUrl || headerConfig.rightLogoUrl) {
-      headerHTML += '<div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5mm;">';
-      
-      // Left logo
-      if (headerConfig.leftLogoUrl) {
-        const absoluteLeftLogoUrl = makeAbsoluteUrl(headerConfig.leftLogoUrl);
-        headerHTML += `<img src="${absoluteLeftLogoUrl}" style="height: 20mm;" />`;
-      } else {
-        headerHTML += '<div></div>';
-      }
-      
-      // Right logo
-      if (headerConfig.rightLogoUrl) {
-        const absoluteRightLogoUrl = makeAbsoluteUrl(headerConfig.rightLogoUrl);
-        headerHTML += `<img src="${absoluteRightLogoUrl}" style="height: 20mm;" />`;
-      }
-      
-      headerHTML += '</div>';
-    }
-    
-    // Row 2: Table data
-    if (headerConfig.tableData) {
-      const replacedTableData = replaceVariables(headerConfig.tableData, data);
-      const lines = replacedTableData.split('\n').filter(line => line.trim());
-      
-      if (lines.length > 0) {
-        headerHTML += '<div style="border: 1px solid #333; padding: 3mm; font-size: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 2mm;">';
-        lines.forEach(line => {
-          const parts = line.split(':');
-          if (parts.length >= 2) {
-            const label = parts[0].trim();
-            const value = parts.slice(1).join(':').trim();
-            headerHTML += `<div><strong>${label}:</strong></div><div>${value}</div>`;
-          } else {
-            headerHTML += `<div style="grid-column: 1 / -1;">${line}</div>`;
-          }
-        });
-        headerHTML += '</div>';
-      }
-    }
-    
-    headerHTML += '</div>';
-    return headerHTML;
-  }
-  
-  // Legacy layout (backward compatibility)
+  // Simplified block rendering for headers (no complex layouts, just sequential rendering)
   let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm; border-bottom: 1px solid #e0e0e0;">';
   
-  // Logo
-  if (headerConfig.showLogo && headerConfig.logoUrl) {
-    const absoluteLogoUrl = makeAbsoluteUrl(headerConfig.logoUrl);
-    headerHTML += `<img src="${absoluteLogoUrl}" style="height: 20mm; margin-bottom: 5mm;" />`;
-  }
-  
-  // Company info table
-  if (headerConfig.showCompanyInfo && headerConfig.companyInfoTable) {
-    const replacedText = replaceVariables(headerConfig.companyInfoTable, data);
-    headerHTML += `<div style="white-space: pre-wrap; margin-bottom: 5mm; line-height: 1.4;">${replacedText}</div>`;
-  }
-  
-  // Custom text
-  if (headerConfig.customText) {
-    const replacedText = replaceVariables(headerConfig.customText, data);
-    headerHTML += `<div style="white-space: pre-wrap; line-height: 1.4;">${replacedText}</div>`;
-  }
+  pageHeaderBlocks.forEach(block => {
+    const content = block.processedContent || {};
+    const settings = block.settings || {};
+    
+    switch (block.type) {
+      case 'logo':
+        const logoUrl = settings.logoUrl || content.logoUrl;
+        if (logoUrl) {
+          const absoluteLogoUrl = makeAbsoluteUrl(logoUrl);
+          headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">
+            <img src="${absoluteLogoUrl}" alt="Logo" style="max-width: ${settings.maxWidth || 200}px; height: auto;" />
+          </div>`;
+        }
+        break;
+      
+      case 'text':
+        const replacedText = replaceVariables(content.text || '', data);
+        headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">${replacedText}</div>`;
+        break;
+      
+      case 'companyInfo':
+        const companyInfo = replaceVariables(content.companyInfo || '', data);
+        headerHTML += `<div style="white-space: pre-wrap; margin-bottom: 5mm; line-height: 1.4;">${companyInfo}</div>`;
+        break;
+    }
+  });
   
   headerHTML += '</div>';
   return headerHTML;
 }
 
 /**
- * Generates footer template HTML for Puppeteer PDF with page numbers
+ * Generates footer template HTML for Puppeteer PDF with repeating footers from blocks
+ * This renders blocks from the pageFooter zone on every page
  */
-function generateFooterTemplate(template: any, data: any): string {
-  const footerConfig = template.footerConfig as any;
-  
-  if (!footerConfig || !footerConfig.enabled) {
+function generateBlockBasedFooterTemplate(pageFooterBlocks: any[], data: any): string {
+  if (!pageFooterBlocks || pageFooterBlocks.length === 0) {
     return '';
   }
   
-  // Check if using enhanced layout (has new fields)
-  const hasEnhancedLayout = footerConfig.topLeftText || footerConfig.topRightText || 
-                              footerConfig.middleText || footerConfig.bottomText;
+  // Simplified block rendering for footers
+  let footerHTML = '<div style="width: 100%; font-size: 9px; padding: 5mm 15mm; border-top: 1px solid #e0e0e0;">';
   
-  if (hasEnhancedLayout) {
-    // Render enhanced professional footer layout
-    let footerHTML = '<div style="width: 100%; font-size: 9px; padding: 5mm 15mm; border-top: 1px solid #e0e0e0;">';
+  pageFooterBlocks.forEach(block => {
+    const content = block.processedContent || {};
+    const settings = block.settings || {};
     
-    // Top row: Date (left) and Page numbers (right)
-    if (footerConfig.topLeftText || footerConfig.topRightText) {
-      footerHTML += '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 3mm; color: #888;">';
+    switch (block.type) {
+      case 'text':
+        const replacedText = replaceVariables(content.text || '', data);
+        footerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 3mm;">${replacedText}</div>`;
+        break;
       
-      // Left text (e.g., print date)
-      if (footerConfig.topLeftText) {
-        let leftText = replaceVariables(footerConfig.topLeftText, data);
-        footerHTML += `<div style="font-style: italic;">${leftText}</div>`;
-      } else {
-        footerHTML += '<div></div>';
-      }
-      
-      // Right text (e.g., page numbers)
-      if (footerConfig.topRightText) {
-        let rightText = replaceVariables(footerConfig.topRightText, data);
-        // Replace page number placeholders with Puppeteer's special classes
-        rightText = rightText.replace(/\{\{PAGE_NUMBER\}\}/g, '<span class="pageNumber"></span>');
-        rightText = rightText.replace(/\{\{TOTAL_PAGES\}\}/g, '<span class="totalPages"></span>');
-        footerHTML += `<div style="font-style: italic;">${rightText}</div>`;
-      }
-      
-      footerHTML += '</div>';
+      case 'companyInfo':
+        const companyInfo = replaceVariables(content.companyInfo || '', data);
+        footerHTML += `<div style="white-space: pre-wrap; margin-bottom: 3mm; line-height: 1.3;">${companyInfo}</div>`;
+        break;
     }
-    
-    // Middle row: Company name and description (full width)
-    if (footerConfig.middleText) {
-      const middleText = replaceVariables(footerConfig.middleText, data);
-      footerHTML += `<div style="margin-bottom: 2mm; font-weight: bold; text-align: left;">${middleText}</div>`;
-    }
-    
-    // Bottom row: Contact details (full width)
-    if (footerConfig.bottomText) {
-      const bottomText = replaceVariables(footerConfig.bottomText, data);
-      footerHTML += `<div style="text-align: left;">${bottomText}</div>`;
-    }
-    
-    footerHTML += '</div>';
-    return footerHTML;
-  }
-  
-  // Legacy layout (backward compatibility)
-  let footerHTML = '<div style="width: 100%; font-size: 9px; padding: 5mm 15mm; border-top: 1px solid #e0e0e0; display: flex; justify-content: space-between; align-items: center;">';
-  
-  // Footer text (left side)
-  if (footerConfig.footerText) {
-    const replacedText = replaceVariables(footerConfig.footerText, data);
-    footerHTML += `<div style="flex: 1; white-space: pre-wrap; line-height: 1.3;">${replacedText}</div>`;
-  }
-  
-  // Page numbers (right side)
-  if (footerConfig.showPageNumbers) {
-    footerHTML += '<div style="text-align: right;"><span class="pageNumber"></span> / <span class="totalPages"></span></div>';
-  }
+  });
   
   footerHTML += '</div>';
   return footerHTML;
@@ -922,9 +838,13 @@ function generateFooterTemplate(template: any, data: any): string {
 export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   const html = generateReportHTML(report);
   
-  // Generate header and footer templates if configured
-  const headerTemplate = generateHeaderTemplate(report.template, report.data);
-  const footerTemplate = generateFooterTemplate(report.template, report.data);
+  // Separate pageHeader and pageFooter blocks from the report's blocks
+  const pageHeaderBlocks = report.blocks.filter(b => b.layoutZone === 'pageHeader').sort((a, b) => a.orderIndex - b.orderIndex);
+  const pageFooterBlocks = report.blocks.filter(b => b.layoutZone === 'pageFooter').sort((a, b) => a.orderIndex - b.orderIndex);
+  
+  // Generate header and footer templates from blocks
+  const headerTemplate = generateBlockBasedHeaderTemplate(pageHeaderBlocks, report.data);
+  const footerTemplate = generateBlockBasedFooterTemplate(pageFooterBlocks, report.data);
   const displayHeaderFooter = !!headerTemplate || !!footerTemplate;
   
   // Calculate margins based on header/footer presence (using default margins)

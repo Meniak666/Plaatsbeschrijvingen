@@ -4043,17 +4043,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Location Survey Photos - Bulk upload photos (supports 150-200+ photos)
   app.post("/api/location-survey-photos/bulk", requireAuth, upload.array("photos", 250), async (req, res) => {
     try {
-      console.log(`[BULK UPLOAD] Request received. Files: ${req.files ? (Array.isArray(req.files) ? req.files.length : 'not array') : 'null'}`);
-      console.log(`[BULK UPLOAD] Body keys: ${Object.keys(req.body).join(', ')}`);
-      
       if (!req.files || !Array.isArray(req.files) || req.files.length === 0) {
-        console.error(`[BULK UPLOAD] No files in request. req.files:`, req.files);
         return res.status(400).json({ error: "No files uploaded" });
       }
 
       const { surveyItemId } = req.body;
       if (!surveyItemId) {
-        console.error(`[BULK UPLOAD] Missing surveyItemId`);
         return res.status(400).json({ error: "surveyItemId is required" });
       }
 
@@ -4064,8 +4059,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Store files array for type safety
       const files = req.files as Express.Multer.File[];
       
-      console.log(`[BULK UPLOAD] Starting compression of ${files.length} photos in batches`);
-      console.log(`[BULK UPLOAD] File details:`, files.map(f => ({ name: f.originalname, size: f.size })));
+      console.log(`[BULK UPLOAD] Processing ${files.length} photos in batches`);
 
       // Process photos in batches of 10 to prevent memory issues and timeouts
       const BATCH_SIZE = 10;

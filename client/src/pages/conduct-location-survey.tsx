@@ -137,18 +137,13 @@ export default function ConductLocationSurveyPage() {
   const handleFileSelect = (files: FileList | null) => {
     if (!files || files.length === 0 || !selectedItemId) return;
 
-    console.log(`[FRONTEND] Selected ${files.length} files for upload`);
-    console.log(`[FRONTEND] File details:`, Array.from(files).map(f => ({ name: f.name, size: f.size, type: f.type })));
-
     const formData = new FormData();
     formData.append("surveyItemId", selectedItemId);
     
-    Array.from(files).forEach((file, index) => {
-      console.log(`[FRONTEND] Appending file ${index + 1}/${files.length}: ${file.name}`);
+    Array.from(files).forEach((file) => {
       formData.append("photos", file);
     });
 
-    console.log(`[FRONTEND] FormData created, starting upload...`);
     uploadPhotosMutation.mutate(formData);
   };
 

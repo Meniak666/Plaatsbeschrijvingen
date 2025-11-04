@@ -385,6 +385,19 @@ export default function ReportTemplateBuilder() {
   // Get selected block object
   const selectedBlockObj = selectedBlock ? blocks.find((b) => b.id === selectedBlock) || null : null;
 
+  // Helper function to replace variables in text (similar to PDF generator)
+  const replaceVariables = (text: string, data: any): string => {
+    if (!text || !data) return text || "";
+    return text.replace(/\{\{([^}]+)\}\}/g, (match, path) => {
+      const keys = path.trim().split(".");
+      let value = data;
+      for (const key of keys) {
+        value = value?.[key];
+      }
+      return value !== undefined && value !== null ? String(value) : match;
+    });
+  };
+
   if (templateLoading || blocksLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
@@ -858,6 +871,46 @@ export default function ReportTemplateBuilder() {
               <Separator className="mb-6" />
               {livePreviewData && livePreviewData.data ? (
                 <div className="space-y-6 max-w-3xl mx-auto">
+                  {/* Header Preview */}
+                  {headerEnabled && (
+                    <div className="border-b pb-4 mb-6" data-testid="header-preview">
+                      <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                        PDF Header (Repeats on every page)
+                      </div>
+                      <div className="p-4 border rounded-md bg-muted/20">
+                        {pdfSettingsForm.watch("headerShowLogo") && pdfSettingsForm.watch("headerLogoUrl") && (
+                          <div className="mb-3">
+                            <img 
+                              src={pdfSettingsForm.watch("headerLogoUrl")} 
+                              alt="Header Logo" 
+                              className="h-16 object-contain"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+                        {pdfSettingsForm.watch("headerShowCompanyInfo") && pdfSettingsForm.watch("headerCompanyInfoTable") && (
+                          <div className="mb-3 text-sm whitespace-pre-wrap">
+                            {replaceVariables(pdfSettingsForm.watch("headerCompanyInfoTable") || "", livePreviewData.data)}
+                          </div>
+                        )}
+                        {pdfSettingsForm.watch("headerCustomText") && (
+                          <div className="text-sm whitespace-pre-wrap">
+                            {replaceVariables(pdfSettingsForm.watch("headerCustomText") || "", livePreviewData.data)}
+                          </div>
+                        )}
+                        {!pdfSettingsForm.watch("headerShowLogo") && 
+                         !pdfSettingsForm.watch("headerShowCompanyInfo") && 
+                         !pdfSettingsForm.watch("headerCustomText") && (
+                          <p className="text-xs text-muted-foreground italic">
+                            Header enabled but no content configured
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {ZONES.map((zone) => {
                     const zoneBlocks = livePreviewData.blocks?.filter(
                       (block: any) => block.layoutZone === zone.id
@@ -914,6 +967,31 @@ export default function ReportTemplateBuilder() {
                       </div>
                     );
                   })}
+
+                  {/* Footer Preview */}
+                  {footerEnabled && (
+                    <div className="border-t pt-4 mt-6" data-testid="footer-preview">
+                      <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
+                        PDF Footer (Repeats on every page)
+                      </div>
+                      <div className="p-4 border rounded-md bg-muted/20 flex items-center justify-between">
+                        <div className="flex-1">
+                          {pdfSettingsForm.watch("footerText") ? (
+                            <div className="text-sm whitespace-pre-wrap">
+                              {replaceVariables(pdfSettingsForm.watch("footerText") || "", livePreviewData.data)}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-muted-foreground italic">No footer text configured</p>
+                          )}
+                        </div>
+                        {pdfSettingsForm.watch("footerShowPageNumbers") && (
+                          <div className="text-sm text-right ml-4">
+                            <span className="text-muted-foreground">Page 1 / 3</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="text-center py-12 text-muted-foreground">

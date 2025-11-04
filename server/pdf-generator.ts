@@ -789,14 +789,8 @@ function generateHeaderTemplate(template: any, data: any): string {
     return headerHTML;
   }
   
-  // Legacy layout (backward compatibility)
+  // Simple layout (for compatibility when enhanced layout is not configured)
   let headerHTML = '<div style="width: 100%; font-size: 10px; padding: 10mm 15mm; border-bottom: 1px solid #e0e0e0;">';
-  
-  // Logo
-  if (headerConfig.showLogo && headerConfig.logoUrl) {
-    const absoluteLogoUrl = makeAbsoluteUrl(headerConfig.logoUrl);
-    headerHTML += `<img src="${absoluteLogoUrl}" style="height: 20mm; margin-bottom: 5mm;" />`;
-  }
   
   // Company info table
   if (headerConfig.showCompanyInfo && headerConfig.companyInfoTable) {

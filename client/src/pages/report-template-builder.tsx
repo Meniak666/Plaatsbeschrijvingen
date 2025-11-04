@@ -70,8 +70,6 @@ import { BlockPreview } from "@/components/report-preview-blocks";
 const pdfSettingsSchema = z.object({
   // Header settings
   headerEnabled: z.boolean().default(false),
-  headerShowLogo: z.boolean().default(false),
-  headerLogoUrl: z.string().optional(),
   headerShowCompanyInfo: z.boolean().default(false),
   headerCompanyInfoTable: z.string().optional(),
   headerCustomText: z.string().optional(),
@@ -328,8 +326,6 @@ export default function ReportTemplateBuilder() {
     resolver: zodResolver(pdfSettingsSchema),
     defaultValues: {
       headerEnabled: (template?.headerConfig as any)?.enabled || false,
-      headerShowLogo: (template?.headerConfig as any)?.showLogo || false,
-      headerLogoUrl: (template?.headerConfig as any)?.logoUrl || "",
       headerShowCompanyInfo: (template?.headerConfig as any)?.showCompanyInfo || false,
       headerCompanyInfoTable: (template?.headerConfig as any)?.companyInfoTable || "",
       headerCustomText: (template?.headerConfig as any)?.customText || "",
@@ -360,8 +356,6 @@ export default function ReportTemplateBuilder() {
       // Transform form data and validate with shared schemas
       const headerConfig = headerConfigSchema.parse({
         enabled: data.headerEnabled,
-        showLogo: data.headerShowLogo,
-        logoUrl: emptyToUndefined(data.headerLogoUrl),
         showCompanyInfo: data.headerShowCompanyInfo,
         companyInfoTable: emptyToUndefined(data.headerCompanyInfoTable),
         customText: emptyToUndefined(data.headerCustomText),
@@ -415,8 +409,6 @@ export default function ReportTemplateBuilder() {
     if (template) {
       pdfSettingsForm.reset({
         headerEnabled: (template.headerConfig as any)?.enabled || false,
-        headerShowLogo: (template.headerConfig as any)?.showLogo || false,
-        headerLogoUrl: (template.headerConfig as any)?.logoUrl || "",
         headerShowCompanyInfo: (template.headerConfig as any)?.showCompanyInfo || false,
         headerCompanyInfoTable: (template.headerConfig as any)?.companyInfoTable || "",
         headerCustomText: (template.headerConfig as any)?.customText || "",
@@ -721,46 +713,6 @@ export default function ReportTemplateBuilder() {
 
                       {headerEnabled && (
                         <>
-                          <FormField
-                            control={pdfSettingsForm.control}
-                            name="headerShowLogo"
-                            render={({ field }) => (
-                              <FormItem className="flex items-center justify-between space-y-0">
-                                <FormLabel className="text-sm">Show Logo</FormLabel>
-                                <FormControl>
-                                  <Switch
-                                    checked={field.value}
-                                    onCheckedChange={field.onChange}
-                                    data-testid="switch-header-show-logo"
-                                  />
-                                </FormControl>
-                              </FormItem>
-                            )}
-                          />
-
-                          {pdfSettingsForm.watch("headerShowLogo") && (
-                            <FormField
-                              control={pdfSettingsForm.control}
-                              name="headerLogoUrl"
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel className="text-xs">Logo URL</FormLabel>
-                                  <FormControl>
-                                    <Input
-                                      {...field}
-                                      placeholder="/uploads/logo.png"
-                                      className="text-sm"
-                                      data-testid="input-header-logo-url"
-                                    />
-                                  </FormControl>
-                                  <FormDescription className="text-xs">
-                                    Path to uploaded logo image
-                                  </FormDescription>
-                                </FormItem>
-                              )}
-                            />
-                          )}
-
                           <FormField
                             control={pdfSettingsForm.control}
                             name="headerShowCompanyInfo"
@@ -1366,18 +1318,6 @@ export default function ReportTemplateBuilder() {
                         PDF Header (Repeats on every page)
                       </div>
                       <div className="p-4 border rounded-md bg-muted/20">
-                        {pdfSettingsForm.watch("headerShowLogo") && pdfSettingsForm.watch("headerLogoUrl") && (
-                          <div className="mb-3">
-                            <img 
-                              src={pdfSettingsForm.watch("headerLogoUrl")} 
-                              alt="Header Logo" 
-                              className="h-16 object-contain"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.display = 'none';
-                              }}
-                            />
-                          </div>
-                        )}
                         {pdfSettingsForm.watch("headerShowCompanyInfo") && pdfSettingsForm.watch("headerCompanyInfoTable") && (
                           <div className="mb-3 text-sm whitespace-pre-wrap">
                             {replaceVariables(pdfSettingsForm.watch("headerCompanyInfoTable") || "", livePreviewData.data)}
@@ -1388,8 +1328,7 @@ export default function ReportTemplateBuilder() {
                             {replaceVariables(pdfSettingsForm.watch("headerCustomText") || "", livePreviewData.data)}
                           </div>
                         )}
-                        {!pdfSettingsForm.watch("headerShowLogo") && 
-                         !pdfSettingsForm.watch("headerShowCompanyInfo") && 
+                        {!pdfSettingsForm.watch("headerShowCompanyInfo") && 
                          !pdfSettingsForm.watch("headerCustomText") && (
                           <p className="text-xs text-muted-foreground italic">
                             Header enabled but no content configured

@@ -1,17 +1,27 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
 import passport from "./auth";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { pool } from "./db";
 
 const app = express();
 app.use(express.json({ limit: '10mb' })); // Increase limit for base64 image uploads
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 app.use("/uploads", express.static("uploads"));
 
+// Configure persistent session store using PostgreSQL
+const PgSession = connectPgSimple(session);
+
 // Configure session
 app.use(
   session({
+    store: new PgSession({
+      pool: pool,
+      tableName: 'session',
+      createTableIfMissing: true,
+    }),
     secret: process.env.SESSION_SECRET || "safetypro-secret-key-change-in-production",
     resave: false,
     saveUninitialized: false,

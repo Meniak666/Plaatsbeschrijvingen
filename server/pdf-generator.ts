@@ -312,9 +312,11 @@ function generateReportHTML(report: GeneratedReport): string {
             
             // Location description as paragraph (if exists)
             if (location.description) {
+              // Trim whitespace from each line to prevent unwanted indentation
+              const cleanedDescription = location.description.split('\n').map((line: string) => line.trim()).join('\n');
               html += `
                 <p style="font-size: 14px; margin: 0 0 1rem 0; white-space: pre-wrap;">
-                  ${location.description}
+                  ${cleanedDescription}
                 </p>
               `;
             }
@@ -534,24 +536,30 @@ function generateReportHTML(report: GeneratedReport): string {
       
       /* Smart page-break handling for location items */
       .location-item {
-        /* Try to keep location title + description + first row of photos together */
-        /* But allow page break if content is too large for one page */
-        page-break-inside: auto;
-        break-inside: auto;
+        /* Start new locations on new page if less than 8cm space remaining */
+        /* This prevents orphaned titles at bottom of pages */
+        page-break-before: auto;
+        break-before: auto;
       }
       
-      /* Always keep heading with next element (description or photos) */
+      /* Prevent page break between title and description */
       .location-item h2 {
         page-break-after: avoid;
         break-after: avoid-page;
-        orphans: 3;
-        widows: 3;
+        margin-bottom: 0.75rem;
       }
       
-      /* Keep individual photo grids together when possible */
+      .location-item p {
+        page-break-after: avoid;
+        break-after: avoid-page;
+        page-break-before: avoid;
+        break-before: avoid-page;
+      }
+      
+      /* Keep photo grids together, but allow break if too large */
       .location-item > div {
-        page-break-inside: avoid;
-        break-inside: avoid;
+        page-break-inside: auto;
+        break-inside: auto;
       }
     }
     

@@ -4058,33 +4058,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Store files array for type safety
       const files = req.files as Express.Multer.File[];
+      
+      console.log(`[BULK UPLOAD] Starting compression of ${files.length} photos in batches`);
 
-      // Compress photos with individual error handling
-      const compressionResults = await Promise.all(
-        files.map(async (file) => {
-          try {
-            return {
-              success: true,
-              result: await compressImage(file.path, {
-                width: 800,
-                height: 600,
-                quality: 70,
-                format: "jpeg",
-              }),
-              originalFile: file,
-              error: null,
-            };
-          } catch (error) {
-            console.error(`Failed to compress ${file.originalname}:`, error);
-            return {
-              success: false,
-              result: null,
-              originalFile: file,
-              error: error instanceof Error ? error.message : "Compression failed",
-            };
-          }
-        })
-      );
+      // Process photos in batches of 10 to prevent memory issues and timeouts
+      const BATCH_SIZE = 10;
+      const compressionResults: Array<{
+        success: boolean;
+        result: any;
+        originalFile: Express.Multer.File;
+        error: string | null;
+      }> = [];
+      
+      for (let i = 0; i < files.length; i += BATCH_SIZE) {
+        const batch = files.slice(i, i + BATCH_SIZE);
+        console.log(`[BULK UPLOAD] Processing batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(files.length / BATCH_SIZE)} (${batch.length} photos)`);
+        
+        const batchResults = await Promise.all(
+          batch.map(async (file) => {
+            try {
+              return {
+                success: true,
+                result: await compressImage(file.path, {
+                  width: 800,
+                  height: 600,
+                  quality: 70,
+                  format: "jpeg",
+                }),
+                originalFile: file,
+                error: null,
+              };
+            } catch (error) {
+              console.error(`Failed to compress ${file.originalname}:`, error);
+              return {
+                success: false,
+                result: null,
+                originalFile: file,
+                error: error instanceof Error ? error.message : "Compression failed",
+              };
+            }
+          })
+        );
+        
+        compressionResults.push(...batchResults);
+        console.log(`[BULK UPLOAD] Batch ${Math.floor(i / BATCH_SIZE) + 1} complete`);
+      }
 
       // Filter out failed compressions
       const successfulCompressions = compressionResults.filter(r => r.success && r.result);

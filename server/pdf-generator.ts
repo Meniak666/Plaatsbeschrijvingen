@@ -2,6 +2,7 @@ import puppeteer from 'puppeteer';
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { GeneratedReport } from './report-generator.js';
+import { getAppUrl } from './routes.js';
 
 const execAsync = promisify(exec);
 
@@ -120,9 +121,8 @@ function makeAbsoluteUrl(url: string): string {
     return url;
   }
   
-  // Convert relative URL to absolute using localhost
-  // In production, you might want to use an environment variable for the base URL
-  const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
+  // Convert relative URL to absolute using the correct app URL
+  const baseUrl = getAppUrl();
   const absoluteUrl = url.startsWith('/') ? `${baseUrl}${url}` : `${baseUrl}/${url}`;
   
   return absoluteUrl;
@@ -917,7 +917,12 @@ export async function generatePDF(report: GeneratedReport): Promise<Buffer> {
   // Calculate margins based on header/footer presence and configuration
   const headerConfig = report.template.headerConfig as any;
   const footerConfig = report.template.footerConfig as any;
-  const topMargin = headerTemplate ? `${headerConfig?.marginTop || 30}mm` : '0mm';
+  
+  // Check if using enhanced header layout (needs more space)
+  const hasEnhancedHeader = headerConfig?.leftLogoUrl || headerConfig?.rightLogoUrl || headerConfig?.tableData;
+  const defaultTopMargin = hasEnhancedHeader ? 50 : 30; // Enhanced header needs ~50mm
+  
+  const topMargin = headerTemplate ? `${headerConfig?.marginTop || defaultTopMargin}mm` : '0mm';
   const bottomMargin = footerTemplate ? `${footerConfig?.marginBottom || 20}mm` : '0mm';
   
   // Find the Chromium binary path installed by Nix

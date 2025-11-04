@@ -260,9 +260,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Extend session duration if "Remember Me" is checked
         const rememberMe = req.body.rememberMe === true;
+        console.log("[AUTH] Login successful, rememberMe:", rememberMe, "cookie maxAge before:", req.session.cookie?.maxAge);
+        
         if (rememberMe && req.session.cookie) {
           // Extend session to 30 days for "Remember Me"
           req.session.cookie.maxAge = 30 * 24 * 60 * 60 * 1000; // 30 days
+          console.log("[AUTH] Setting maxAge to 30 days:", req.session.cookie.maxAge);
           
           // Explicitly save the session to persist the maxAge change, then respond
           req.session.save((saveErr) => {
@@ -270,10 +273,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
               console.error("[AUTH] Failed to save session with remember me:", saveErr);
               return res.status(500).json({ message: "Failed to persist session" });
             }
+            console.log("[AUTH] Session saved successfully with 30-day maxAge");
             res.json({ user });
           });
         } else {
-          // No remember me, respond immediately
+          // No remember me, respond immediately with default 24-hour session
+          console.log("[AUTH] Using default 24-hour session");
           res.json({ user });
         }
       });

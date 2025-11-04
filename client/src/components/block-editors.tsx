@@ -399,6 +399,7 @@ const textSettingsSchema = z.object({
   alignment: z.enum(["left", "center", "right", "justify"]).default("left"),
   fontWeight: z.enum(["normal", "bold"]).default("normal"),
   fullWidth: z.boolean().default(false),
+  pageBreakAfter: z.boolean().default(false),
 });
 
 const textContentSchema = z.object({
@@ -415,6 +416,7 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
       alignment: block.settings?.alignment || "left",
       fontWeight: block.settings?.fontWeight || "normal",
       fullWidth: block.settings?.fullWidth || false,
+      pageBreakAfter: block.settings?.pageBreakAfter || false,
       text: block.content?.text || "",
     },
   });
@@ -557,6 +559,29 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
                 <FormLabel className="!mt-0">Full Width</FormLabel>
                 <FormDescription className="text-xs">
                   Make this text block span the complete width of the page
+                </FormDescription>
+              </div>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="pageBreakAfter"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-text-pagebreak"
+                />
+              </FormControl>
+              <div className="space-y-1 leading-none">
+                <FormLabel className="!mt-0">Page Break After</FormLabel>
+                <FormDescription className="text-xs">
+                  Start a new page after this text block in PDF reports
                 </FormDescription>
               </div>
               <FormMessage />

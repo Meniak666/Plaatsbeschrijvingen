@@ -1,4 +1,4 @@
-import { Building2, Mail, Phone, Globe, MapPin } from 'lucide-react';
+import { Building2, Mail, Phone, Globe, MapPin, FileText } from 'lucide-react';
 import { substituteVariables } from '@shared/variable-substitution';
 import { ReportDataContext } from '@shared/report-variables';
 
@@ -114,11 +114,19 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
   const sanitizedText = sanitizeHtml(displayText);
   
   return (
-    <div 
-      className={`${getFontSize()} ${getAlignment()} ${settings.fontWeight === 'bold' ? 'font-bold' : ''} ${settings.fullWidth ? 'w-full' : ''}`}
-      style={{ whiteSpace: 'pre-wrap' }}
-      dangerouslySetInnerHTML={{ __html: sanitizedText }}
-    />
+    <div className="space-y-2">
+      <div 
+        className={`${getFontSize()} ${getAlignment()} ${settings.fontWeight === 'bold' ? 'font-bold' : ''} ${settings.fullWidth ? 'w-full' : ''}`}
+        style={{ whiteSpace: 'pre-wrap' }}
+        dangerouslySetInnerHTML={{ __html: sanitizedText }}
+      />
+      {settings.pageBreakAfter && (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground border-t border-dashed pt-1" data-testid="indicator-pagebreak">
+          <FileText className="w-3 h-3" />
+          <span>Page break after this block</span>
+        </div>
+      )}
+    </div>
   );
 }
 

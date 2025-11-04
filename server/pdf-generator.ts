@@ -223,7 +223,10 @@ function generateReportHTML(report: GeneratedReport): string {
         // Width style for full-width option
         const widthStyle = settings.fullWidth ? 'width: 100%;' : '';
         
-        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; white-space: pre-wrap; ${widthStyle} margin-bottom: 1rem;">${sanitizedText}</div>`;
+        // Page break style
+        const pageBreakStyle = settings.pageBreakAfter ? 'page-break-after: always;' : '';
+        
+        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; white-space: pre-wrap; ${widthStyle} ${pageBreakStyle} margin-bottom: 1rem;">${sanitizedText}</div>`;
       
       case 'reportHeader':
         const replacedTitle = replaceVariables(content.title || '', report.data);

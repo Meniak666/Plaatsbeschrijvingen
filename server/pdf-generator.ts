@@ -271,8 +271,9 @@ function generateReportHTML(report: GeneratedReport): string {
           const caption = replaceVariables(rawCaption, report.data);
           const showCaption = settings.showCaption !== false; // Default to true
           
-          // Determine max-width based on size setting (8cm = medium, scaled proportionally)
-          const size = settings.size || 'medium';
+          // Determine max-width based on size setting or fullWidth setting
+          // fullWidth takes precedence for consistency with text blocks
+          const size = settings.fullWidth ? 'full' : (settings.size || 'medium');
           let maxWidth = '8cm'; // default (medium = 8cm as requested)
           let isFullWidth = false;
           switch (size) {
@@ -300,7 +301,8 @@ function generateReportHTML(report: GeneratedReport): string {
             ${showCaption && caption ? `<p style="margin-top: 0.5rem; font-size: 12px; color: #666;">${caption}</p>` : ''}
           </div>`;
         }
-        return `<div class="block-site-image placeholder">Site Image</div>`;
+        // Don't render anything if no image URL is available (instead of placeholder)
+        return '';
       
       case 'contacts':
         if (!Array.isArray(report.data.contacts) || report.data.contacts.length === 0) {

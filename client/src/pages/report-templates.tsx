@@ -75,6 +75,9 @@ const DEFAULT_LOCATION_SURVEY_VARIABLES = [
   "survey.date",
   "survey.conductedBy",
   "survey.notes",
+  "expert.name",
+  "expert.email",
+  "expert.signature",
 ];
 
 export default function ReportTemplates() {

@@ -1371,38 +1371,16 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
 
 // Report Data Block Editor
 const reportDataSettingsSchema = z.object({
-  dataType: z.enum(["scores", "responses", "summary", "all"]).default("all"),
-  includePhotos: z.boolean().default(true),
-  showIntroText: z.boolean().default(true),
-  displayFormat: z.enum(["table", "sections", "detailed", "categoryLayout"]).default("sections"),
-  categoryFilter: z.string().optional(),
-  categoryDisplayMode: z.enum(["auto", "custom"]).default("auto"),
-  customCategoryOrder: z.array(z.string()).optional(),
+  pageBreakAfter: z.boolean().default(false),
 });
 
 export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
-  const [categories, setCategories] = useState<string[]>([]);
-
   const form = useForm({
     resolver: zodResolver(reportDataSettingsSchema),
     defaultValues: {
-      dataType: block.settings?.dataType || "all",
-      includePhotos: block.settings?.includePhotos ?? true,
-      showIntroText: block.settings?.showIntroText ?? true,
-      displayFormat: block.settings?.displayFormat || "sections",
-      categoryFilter: block.settings?.categoryFilter || "__all__",
-      categoryDisplayMode: block.settings?.categoryDisplayMode || "auto",
-      customCategoryOrder: block.settings?.customCategoryOrder || [],
+      pageBreakAfter: block.settings?.pageBreakAfter ?? false,
     },
   });
-
-  // Fetch categories
-  useEffect(() => {
-    fetch('/api/surveys-v2/categories')
-      .then(res => res.json())
-      .then(data => setCategories(data))
-      .catch(err => console.error('Failed to fetch categories:', err));
-  }, []);
 
   const onSubmit = (data: z.infer<typeof reportDataSettingsSchema>) => {
     onUpdate(block.id, data, block.content || {});
@@ -1412,140 +1390,22 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Configure how survey results and data are displayed in the report
+          Configure settings for the location survey report data block
         </p>
 
         <FormField
           control={form.control}
-          name="dataType"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Data to Include</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-reportdata-datatype">
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="scores">Scores Only</SelectItem>
-                  <SelectItem value="responses">Responses Only</SelectItem>
-                  <SelectItem value="summary">Summary</SelectItem>
-                  <SelectItem value="all">All Data</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="displayFormat"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Display Format</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-reportdata-format">
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="table">Table View</SelectItem>
-                  <SelectItem value="sections">Sections</SelectItem>
-                  <SelectItem value="detailed">Detailed</SelectItem>
-                  <SelectItem value="categoryLayout">Category Layout (with colored backgrounds)</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="categoryFilter"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Filter by Category (Optional)</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-category-filter">
-                    <SelectValue placeholder="Show all categories" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="__all__">All Categories</SelectItem>
-                  {categories.map(cat => (
-                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                Leave empty to show all findings, or select a specific category
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="categoryDisplayMode"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Category Ordering Mode</FormLabel>
-              <Select onValueChange={field.onChange} defaultValue={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-category-display-mode">
-                    <SelectValue placeholder="Choose ordering mode" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="auto">Auto (Use client scoring weights)</SelectItem>
-                  <SelectItem value="custom">Custom (Manual category ordering)</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormDescription>
-                Auto mode orders categories by client scoring configuration. Custom mode lets you manually order and add categories.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="includePhotos"
+          name="pageBreakAfter"
           render={({ field }) => (
             <FormItem className="flex items-center gap-2">
               <FormControl>
                 <Checkbox
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  data-testid="checkbox-reportdata-photos"
+                  data-testid="checkbox-reportdata-pagebreak"
                 />
               </FormControl>
-              <FormLabel className="!mt-0">Include Photos from Survey</FormLabel>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="showIntroText"
-          render={({ field }) => (
-            <FormItem className="flex items-center gap-2">
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  data-testid="checkbox-reportdata-introtext"
-                />
-              </FormControl>
-              <FormLabel className="!mt-0">Show AI Introduction Text</FormLabel>
+              <FormLabel className="!mt-0">Add Page Break After Block</FormLabel>
               <FormMessage />
             </FormItem>
           )}

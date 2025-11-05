@@ -643,9 +643,12 @@ function generateReportHTML(report: GeneratedReport): string {
         </div>`;
       
       case 'reportData':
+        // Page break style
+        const reportDataPageBreakStyle = settings.pageBreakAfter ? 'page-break-after: always;' : '';
+        
         // Check if this is a location survey (has locationsData)
         if (report.data.locationsData && Array.isArray(report.data.locationsData)) {
-          let html = '<div class="block-report-data" style="page-break-after: always;">';
+          let html = `<div class="block-report-data" style="${reportDataPageBreakStyle}">`;
           
           // Track global photo number for continuous numbering across all locations
           let globalPhotoNumber = 1;
@@ -705,7 +708,7 @@ function generateReportHTML(report: GeneratedReport): string {
         }
         
         // No location data available
-        return `<div class="block-report-data" style="page-break-after: always;">
+        return `<div class="block-report-data" style="${reportDataPageBreakStyle}">
           <p style="font-size: 12px; color: #666;">No location survey data available</p>
         </div>`;
       

@@ -65,6 +65,7 @@ export interface ProcessedBlock {
   type: string;
   orderIndex: number;
   layoutZone: string;
+  alignment: "left" | "center" | "right";
   settings: any;
   content: any;
   processedContent?: any; // Content after variable substitution

@@ -400,6 +400,7 @@ const textSettingsSchema = z.object({
   fontWeight: z.enum(["normal", "bold"]).default("normal"),
   fullWidth: z.boolean().default(false),
   pageBreakAfter: z.boolean().default(false),
+  showBorder: z.boolean().default(false),
 });
 
 const textContentSchema = z.object({
@@ -417,6 +418,7 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
       fontWeight: block.settings?.fontWeight || "normal",
       fullWidth: block.settings?.fullWidth || false,
       pageBreakAfter: block.settings?.pageBreakAfter || false,
+      showBorder: block.settings?.showBorder || false,
       text: block.content?.text || "",
     },
   });
@@ -582,6 +584,29 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
                 <FormLabel className="!mt-0">Page Break After</FormLabel>
                 <FormDescription className="text-xs">
                   Start a new page after this text block in PDF reports
+                </FormDescription>
+              </div>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="showBorder"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-text-showborder"
+                />
+              </FormControl>
+              <div className="space-y-1 leading-none">
+                <FormLabel className="!mt-0">Show Border</FormLabel>
+                <FormDescription className="text-xs">
+                  Add a border around this text block
                 </FormDescription>
               </div>
               <FormMessage />
@@ -1428,6 +1453,7 @@ const titleBlockSettingsSchema = z.object({
   textColor: z.string().default("#FFFFFF"),
   fontSize: z.enum(["small", "medium", "large"]).default("medium"),
   padding: z.enum(["small", "medium", "large"]).default("medium"),
+  textAlignment: z.enum(["left", "center", "right"]).default("left"),
 });
 
 export function TitleBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
@@ -1439,6 +1465,7 @@ export function TitleBlockEditor({ block, onUpdate, isPending, allowedVariables 
       textColor: block.settings?.textColor || "#FFFFFF",
       fontSize: block.settings?.fontSize || "medium",
       padding: block.settings?.padding || "medium",
+      textAlignment: block.settings?.textAlignment || "left",
     },
   });
 
@@ -1525,6 +1552,29 @@ export function TitleBlockEditor({ block, onUpdate, isPending, allowedVariables 
                   <SelectItem value="small">Small</SelectItem>
                   <SelectItem value="medium">Medium</SelectItem>
                   <SelectItem value="large">Large</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="textAlignment"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Text Alignment</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-titleblock-textalignment">
+                    <SelectValue placeholder="Select alignment" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="left">Left</SelectItem>
+                  <SelectItem value="center">Center</SelectItem>
+                  <SelectItem value="right">Right</SelectItem>
                 </SelectContent>
               </Select>
               <FormMessage />

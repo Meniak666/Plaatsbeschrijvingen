@@ -400,6 +400,9 @@ function generateReportHTML(report: GeneratedReport): string {
         
         const sanitizedText = sanitizeHtml(replacedText);
         
+        // Convert newlines to <br/> tags for proper line breaks
+        const textWithBreaks = sanitizedText.replace(/\n/g, '<br/>');
+        
         // Map fontSize to actual pixel values
         const fontSizeMap: Record<string, string> = {
           'small': '12px',
@@ -421,7 +424,10 @@ function generateReportHTML(report: GeneratedReport): string {
         // Page break style
         const pageBreakStyle = settings.pageBreakAfter ? 'page-break-after: always;' : '';
         
-        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; white-space: pre-wrap; ${widthStyle} ${pageBreakStyle} margin-bottom: 1rem;">${sanitizedText}</div>`;
+        // Border style
+        const borderStyle = settings.showBorder ? 'border: 1px solid #ccc; padding: 1rem; border-radius: 4px;' : '';
+        
+        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; ${widthStyle} ${pageBreakStyle} ${borderStyle} margin-bottom: 1rem;">${textWithBreaks}</div>`;
       
       case 'reportHeader':
         const replacedTitle = replaceVariables(content.title || '', report.data);
@@ -513,6 +519,7 @@ function generateReportHTML(report: GeneratedReport): string {
         const titleTextColor = settings.textColor || "#FFFFFF";
         const titleFontSize = settings.fontSize || "medium";
         const titlePadding = settings.padding || "medium";
+        const titleTextAlignment = settings.textAlignment || "left";
         
         let titleFontSizePx = "24px";
         switch (titleFontSize) {
@@ -540,7 +547,7 @@ function generateReportHTML(report: GeneratedReport): string {
             break;
         }
         
-        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 1rem 0;">
+        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 1rem 0; text-align: ${titleTextAlignment};">
           ${titleText}
         </div>`;
       

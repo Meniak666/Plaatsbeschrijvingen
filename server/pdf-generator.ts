@@ -941,26 +941,38 @@ async function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: a
     return '';
   }
   
-  // Group consecutive logo blocks to align them horizontally
+  // Group consecutive blocks of the same type to align them horizontally
+  // Logos group together, text blocks group together
   const groupedBlocks: any[][] = [];
-  let currentLogoGroup: any[] = [];
+  let currentGroup: any[] = [];
+  let currentGroupType: string | null = null;
   
   for (const block of pageHeaderBlocks) {
-    if (block.type === 'logo') {
-      currentLogoGroup.push(block);
-    } else {
-      // If we have accumulated logos, add them as a group
-      if (currentLogoGroup.length > 0) {
-        groupedBlocks.push([...currentLogoGroup]);
-        currentLogoGroup = [];
+    const blockType = block.type;
+    
+    // Start new group if type changes or if it's companyInfo (always separate)
+    if (blockType === 'companyInfo' || (currentGroupType !== null && currentGroupType !== blockType)) {
+      // Flush current group
+      if (currentGroup.length > 0) {
+        groupedBlocks.push([...currentGroup]);
+        currentGroup = [];
+        currentGroupType = null;
       }
-      // Add non-logo block individually
+    }
+    
+    if (blockType === 'companyInfo') {
+      // CompanyInfo blocks always render individually
       groupedBlocks.push([block]);
+    } else {
+      // Add to current group (logo or text)
+      currentGroup.push(block);
+      currentGroupType = blockType;
     }
   }
-  // Don't forget remaining logos
-  if (currentLogoGroup.length > 0) {
-    groupedBlocks.push(currentLogoGroup);
+  
+  // Don't forget remaining group
+  if (currentGroup.length > 0) {
+    groupedBlocks.push(currentGroup);
   }
   
   // Render header with proper alignment
@@ -986,6 +998,46 @@ async function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: a
             </div>`;
           }
         }
+      }
+      
+      headerHTML += '</div>';
+    } else if (group.length > 1 && group[0].type === 'text') {
+      // Multiple text blocks - use flexbox to align horizontally
+      headerHTML += '<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 5mm;">';
+      
+      for (const block of group) {
+        const content = block.processedContent || {};
+        const settings = block.settings || {};
+        
+        const rawText = content.text || '';
+        const replacedText = replaceVariables(rawText, data);
+        const textWithBreaks = replacedText.replace(/\n/g, '<br/>');
+        
+        const fontSize = settings.fontSize || 'medium';
+        const fontWeight = settings.fontWeight || 'normal';
+        const showBorder = settings.showBorder || false;
+        const alignment = settings.alignment || 'left';
+        
+        let fontSizePx = '10px';
+        switch (fontSize) {
+          case 'small':
+            fontSizePx = '9px';
+            break;
+          case 'medium':
+            fontSizePx = '10px';
+            break;
+          case 'large':
+            fontSizePx = '12px';
+            break;
+        }
+        
+        const borderStyle = showBorder ? 'border: 1px solid #ccc; padding: 8px; border-radius: 4px;' : '';
+        const fontWeightStyle = fontWeight === 'bold' ? 'font-weight: bold;' : '';
+        
+        // Use flex: 1 to distribute space and text-align for content alignment
+        headerHTML += `<div style="flex: 1; text-align: ${alignment}; font-size: ${fontSizePx}; ${fontWeightStyle}">
+          <div style="${borderStyle}">${textWithBreaks}</div>
+        </div>`;
       }
       
       headerHTML += '</div>';

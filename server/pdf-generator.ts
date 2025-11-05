@@ -643,8 +643,8 @@ function generateReportHTML(report: GeneratedReport): string {
             // Wrap title + description together to prevent page breaks between them
             html += '<div class="location-header">';
             
-            // Location title as h2 heading with index number (use visibleIndex instead of array index)
-            html += `<h2 style="font-size: 18px; font-weight: bold; margin: 1.5rem 0 0.75rem 0;">${visibleIndex}. ${location.title || `Location ${visibleIndex}`}</h2>`;
+            // Location title as h2 heading with bullet point
+            html += `<h2 style="font-size: 18px; font-weight: bold; margin: 1.5rem 0 0.75rem 0;">• ${location.title || `Location ${visibleIndex}`}</h2>`;
             
             // Location description as paragraph (if exists)
             if (location.description) {

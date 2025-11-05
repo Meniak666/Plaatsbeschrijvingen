@@ -80,14 +80,9 @@ export function substituteVariables(
     // Special handling for expert.signature - return img tag
     if (trimmedPath === 'expert.signature') {
       const signatureUrl = getNestedValue(context, 'expert.signatureUrl');
-      console.log('[SIGNATURE DEBUG] Looking for expert.signatureUrl');
-      console.log('[SIGNATURE DEBUG] signatureUrl value:', signatureUrl);
-      console.log('[SIGNATURE DEBUG] Full expert object:', context.expert);
       if (signatureUrl) {
-        console.log('[SIGNATURE DEBUG] Returning img tag for:', signatureUrl);
         return `<img src="${signatureUrl}" style="max-width: 150px; max-height: 75px; display: block;" alt="Expert signature" />`;
       }
-      console.log('[SIGNATURE DEBUG] No signature URL found');
       return ''; // No signature available
     }
     

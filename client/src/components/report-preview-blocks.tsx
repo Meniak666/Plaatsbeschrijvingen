@@ -91,6 +91,11 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
     
+    // Restore img tags for expert signatures (with specific attributes for safety)
+    // Only allow img tags with src, style, and alt attributes
+    const imgRegex = /&lt;img\s+src=&quot;([^&]+?)&quot;\s+style=&quot;([^&]+?)&quot;\s+alt=&quot;Expert signature&quot;\s*\/&gt;/gi;
+    escaped = escaped.replace(imgRegex, '<img src="$1" style="$2" alt="Expert signature" />');
+    
     // Then restore only safe tags (opening and closing, without any attributes)
     allowedTags.forEach(tag => {
       // Restore opening tags (strip any attributes)

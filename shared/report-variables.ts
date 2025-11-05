@@ -5,6 +5,7 @@ export const REPORT_VARIABLE_CATEGORIES = {
   project: "Project Information",
   survey: "Survey Information",
   template: "Survey Template",
+  expert: "Expert Information",
   contacts: "Contacts",
   surveyData: "Survey Responses & Data",
 } as const;
@@ -36,6 +37,11 @@ export const REPORT_VARIABLES = {
   // Template variables
   "template.name": "Survey template name",
   "template.description": "Survey template description",
+
+  // Expert variables
+  "expert.name": "Assigned expert name",
+  "expert.email": "Assigned expert email",
+  "expert.signature": "Assigned expert signature (image)",
 
   // Meta variables
   "generatedDate": "Report generation date",
@@ -85,6 +91,11 @@ export interface ReportDataContext {
     name: string;
     description: string | null;
   };
+  expert: {
+    name: string;
+    email: string | null;
+    signatureUrl: string | null;
+  } | null;
   contacts: Array<{
     id: string;
     name: string;
@@ -194,6 +205,11 @@ export const reportDataContextSchema = z.object({
     name: z.string(),
     description: z.string().nullable(),
   }),
+  expert: z.object({
+    name: z.string(),
+    email: z.string().nullable(),
+    signatureUrl: z.string().nullable(),
+  }).nullable(),
   contacts: z.array(z.object({
     id: z.string(),
     name: z.string(),

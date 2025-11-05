@@ -141,22 +141,16 @@ function RichTextToolbar({
   
   const wrapSelectionWithMarker = (marker: string) => {
     const textarea = textAreaRef.current;
-    if (!textarea) {
-      console.log('[FORMAT] No textarea ref');
-      return;
-    }
+    if (!textarea) return;
 
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const selectedText = textarea.value.substring(start, end);
     
-    console.log('[FORMAT] Marker:', marker, 'Selected:', selectedText, 'Start:', start, 'End:', end);
-    
     if (selectedText) {
       const before = textarea.value.substring(0, start);
       const after = textarea.value.substring(end);
       const newValue = `${before}[${marker}]${selectedText}[/${marker}]${after}`;
-      console.log('[FORMAT] New value:', newValue);
       onFormat(newValue);
       
       setTimeout(() => {
@@ -164,29 +158,21 @@ function RichTextToolbar({
         const newCursorPos = start + marker.length + 2 + selectedText.length;
         textarea.setSelectionRange(newCursorPos + marker.length + 3, newCursorPos + marker.length + 3);
       }, 0);
-    } else {
-      console.log('[FORMAT] No text selected');
     }
   };
 
   const addLinePrefix = (prefix: string) => {
     const textarea = textAreaRef.current;
-    if (!textarea) {
-      console.log('[FORMAT] No textarea ref (prefix)');
-      return;
-    }
+    if (!textarea) return;
 
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const selectedText = textarea.value.substring(start, end);
     
-    console.log('[FORMAT] Prefix:', prefix, 'Selected:', selectedText, 'Start:', start, 'End:', end);
-    
     if (selectedText) {
       const before = textarea.value.substring(0, start);
       const after = textarea.value.substring(end);
       const newValue = `${before}${prefix}${selectedText}${after}`;
-      console.log('[FORMAT] New value with prefix:', newValue);
       onFormat(newValue);
       
       setTimeout(() => {
@@ -194,8 +180,6 @@ function RichTextToolbar({
         const newCursorPos = start + prefix.length + selectedText.length;
         textarea.setSelectionRange(newCursorPos, newCursorPos);
       }, 0);
-    } else {
-      console.log('[FORMAT] No text selected (prefix)');
     }
   };
 
@@ -240,10 +224,33 @@ function RichTextToolbar({
           variant="ghost"
           size="sm"
           onClick={() => wrapSelectionWithMarker('INDENT')}
-          title="Indent (1rem)"
+          title="Indent Level 1 (1rem)"
           data-testid="button-format-indent"
         >
           <IndentIncrease className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => wrapSelectionWithMarker('INDENT2')}
+          title="Indent Level 2 (2rem)"
+          data-testid="button-format-indent2"
+        >
+          <IndentIncrease className="h-4 w-4" />
+          <IndentIncrease className="h-4 w-4 -ml-2" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => wrapSelectionWithMarker('INDENT3')}
+          title="Indent Level 3 (3rem)"
+          data-testid="button-format-indent3"
+        >
+          <IndentIncrease className="h-4 w-4" />
+          <IndentIncrease className="h-4 w-4 -ml-2" />
+          <IndentIncrease className="h-4 w-4 -ml-2" />
         </Button>
         <Button
           type="button"

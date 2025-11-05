@@ -403,7 +403,10 @@ function generateReportHTML(report: GeneratedReport): string {
         // Convert safe [INDENT] markers to HTML spans AFTER sanitization
         // This approach prevents XSS since markers are plain text that can't contain malicious code
         // Using [\s\S] to match any character including newlines
-        const textWithIndents = sanitizedText.replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
+        let textWithIndents = sanitizedText
+          .replace(/\[INDENT3\]([\s\S]*?)\[\/INDENT3\]/g, '<span class="indent-3">$1</span>')
+          .replace(/\[INDENT2\]([\s\S]*?)\[\/INDENT2\]/g, '<span class="indent-2">$1</span>')
+          .replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
         
         // Convert newlines to <br/> tags for proper line breaks
         const textWithBreaks = textWithIndents.replace(/\n/g, '<br/>');
@@ -832,12 +835,10 @@ function generateReportHTML(report: GeneratedReport): string {
       display: inline-block;
       padding-left: 1rem;
     }
-    
     .indent-2 {
       display: inline-block;
       padding-left: 2rem;
     }
-    
     .indent-3 {
       display: inline-block;
       padding-left: 3rem;

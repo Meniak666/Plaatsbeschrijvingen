@@ -116,7 +116,10 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
   // Convert safe [INDENT] markers to HTML spans AFTER sanitization
   // This approach prevents XSS since markers are plain text that can't contain malicious code
   // Using [\s\S] to match any character including newlines
-  const textWithIndents = sanitizedText.replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
+  const textWithIndents = sanitizedText
+    .replace(/\[INDENT3\]([\s\S]*?)\[\/INDENT3\]/g, '<span class="indent-3">$1</span>')
+    .replace(/\[INDENT2\]([\s\S]*?)\[\/INDENT2\]/g, '<span class="indent-2">$1</span>')
+    .replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
   
   return (
     <div className="space-y-2">

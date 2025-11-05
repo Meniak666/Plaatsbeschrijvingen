@@ -316,6 +316,13 @@ export function generateSampleData(): ReportData {
       ],
     },
     
+    // Expert info (nested for dot notation)
+    expert: {
+      name: 'Dr. Sarah Johnson, P.E.',
+      email: 'sarah.johnson@safetypro.com',
+      signatureUrl: '/uploads/sample-signature.png', // Sample signature URL
+    },
+    
     // V2 Survey data (findings-based for mobile surveys)
     totalFindings: '5',
     totalViolations: '2',

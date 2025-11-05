@@ -4451,12 +4451,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const client = survey.clientId ? await storage.getClient(survey.clientId) : null;
       const contacts = client ? await storage.getContactsByClient(client.id) : [];
       
+      // Fetch expert if assigned to project
+      const expert = project?.assignedExpertId ? await storage.getUser(project.assignedExpertId) : null;
+      
       // Transform location survey data with project custom fields
       const { transformLocationSurveyDataForReport } = await import('./utils.js');
       const reportData = transformLocationSurveyDataForReport({
         survey,
         project: project || undefined,
         client: client || undefined,
+        expert: expert || undefined,
         contacts,
       });
       

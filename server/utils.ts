@@ -563,9 +563,10 @@ export function transformLocationSurveyDataForReport(surveyData: {
   survey: any;
   client?: any;
   project?: any;
+  expert?: any;
   contacts?: any[];
 }): Record<string, any> {
-  const { survey, client, project, contacts } = surveyData;
+  const { survey, client, project, expert, contacts } = surveyData;
   
   // Create data object with nested structure for dot notation support
   const data: Record<string, any> = {
@@ -617,6 +618,13 @@ export function transformLocationSurveyDataForReport(surveyData: {
     companyAddress: process.env.COMPANY_ADDRESS || '',
     companyPhone: process.env.COMPANY_PHONE || '',
     companyEmail: process.env.COMPANY_EMAIL || '',
+    
+    // Expert info (nested for dot notation)
+    expert: expert ? {
+      name: expert.name || '',
+      email: expert.email || '',
+      signatureUrl: expert.signatureUrl || '',
+    } : {},
     
     // Date fields
     currentDate: new Date().toLocaleDateString(),

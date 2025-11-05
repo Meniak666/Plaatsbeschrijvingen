@@ -113,12 +113,31 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
   
   const sanitizedText = sanitizeHtml(displayText);
   
+  // Convert safe [INDENT] markers to HTML spans AFTER sanitization
+  // This approach prevents XSS since markers are plain text that can't contain malicious code
+  // Using [\s\S] to match any character including newlines
+  const textWithIndents = sanitizedText.replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
+  
   return (
     <div className="space-y-2">
+      <style dangerouslySetInnerHTML={{ __html: `
+        .indent-1 {
+          display: inline-block;
+          padding-left: 1rem;
+        }
+        .indent-2 {
+          display: inline-block;
+          padding-left: 2rem;
+        }
+        .indent-3 {
+          display: inline-block;
+          padding-left: 3rem;
+        }
+      `}} />
       <div 
         className={`${getFontSize()} ${getAlignment()} ${settings.fontWeight === 'bold' ? 'font-bold' : ''} ${settings.fullWidth ? 'w-full' : ''}`}
         style={{ whiteSpace: 'pre-wrap' }}
-        dangerouslySetInnerHTML={{ __html: sanitizedText }}
+        dangerouslySetInnerHTML={{ __html: textWithIndents }}
       />
       {settings.pageBreakAfter && (
         <div className="flex items-center gap-2 text-xs text-muted-foreground border-t border-dashed pt-1" data-testid="indicator-pagebreak">
@@ -313,6 +332,7 @@ export function TitleBlockPreview({ block, reportData }: BlockPreviewProps) {
   const textColor = settings.textColor || "#FFFFFF";
   const fontSize = settings.fontSize || "medium";
   const padding = settings.padding || "medium";
+  const textAlignment = settings.textAlignment || "left";
   
   const getFontSize = () => {
     switch (fontSize) {
@@ -349,6 +369,7 @@ export function TitleBlockPreview({ block, reportData }: BlockPreviewProps) {
         padding: getPadding(),
         fontWeight: "bold",
         borderRadius: "4px",
+        textAlign: textAlignment,
       }}
     >
       {text}

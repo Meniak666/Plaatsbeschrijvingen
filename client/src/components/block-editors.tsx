@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
 import { validateVariables } from "@/lib/utils";
-import { AlertCircle, ImageIcon, Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify } from "lucide-react";
+import { AlertCircle, ImageIcon, Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify, IndentIncrease, List, Minus } from "lucide-react";
 import { AssetLibrary } from "@/components/asset-library";
 import { useParams } from "wouter";
 import { useRef } from "react";
@@ -138,9 +138,53 @@ function RichTextToolbar({
       }, 0);
     }
   };
+  
+  const wrapSelectionWithMarker = (marker: string) => {
+    const textarea = textAreaRef.current;
+    if (!textarea) return;
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selectedText = textarea.value.substring(start, end);
+    
+    if (selectedText) {
+      const before = textarea.value.substring(0, start);
+      const after = textarea.value.substring(end);
+      const newValue = `${before}[${marker}]${selectedText}[/${marker}]${after}`;
+      onFormat(newValue);
+      
+      setTimeout(() => {
+        textarea.focus();
+        const newCursorPos = start + marker.length + 2 + selectedText.length;
+        textarea.setSelectionRange(newCursorPos + marker.length + 3, newCursorPos + marker.length + 3);
+      }, 0);
+    }
+  };
+
+  const addLinePrefix = (prefix: string) => {
+    const textarea = textAreaRef.current;
+    if (!textarea) return;
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selectedText = textarea.value.substring(start, end);
+    
+    if (selectedText) {
+      const before = textarea.value.substring(0, start);
+      const after = textarea.value.substring(end);
+      const newValue = `${before}${prefix}${selectedText}${after}`;
+      onFormat(newValue);
+      
+      setTimeout(() => {
+        textarea.focus();
+        const newCursorPos = start + prefix.length + selectedText.length;
+        textarea.setSelectionRange(newCursorPos, newCursorPos);
+      }, 0);
+    }
+  };
 
   return (
-    <div className="flex gap-1 p-2 bg-muted rounded-md border">
+    <div className="flex gap-1 p-2 bg-muted rounded-md border flex-wrap">
       <div className="flex gap-1">
         <Button
           type="button"
@@ -171,6 +215,39 @@ function RichTextToolbar({
           data-testid="button-format-underline"
         >
           <Underline className="h-4 w-4" />
+        </Button>
+      </div>
+      <Separator orientation="vertical" className="h-6 my-auto" />
+      <div className="flex gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => wrapSelectionWithMarker('INDENT')}
+          title="Indent (1rem)"
+          data-testid="button-format-indent"
+        >
+          <IndentIncrease className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => addLinePrefix('• ')}
+          title="Add bullet point"
+          data-testid="button-format-bullet"
+        >
+          <List className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => addLinePrefix('– ')}
+          title="Add dash"
+          data-testid="button-format-dash"
+        >
+          <Minus className="h-4 w-4" />
         </Button>
       </div>
       <Separator orientation="vertical" className="h-6 my-auto" />
@@ -613,59 +690,6 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
                   Add a border around this text block
                 </FormDescription>
               </div>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="indentation"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Indentation</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-text-indentation">
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
-                  <SelectItem value="small">Small (1rem)</SelectItem>
-                  <SelectItem value="medium">Medium (2rem)</SelectItem>
-                  <SelectItem value="large">Large (3rem)</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormDescription className="text-xs">
-                Indent text from the left margin
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="listStyle"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>List Style</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
-                <FormControl>
-                  <SelectTrigger data-testid="select-text-liststyle">
-                    <SelectValue />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
-                  <SelectItem value="bullet">Bullet Point (•)</SelectItem>
-                  <SelectItem value="dash">Dash (–)</SelectItem>
-                </SelectContent>
-              </Select>
-              <FormDescription className="text-xs">
-                Add a bullet or dash before the text
-              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

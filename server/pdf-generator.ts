@@ -381,8 +381,8 @@ function generateReportHTML(report: GeneratedReport): string {
             }
           });
           
-          // Special handling for <span> tags with class attributes (for Puppeteer page numbers)
-          // Allow only pageNumber and totalPages classes which are safe and required for PDF pagination
+          // Special handling for <span> tags with class attributes
+          // Allow only pageNumber and totalPages (for Puppeteer pagination)
           // Note: The escape step above doesn't convert quotes, so we match plain double quotes here
           escaped = escaped.replace(
             /&lt;span\s+class="(pageNumber|totalPages)"&gt;/gi,
@@ -400,8 +400,13 @@ function generateReportHTML(report: GeneratedReport): string {
         
         const sanitizedText = sanitizeHtml(replacedText);
         
+        // Convert safe [INDENT] markers to HTML spans AFTER sanitization
+        // This approach prevents XSS since markers are plain text that can't contain malicious code
+        // Using [\s\S] to match any character including newlines
+        const textWithIndents = sanitizedText.replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
+        
         // Convert newlines to <br/> tags for proper line breaks
-        const textWithBreaks = sanitizedText.replace(/\n/g, '<br/>');
+        const textWithBreaks = textWithIndents.replace(/\n/g, '<br/>');
         
         // Map fontSize to actual pixel values
         const fontSizeMap: Record<string, string> = {
@@ -427,26 +432,7 @@ function generateReportHTML(report: GeneratedReport): string {
         // Border style
         const borderStyle = settings.showBorder ? 'border: 1px solid #ccc; padding: 1rem; border-radius: 4px;' : '';
         
-        // Indentation style
-        const indentationMap: Record<string, string> = {
-          'none': '0',
-          'small': '1rem',
-          'medium': '2rem',
-          'large': '3rem'
-        };
-        const indentation = indentationMap[settings.indentation] || '0';
-        const indentationStyle = indentation !== '0' ? `padding-left: ${indentation};` : '';
-        
-        // List style prefix
-        const listStyleMap: Record<string, string> = {
-          'none': '',
-          'bullet': '• ',
-          'dash': '– '
-        };
-        const listPrefix = listStyleMap[settings.listStyle] || '';
-        const contentWithListStyle = listPrefix ? `${listPrefix}${textWithBreaks}` : textWithBreaks;
-        
-        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; ${widthStyle} ${pageBreakStyle} ${borderStyle} ${indentationStyle} margin-bottom: 1rem;">${contentWithListStyle}</div>`;
+        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; ${widthStyle} ${pageBreakStyle} ${borderStyle} margin-bottom: 1rem;">${textWithBreaks}</div>`;
       
       case 'reportHeader':
         const replacedTitle = replaceVariables(content.title || '', report.data);
@@ -839,6 +825,22 @@ function generateReportHTML(report: GeneratedReport): string {
     b, strong, i, em, u {
       margin: 0;
       padding: 0;
+    }
+    
+    /* Inline indentation classes */
+    .indent-1 {
+      display: inline-block;
+      padding-left: 1rem;
+    }
+    
+    .indent-2 {
+      display: inline-block;
+      padding-left: 2rem;
+    }
+    
+    .indent-3 {
+      display: inline-block;
+      padding-left: 3rem;
     }
     
     .block-report-header {

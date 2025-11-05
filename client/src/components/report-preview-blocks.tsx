@@ -141,7 +141,7 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
           display: block;
           padding-left: 1.2rem;
           text-indent: -1.2rem;
-          margin-bottom: 0.5rem;
+          margin-bottom: 0.2rem;
         }
       `}} />
       <div 

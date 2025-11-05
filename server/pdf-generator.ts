@@ -427,7 +427,26 @@ function generateReportHTML(report: GeneratedReport): string {
         // Border style
         const borderStyle = settings.showBorder ? 'border: 1px solid #ccc; padding: 1rem; border-radius: 4px;' : '';
         
-        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; ${widthStyle} ${pageBreakStyle} ${borderStyle} margin-bottom: 1rem;">${textWithBreaks}</div>`;
+        // Indentation style
+        const indentationMap: Record<string, string> = {
+          'none': '0',
+          'small': '1rem',
+          'medium': '2rem',
+          'large': '3rem'
+        };
+        const indentation = indentationMap[settings.indentation] || '0';
+        const indentationStyle = indentation !== '0' ? `padding-left: ${indentation};` : '';
+        
+        // List style prefix
+        const listStyleMap: Record<string, string> = {
+          'none': '',
+          'bullet': '• ',
+          'dash': '– '
+        };
+        const listPrefix = listStyleMap[settings.listStyle] || '';
+        const contentWithListStyle = listPrefix ? `${listPrefix}${textWithBreaks}` : textWithBreaks;
+        
+        return `<div class="block-text" style="text-align: ${textAlign}; font-size: ${fontSize}; font-weight: ${fontWeight}; ${widthStyle} ${pageBreakStyle} ${borderStyle} ${indentationStyle} margin-bottom: 1rem;">${contentWithListStyle}</div>`;
       
       case 'reportHeader':
         const replacedTitle = replaceVariables(content.title || '', report.data);
@@ -650,8 +669,8 @@ function generateReportHTML(report: GeneratedReport): string {
             if (location.description) {
               // Trim whitespace from each line to prevent unwanted indentation
               const cleanedDescription = location.description.split('\n').map((line: string) => line.trim()).join('\n');
-              // Use single-line template to avoid template literal indentation
-              html += `<p style="font-size: 14px; margin: 0 0 1rem 0; white-space: pre-wrap; text-align: left;">${cleanedDescription}</p>`;
+              // Use single-line template to avoid template literal indentation, add left padding for indentation
+              html += `<p style="font-size: 14px; margin: 0 0 1rem 0; padding-left: 2rem; white-space: pre-wrap; text-align: left;">${cleanedDescription}</p>`;
             }
             
             html += '</div>'; // Close location-header

@@ -401,6 +401,8 @@ const textSettingsSchema = z.object({
   fullWidth: z.boolean().default(false),
   pageBreakAfter: z.boolean().default(false),
   showBorder: z.boolean().default(false),
+  indentation: z.enum(["none", "small", "medium", "large"]).default("none"),
+  listStyle: z.enum(["none", "bullet", "dash"]).default("none"),
 });
 
 const textContentSchema = z.object({
@@ -419,6 +421,8 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
       fullWidth: block.settings?.fullWidth || false,
       pageBreakAfter: block.settings?.pageBreakAfter || false,
       showBorder: block.settings?.showBorder || false,
+      indentation: block.settings?.indentation || "none",
+      listStyle: block.settings?.listStyle || "none",
       text: block.content?.text || "",
     },
   });
@@ -609,6 +613,59 @@ export function TextBlockEditor({ block, onUpdate, isPending, allowedVariables }
                   Add a border around this text block
                 </FormDescription>
               </div>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="indentation"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Indentation</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-text-indentation">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="small">Small (1rem)</SelectItem>
+                  <SelectItem value="medium">Medium (2rem)</SelectItem>
+                  <SelectItem value="large">Large (3rem)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormDescription className="text-xs">
+                Indent text from the left margin
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="listStyle"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>List Style</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-text-liststyle">
+                    <SelectValue />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="bullet">Bullet Point (•)</SelectItem>
+                  <SelectItem value="dash">Dash (–)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormDescription className="text-xs">
+                Add a bullet or dash before the text
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}

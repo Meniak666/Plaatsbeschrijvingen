@@ -14,6 +14,7 @@ const execAsync = promisify(exec);
  * - {{project.fieldName}} - replaced with data.project.fieldName
  * - {{project.customField}} - replaced with data.project.customFields.customField (from JSON)
  * - {{survey.fieldName}} - replaced with data.fieldName (survey data)
+ * - {{expert.signature}} - replaced with expert signature image
  * - {{meta.printDate}} - current date when PDF is generated
  * - {{meta.page}} - current page number (uses CSS for PDF generation)
  * - {{meta.totalPages}} - total number of pages (uses CSS for PDF generation)
@@ -103,6 +104,15 @@ function replaceVariables(text: string, data: any): string {
             } else {
               valueStr = String(data[fieldName]);
             }
+          }
+          break;
+        
+        case 'expert':
+          // Expert signature rendering
+          if (fieldName === 'signature' && data.expert && data.expert.signatureUrl) {
+            // Return an img tag with the signature image
+            // The signature should be displayed at a reasonable size (e.g., 150px wide)
+            return `<img src="${data.expert.signatureUrl}" style="max-width: 150px; max-height: 75px; display: block;" alt="Expert signature" />`;
           }
           break;
       }

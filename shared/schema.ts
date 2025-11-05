@@ -93,6 +93,7 @@ export const projects = pgTable("projects", {
   endDate: timestamp("end_date"),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
   aiDomainId: varchar("ai_domain_id").references(() => aiDomains.id, { onDelete: "set null" }),
+  assignedExpertId: varchar("assigned_expert_id").references(() => users.id, { onDelete: "set null" }),
   scheduleType: text("schedule_type").default("none"),
   scheduleCount: integer("schedule_count"),
   vgpEnabled: boolean("vgp_enabled").default(false),
@@ -103,6 +104,7 @@ export const projects = pgTable("projects", {
 }, (table) => ({
   clientIdIdx: index("projects_client_id_idx").on(table.clientId),
   aiDomainIdIdx: index("projects_ai_domain_id_idx").on(table.aiDomainId),
+  assignedExpertIdIdx: index("projects_assigned_expert_id_idx").on(table.assignedExpertId),
   startDateIdx: index("projects_start_date_idx").on(table.startDate),
   endDateIdx: index("projects_end_date_idx").on(table.endDate),
 }));
@@ -115,6 +117,10 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
   aiDomain: one(aiDomains, {
     fields: [projects.aiDomainId],
     references: [aiDomains.id],
+  }),
+  assignedExpert: one(users, {
+    fields: [projects.assignedExpertId],
+    references: [users.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -502,6 +508,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
   address: text("address"),
+  signatureUrl: text("signature_url"),
   passwordHash: text("password_hash"),
   passwordResetToken: text("password_reset_token"),
   passwordResetExpires: timestamp("password_reset_expires"),

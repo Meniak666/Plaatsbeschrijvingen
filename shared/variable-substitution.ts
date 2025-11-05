@@ -75,8 +75,19 @@ export function substituteVariables(
   const variableRegex = /\{\{([^}|]+)(?:\|([^}]+))?\}\}/g;
 
   return text.replace(variableRegex, (match, variablePath, formatOptions, offset) => {
+    const trimmedPath = variablePath.trim();
+    
+    // Special handling for expert.signature - return img tag
+    if (trimmedPath === 'expert.signature') {
+      const signatureUrl = getNestedValue(context, 'expert.signatureUrl');
+      if (signatureUrl) {
+        return `<img src="${signatureUrl}" style="max-width: 150px; max-height: 75px; display: block;" alt="Expert signature" />`;
+      }
+      return ''; // No signature available
+    }
+    
     // Get the value from context using dot notation
-    const value = getNestedValue(context, variablePath.trim());
+    const value = getNestedValue(context, trimmedPath);
 
     // Apply formatting if specified
     const opts = { ...options };

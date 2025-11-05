@@ -48,7 +48,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate, type AiDomain, insertContactSchema, type InsertContact, type CustomFieldTemplate } from "@shared/schema";
+import { insertProjectSchema, type InsertProject, type Client, type SurveyTemplate, type User, insertContactSchema, type InsertContact, type CustomFieldTemplate, aiDomains } from "@shared/schema";
+
+type AiDomain = typeof aiDomains.$inferSelect;
 import { useAuth } from "@/components/auth-provider";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -76,6 +78,7 @@ type Project = {
   endDate: Date | null;
   clientId: string;
   aiDomainId: string | null;
+  assignedExpertId: string | null;
   scheduleType: string | null;
   scheduleCount: number | null;
   vgpEnabled: boolean | null;
@@ -112,6 +115,10 @@ export default function Projects() {
     queryKey: ["/api/ai-domains"],
   });
 
+  const { data: users } = useQuery<User[]>({
+    queryKey: ["/api/users"],
+  });
+
   const form = useForm<InsertProject>({
     resolver: zodResolver(insertProjectSchema),
     defaultValues: {
@@ -123,6 +130,7 @@ export default function Projects() {
       endDate: undefined,
       clientId: "",
       aiDomainId: undefined,
+      assignedExpertId: undefined,
       scheduleType: "none",
       scheduleCount: undefined,
       vgpEnabled: false,
@@ -277,6 +285,7 @@ export default function Projects() {
       endDate: project.endDate ? new Date(project.endDate) : undefined,
       clientId: project.clientId,
       aiDomainId: project.aiDomainId || undefined,
+      assignedExpertId: project.assignedExpertId || undefined,
       scheduleType: project.scheduleType || "none",
       scheduleCount: project.scheduleCount || undefined,
       vgpEnabled: project.vgpEnabled || false,
@@ -412,6 +421,40 @@ export default function Projects() {
                         </Select>
                         <p className="text-sm text-muted-foreground mt-1">
                           Choose an AI inspection type for specialized safety analysis
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="assignedExpertId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Assigned Expert</FormLabel>
+                        <Select 
+                          onValueChange={(value) => field.onChange(value === "none" ? undefined : value)} 
+                          value={field.value || "none"}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-project-expert">
+                              <SelectValue placeholder="Select expert (optional)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none" data-testid="option-expert-none">
+                              None
+                            </SelectItem>
+                            {users?.map((user) => (
+                              <SelectItem key={user.id} value={user.id} data-testid={`option-expert-${user.id}`}>
+                                {user.name} ({user.email})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Assign an expert whose signature will be used in PDF reports {'{{expert.signature}}'}
                         </p>
                         <FormMessage />
                       </FormItem>

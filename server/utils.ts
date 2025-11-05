@@ -241,10 +241,11 @@ export function transformSurveyV2DataForReport(surveyData: {
   survey: any;
   client?: any;
   project?: any;
+  expert?: any;
   contacts?: any[];
   templateData?: any;
 }): Record<string, any> {
-  const { survey, client, project, contacts, templateData } = surveyData;
+  const { survey, client, project, expert, contacts, templateData } = surveyData;
   
   // Helper to get language-specific text
   const getTextValue = (text: any, lang: 'nl' | 'fr' = 'nl') => {
@@ -299,6 +300,14 @@ export function transformSurveyV2DataForReport(surveyData: {
     projectAddress: project?.address || '',
     projectStartDate: project?.startDate ? new Date(project.startDate).toLocaleDateString() : '',
     projectEndDate: project?.endDate ? new Date(project.endDate).toLocaleDateString() : '',
+    
+    // Expert fields (for {{expert.signature}})
+    expert: expert ? {
+      id: expert.id,
+      name: expert.name || '',
+      email: expert.email || '',
+      signatureUrl: expert.signatureUrl || '',
+    } : {},
     
     // Company info (from environment or config)
     companyName: process.env.COMPANY_NAME || 'SafetyPro Inspections Inc.',

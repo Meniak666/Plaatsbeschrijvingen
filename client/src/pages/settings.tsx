@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { UserPlus, Mail, Trash2, Shield, LogOut } from "lucide-react";
+import { UserPlus, Mail, Trash2, Shield, LogOut, Upload, X } from "lucide-react";
 import type { User, InsertUser } from "@shared/schema";
 
 type UserFormData = {
@@ -75,6 +75,8 @@ export default function Settings() {
   const [addUserOpen, setAddUserOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deleteUserId, setDeleteUserId] = useState<string | null>(null);
+  const [signatureFile, setSignatureFile] = useState<File | null>(null);
+  const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
 
   const { data: users, isLoading } = useQuery<User[]>({
     queryKey: ["/api/users"],
@@ -240,6 +242,37 @@ export default function Settings() {
     },
   });
 
+  const uploadSignatureMutation = useMutation({
+    mutationFn: async ({ userId, file }: { userId: string; file: File }) => {
+      const formData = new FormData();
+      formData.append('signature', file);
+      const response = await fetch(`/api/users/${userId}/signature`, {
+        method: 'POST',
+        body: formData,
+      });
+      if (!response.ok) {
+        throw new Error('Failed to upload signature');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      toast({
+        title: "Signature uploaded",
+        description: "Expert signature has been uploaded successfully",
+      });
+      setSignatureFile(null);
+      setSignaturePreview(null);
+    },
+    onError: () => {
+      toast({
+        title: t('common.error'),
+        description: "Failed to upload signature. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: UserFormData) => {
     if (editingUser) {
       updateUserMutation.mutate({ id: editingUser.id, data });
@@ -270,6 +303,39 @@ export default function Settings() {
     setAddUserOpen(false);
     setEditingUser(null);
     form.reset();
+    setSignatureFile(null);
+    setSignaturePreview(null);
+  };
+
+  const handleSignatureChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({
+          title: t('common.error'),
+          description: "Please select an image file",
+          variant: "destructive",
+        });
+        return;
+      }
+      setSignatureFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSignaturePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSignatureUpload = () => {
+    if (editingUser && signatureFile) {
+      uploadSignatureMutation.mutate({ userId: editingUser.id, file: signatureFile });
+    }
+  };
+
+  const handleSignatureRemove = () => {
+    setSignatureFile(null);
+    setSignaturePreview(null);
   };
 
   const permissionLabels = [
@@ -494,6 +560,78 @@ export default function Settings() {
                   <p className="text-sm text-destructive mt-1">{form.formState.errors.address.message}</p>
                 )}
               </div>
+
+              {editingUser && (
+                <div className="space-y-3 pt-2 border-t">
+                  <div>
+                    <Label>Expert Signature</Label>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      Upload a signature image to use in PDF reports when this user is assigned as an expert
+                    </p>
+                  </div>
+                  
+                  {editingUser.signatureUrl && !signaturePreview && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Current Signature:</p>
+                      <div className="relative inline-block border rounded-md p-2 bg-muted">
+                        <img 
+                          src={editingUser.signatureUrl} 
+                          alt="Current signature" 
+                          className="max-h-24 max-w-full object-contain"
+                          data-testid="img-current-signature"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {signaturePreview && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">New Signature Preview:</p>
+                      <div className="relative inline-block">
+                        <div className="border rounded-md p-2 bg-muted">
+                          <img 
+                            src={signaturePreview} 
+                            alt="Signature preview" 
+                            className="max-h-24 max-w-full object-contain"
+                            data-testid="img-signature-preview"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="destructive"
+                          className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                          onClick={handleSignatureRemove}
+                          data-testid="button-remove-signature-preview"
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                      <Button
+                        type="button"
+                        onClick={handleSignatureUpload}
+                        disabled={uploadSignatureMutation.isPending}
+                        data-testid="button-upload-signature"
+                      >
+                        <Upload className="h-4 w-4 mr-2" />
+                        {uploadSignatureMutation.isPending ? "Uploading..." : "Upload Signature"}
+                      </Button>
+                    </div>
+                  )}
+
+                  {!signaturePreview && (
+                    <div>
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleSignatureChange}
+                        data-testid="input-signature-file"
+                        className="cursor-pointer"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="space-y-3">

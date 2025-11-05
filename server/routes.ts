@@ -112,6 +112,30 @@ const reportAssetUpload = multer({
   },
 });
 
+// Configure multer for signature uploads
+const signatureUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = "uploads/signatures";
+      fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => {
+      const userId = req.params.id;
+      const uniqueSuffix = Date.now();
+      cb(null, `signature-${userId}-${uniqueSuffix}${path.extname(file.originalname)}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed') as any, false);
+    }
+  },
+});
+
 // Helper function to check if a date is a weekday
 function isWeekday(date: Date): boolean {
   const day = date.getDay();
@@ -2152,6 +2176,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         survey.projectId ? storage.getProject(survey.projectId) : null,
       ]);
 
+      // Fetch assigned expert if project has one
+      const expert = project?.assignedExpertId 
+        ? await storage.getUser(project.assignedExpertId)
+        : null;
+
       const contacts = client ? await storage.getContactsByClient(client.id) : [];
 
       // For template-based surveys, fetch template structure and responses
@@ -2202,6 +2231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         survey,
         client: client || undefined,
         project: project || undefined,
+        expert: expert || undefined,
         contacts,
         templateData,
       });
@@ -3144,6 +3174,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("[INVITE] Error in send-invite endpoint:", error);
       res.status(500).json({ 
         error: "Failed to send invitation email",
+        details: error.message || "Unknown error"
+      });
+    }
+  });
+
+  // Upload signature for a user (requires authentication and proper permissions)
+  app.post("/api/users/:id/signature", requireAuth, signatureUpload.single('signature'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No signature file uploaded" });
+      }
+
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Authorization check: user must have canManageUsers permission or be updating their own signature
+      if (!req.user?.canManageUsers && req.user?.id !== req.params.id) {
+        // Delete the uploaded file since we're rejecting the request
+        fs.unlink(req.file.path, (err) => {
+          if (err) console.error("[SIGNATURE] Failed to delete unauthorized upload:", err);
+        });
+        return res.status(403).json({ error: "Insufficient permissions to upload signature for this user" });
+      }
+
+      // Delete old signature file if it exists
+      if (user.signatureUrl) {
+        const oldPath = path.join(process.cwd(), user.signatureUrl.startsWith('/') ? user.signatureUrl.substring(1) : user.signatureUrl);
+        fs.unlink(oldPath, (err) => {
+          if (err) console.log("[SIGNATURE] Old signature file not found or already deleted:", err.message);
+        });
+      }
+
+      const signatureUrl = `/uploads/signatures/${req.file.filename}`;
+      
+      // Update user with signature URL
+      await storage.updateUser(req.params.id, {
+        signatureUrl
+      });
+
+      console.log(`[SIGNATURE] User ${req.params.id} signature uploaded by ${req.user?.email}`);
+      res.json({ 
+        success: true, 
+        signatureUrl,
+        message: "Signature uploaded successfully" 
+      });
+    } catch (error: any) {
+      console.error("[SIGNATURE] Error uploading signature:", error);
+      res.status(500).json({ 
+        error: "Failed to upload signature",
         details: error.message || "Unknown error"
       });
     }

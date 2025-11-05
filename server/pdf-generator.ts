@@ -1009,8 +1009,32 @@ async function generateBlockBasedHeaderTemplate(pageHeaderBlocks: any[], data: a
           break;
         
         case 'text':
-          const replacedText = replaceVariables(content.text || '', data);
-          headerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 5mm;">${replacedText}</div>`;
+          const rawText = content.text || '';
+          const replacedText = replaceVariables(rawText, data);
+          const textWithBreaks = replacedText.replace(/\n/g, '<br/>');
+          
+          const fontSize = settings.fontSize || 'medium';
+          const fontWeight = settings.fontWeight || 'normal';
+          const showBorder = settings.showBorder || false;
+          const alignment = settings.alignment || 'left';
+          
+          let fontSizePx = '10px';
+          switch (fontSize) {
+            case 'small':
+              fontSizePx = '9px';
+              break;
+            case 'medium':
+              fontSizePx = '10px';
+              break;
+            case 'large':
+              fontSizePx = '12px';
+              break;
+          }
+          
+          const borderStyle = showBorder ? 'border: 1px solid #ccc; padding: 8px; border-radius: 4px;' : '';
+          const fontWeightStyle = fontWeight === 'bold' ? 'font-weight: bold;' : '';
+          
+          headerHTML += `<div style="text-align: ${alignment}; margin-bottom: 5mm; font-size: ${fontSizePx}; ${fontWeightStyle} ${borderStyle}">${textWithBreaks}</div>`;
           break;
         
         case 'companyInfo':
@@ -1044,8 +1068,32 @@ function generateBlockBasedFooterTemplate(pageFooterBlocks: any[], data: any): s
     
     switch (block.type) {
       case 'text':
-        const replacedText = replaceVariables(content.text || '', data);
-        footerHTML += `<div style="text-align: ${settings.alignment || 'left'}; margin-bottom: 3mm;">${replacedText}</div>`;
+        const rawText = content.text || '';
+        const replacedText = replaceVariables(rawText, data);
+        const textWithBreaks = replacedText.replace(/\n/g, '<br/>');
+        
+        const fontSize = settings.fontSize || 'medium';
+        const fontWeight = settings.fontWeight || 'normal';
+        const showBorder = settings.showBorder || false;
+        const alignment = settings.alignment || 'left';
+        
+        let fontSizePx = '9px';
+        switch (fontSize) {
+          case 'small':
+            fontSizePx = '8px';
+            break;
+          case 'medium':
+            fontSizePx = '9px';
+            break;
+          case 'large':
+            fontSizePx = '11px';
+            break;
+        }
+        
+        const borderStyle = showBorder ? 'border: 1px solid #ccc; padding: 8px; border-radius: 4px;' : '';
+        const fontWeightStyle = fontWeight === 'bold' ? 'font-weight: bold;' : '';
+        
+        footerHTML += `<div style="text-align: ${alignment}; margin-bottom: 3mm; font-size: ${fontSizePx}; ${fontWeightStyle} ${borderStyle}">${textWithBreaks}</div>`;
         break;
       
       case 'companyInfo':

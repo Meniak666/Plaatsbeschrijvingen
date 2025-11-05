@@ -116,11 +116,17 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
   // Convert safe [INDENT] and [HANGING] markers to HTML spans AFTER sanitization
   // This approach prevents XSS since markers are plain text that can't contain malicious code
   // Using [\s\S] to match any character including newlines
-  const textWithIndents = sanitizedText
+  let textWithIndents = sanitizedText
     .replace(/\[HANGING\]([\s\S]*?)\[\/HANGING\]/g, '<div class="hanging-indent">$1</div>')
     .replace(/\[INDENT3\]([\s\S]*?)\[\/INDENT3\]/g, '<span class="indent-3">$1</span>')
     .replace(/\[INDENT2\]([\s\S]*?)\[\/INDENT2\]/g, '<span class="indent-2">$1</span>')
     .replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
+  
+  // Remove extra newlines around hanging-indent divs to prevent extra spacing in preview
+  textWithIndents = textWithIndents
+    .replace(/(<\/div>)\n+(<div class="hanging-indent">)/g, '$1$2') // Remove newlines between hanging-indent divs
+    .replace(/\n+(<div class="hanging-indent">)/g, '$1') // Remove newlines before first hanging-indent
+    .replace(/(<\/div>)\n+$/g, '$1'); // Remove trailing newlines after last hanging-indent
   
   return (
     <div className="space-y-2">

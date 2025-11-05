@@ -410,7 +410,13 @@ function generateReportHTML(report: GeneratedReport): string {
           .replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
         
         // Convert newlines to <br/> tags for proper line breaks
-        const textWithBreaks = textWithIndents.replace(/\n/g, '<br/>');
+        let textWithBreaks = textWithIndents.replace(/\n/g, '<br/>');
+        
+        // Remove extra <br/> tags around hanging-indent divs to prevent extra spacing
+        textWithBreaks = textWithBreaks
+          .replace(/(<\/div>)(<br\/>)+(<div class="hanging-indent">)/g, '$1$3') // Remove <br/> between hanging-indent divs
+          .replace(/(<br\/>)+(<div class="hanging-indent">)/g, '$2') // Remove <br/> before first hanging-indent
+          .replace(/(<\/div>)(<br\/>)+$/g, '$1'); // Remove trailing <br/> after last hanging-indent
         
         // Map fontSize to actual pixel values
         const fontSizeMap: Record<string, string> = {

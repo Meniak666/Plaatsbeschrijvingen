@@ -848,8 +848,8 @@ function generateReportHTML(report: GeneratedReport): string {
     /* Hanging indent for numbered lists */
     .hanging-indent {
       display: block;
-      padding-left: 2rem;
-      text-indent: -2rem;
+      padding-left: 1.5rem;
+      text-indent: -1.5rem;
       margin-bottom: 0.5rem;
     }
     

@@ -378,6 +378,14 @@ function generateReportHTML(report: GeneratedReport): string {
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;');
           
+          // Restore img tags for expert signatures (with specific attributes for safety)
+          // Only allow img tags with src, style, and alt attributes for expert signatures
+          const imgRegex = /&lt;img\s+src="([^"]+?)"\s+style="([^"]+?)"\s+alt="Expert signature"\s*\/&gt;/gi;
+          escaped = escaped.replace(imgRegex, (match, src, style) => {
+            const absoluteSrc = makeAbsoluteUrl(src);
+            return `<img src="${absoluteSrc}" style="${style}" alt="Expert signature" />`;
+          });
+          
           // Then restore only safe tags (opening and closing, without any attributes)
           allowedTags.forEach(tag => {
             // Restore opening tags (strip any attributes)

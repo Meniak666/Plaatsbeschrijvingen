@@ -255,7 +255,7 @@ export default function Settings() {
       }
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       toast({
         title: "Signature uploaded",
@@ -263,6 +263,14 @@ export default function Settings() {
       });
       setSignatureFile(null);
       setSignaturePreview(null);
+      
+      // Update editingUser state with the new signature URL so it displays immediately
+      if (editingUser && data.signatureUrl) {
+        setEditingUser({
+          ...editingUser,
+          signatureUrl: data.signatureUrl
+        });
+      }
     },
     onError: () => {
       toast({

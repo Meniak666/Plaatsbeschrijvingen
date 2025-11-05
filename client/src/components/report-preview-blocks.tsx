@@ -113,10 +113,11 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
   
   const sanitizedText = sanitizeHtml(displayText);
   
-  // Convert safe [INDENT] markers to HTML spans AFTER sanitization
+  // Convert safe [INDENT] and [HANGING] markers to HTML spans AFTER sanitization
   // This approach prevents XSS since markers are plain text that can't contain malicious code
   // Using [\s\S] to match any character including newlines
   const textWithIndents = sanitizedText
+    .replace(/\[HANGING\]([\s\S]*?)\[\/HANGING\]/g, '<div class="hanging-indent">$1</div>')
     .replace(/\[INDENT3\]([\s\S]*?)\[\/INDENT3\]/g, '<span class="indent-3">$1</span>')
     .replace(/\[INDENT2\]([\s\S]*?)\[\/INDENT2\]/g, '<span class="indent-2">$1</span>')
     .replace(/\[INDENT\]([\s\S]*?)\[\/INDENT\]/g, '<span class="indent-1">$1</span>');
@@ -135,6 +136,12 @@ export function TextBlockPreview({ block, reportData }: BlockPreviewProps) {
         .indent-3 {
           display: inline-block;
           padding-left: 3rem;
+        }
+        .hanging-indent {
+          display: block;
+          padding-left: 2rem;
+          text-indent: -2rem;
+          margin-bottom: 0.5rem;
         }
       `}} />
       <div 

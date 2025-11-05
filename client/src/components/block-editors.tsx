@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
 import { validateVariables } from "@/lib/utils";
-import { AlertCircle, ImageIcon, Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify, IndentIncrease, List, Minus } from "lucide-react";
+import { AlertCircle, ImageIcon, Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, AlignJustify, IndentIncrease, List, Minus, ListOrdered } from "lucide-react";
 import { AssetLibrary } from "@/components/asset-library";
 import { useParams } from "wouter";
 import { useRef } from "react";
@@ -271,6 +271,19 @@ function RichTextToolbar({
           data-testid="button-format-dash"
         >
           <Minus className="h-4 w-4" />
+        </Button>
+      </div>
+      <Separator orientation="vertical" className="h-6 my-auto" />
+      <div className="flex gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => wrapSelectionWithMarker('HANGING')}
+          title="Hanging indent (for numbered lists)"
+          data-testid="button-format-hanging"
+        >
+          <ListOrdered className="h-4 w-4" />
         </Button>
       </div>
       <Separator orientation="vertical" className="h-6 my-auto" />

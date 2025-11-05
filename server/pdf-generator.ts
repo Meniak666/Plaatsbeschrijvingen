@@ -625,16 +625,26 @@ function generateReportHTML(report: GeneratedReport): string {
           // Track global photo number for continuous numbering across all locations
           let globalPhotoNumber = 1;
           
+          // Filter out empty locations (no description and no photos)
+          const locationsToRender = report.data.locationsData.filter((location: any) => {
+            const hasDescription = location.description && location.description.trim().length > 0;
+            const hasPhotos = location.photoUrls && Array.isArray(location.photoUrls) && location.photoUrls.length > 0;
+            return hasDescription || hasPhotos;
+          });
+          
+          // Track index for visible locations only
+          let visibleIndex = 1;
+          
           // Loop through each location - wrap each in a div to keep together
-          report.data.locationsData.forEach((location: any, index: number) => {
+          locationsToRender.forEach((location: any) => {
             // Wrap the entire location (title + description + photos) in a div for page-break control
             html += '<div class="location-item">';
             
             // Wrap title + description together to prevent page breaks between them
             html += '<div class="location-header">';
             
-            // Location title as h2 heading with index number
-            html += `<h2 style="font-size: 18px; font-weight: bold; margin: 1.5rem 0 0.75rem 0;">${index + 1}. ${location.title || `Location ${index + 1}`}</h2>`;
+            // Location title as h2 heading with index number (use visibleIndex instead of array index)
+            html += `<h2 style="font-size: 18px; font-weight: bold; margin: 1.5rem 0 0.75rem 0;">${visibleIndex}. ${location.title || `Location ${visibleIndex}`}</h2>`;
             
             // Location description as paragraph (if exists)
             if (location.description) {
@@ -662,6 +672,7 @@ function generateReportHTML(report: GeneratedReport): string {
             }
             
             html += '</div>'; // Close location-item div
+            visibleIndex++; // Increment visible index for next location
           });
           
           html += '</div>';

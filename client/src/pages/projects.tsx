@@ -309,24 +309,32 @@ export default function Projects() {
                       <FormItem>
                         <FormLabel>Variables</FormLabel>
                         <FormControl>
-                          <Textarea 
-                            placeholder='JSON format: {"fieldName": "value", "fieldName2": "value2"}'
-                            value={field.value ? JSON.stringify(field.value, null, 2) : ""}
-                            onChange={(e) => {
-                              try {
-                                const parsed = e.target.value ? JSON.parse(e.target.value) : {};
-                                field.onChange(parsed);
-                              } catch {
-                                // Allow invalid JSON while typing
-                                field.onChange(e.target.value);
-                              }
-                            }}
-                            data-testid="textarea-project-variables"
-                            className="font-mono text-sm"
-                          />
+                          <div className="space-y-2 border rounded-md p-4 bg-muted/30">
+                            {field.value && Object.keys(field.value).length > 0 ? (
+                              Object.keys(field.value).map((key) => (
+                                <div key={key} className="flex gap-2 items-center">
+                                  <label className="w-32 text-sm font-medium truncate">{key}</label>
+                                  <Input
+                                    type="text"
+                                    value={field.value[key] || ""}
+                                    onChange={(e) => {
+                                      const newFields = { ...field.value };
+                                      newFields[key] = e.target.value;
+                                      field.onChange(newFields);
+                                    }}
+                                    placeholder="Enter value"
+                                    className="flex-1"
+                                    data-testid={`input-variable-${key}`}
+                                  />
+                                </div>
+                              ))
+                            ) : (
+                              <p className="text-xs text-muted-foreground">No fields yet. Select a template or add fields manually.</p>
+                            )}
+                          </div>
                         </FormControl>
                         <p className="text-xs text-muted-foreground mt-1">
-                          Define custom variables as JSON. These can be used in PDF report templates.
+                          Define custom variables to be used in PDF report templates.
                         </p>
                         <FormMessage />
                       </FormItem>

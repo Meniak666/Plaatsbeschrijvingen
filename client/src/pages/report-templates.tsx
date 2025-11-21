@@ -204,11 +204,20 @@ export default function ReportTemplates() {
 
   const handleNew = () => {
     setEditingTemplate(null);
+    // Combine default variables with custom field template variables
+    const customFieldVars = fieldTemplates && fieldTemplates.length > 0
+      ? fieldTemplates.flatMap(template => 
+          Array.isArray(template.fieldNames) 
+            ? template.fieldNames.map(f => `project.${f}`)
+            : []
+        )
+      : [];
+    const allVars = [...DEFAULT_LOCATION_SURVEY_VARIABLES, ...customFieldVars];
     form.reset({
       name: "",
       description: "",
       defaultLocale: "en",
-      allowedVariables: DEFAULT_LOCATION_SURVEY_VARIABLES.join(', ') as any,
+      allowedVariables: allVars.join(', ') as any,
     });
     setOpen(true);
   };

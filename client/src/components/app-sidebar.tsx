@@ -68,10 +68,11 @@ const templateItems = [
     testId: "location-templates",
   },
   {
-    titleKey: "nav.variablesTemplates",
+    title: "Variables Template",
     url: "/variables-templates",
     icon: Layers,
     testId: "variables-templates",
+    isLiteral: true,
   },
   {
     titleKey: "nav.reportTemplates",
@@ -134,7 +135,7 @@ export function AppSidebar() {
                   <CollapsibleContent>
                     <SidebarMenuSub>
                       {templateItems.map((subItem) => (
-                        <SidebarMenuSubItem key={subItem.titleKey}>
+                        <SidebarMenuSubItem key={subItem.testId}>
                           <SidebarMenuSubButton
                             asChild
                             isActive={location === subItem.url}
@@ -142,7 +143,7 @@ export function AppSidebar() {
                           >
                             <a href={subItem.url}>
                               <subItem.icon className="h-4 w-4" />
-                              <span>{t(subItem.titleKey)}</span>
+                              <span>{(subItem as any).isLiteral ? (subItem as any).title : t((subItem as any).titleKey)}</span>
                             </a>
                           </SidebarMenuSubButton>
                         </SidebarMenuSubItem>

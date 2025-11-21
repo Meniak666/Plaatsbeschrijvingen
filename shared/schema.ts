@@ -20,19 +20,13 @@ export const clients = pgTable("clients", {
 });
 
 export const clientsRelations = relations(clients, ({ one, many }) => ({
-  template: one(surveyTemplates, {
-    fields: [clients.templateId],
-    references: [surveyTemplates.id],
-  }),
   defaultReportTemplate: one(reportTemplates, {
     fields: [clients.defaultReportTemplateId],
     references: [reportTemplates.id],
   }),
   contacts: many(contacts),
-  surveys: many(surveys),
   documents: many(documents),
   uploadLinks: many(uploadLinks),
-  scheduledSurveys: many(scheduledSurveys),
   projects: many(projects),
 }));
 
@@ -51,7 +45,7 @@ export const contacts = pgTable("contacts", {
   projectIdIdx: index("contacts_project_id_idx").on(table.projectId),
 }));
 
-export const contactsRelations = relations(contacts, ({ one, many }) => ({
+export const contactsRelations = relations(contacts, ({ one }) => ({
   client: one(clients, {
     fields: [contacts.clientId],
     references: [clients.id],
@@ -60,8 +54,6 @@ export const contactsRelations = relations(contacts, ({ one, many }) => ({
     fields: [contacts.projectId],
     references: [projects.id],
   }),
-  surveyResponses: many(surveyResponses),
-  surveyParties: many(surveyParties),
 }));
 
 // AI Domains table (for configuring AI inspection profiles)
@@ -103,288 +95,7 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
     references: [customFieldTemplates.id],
   }),
   contacts: many(contacts),
-  surveys: many(surveys),
   documents: many(documents),
-  scheduledSurveys: many(scheduledSurveys),
-}));
-
-// Survey Templates table
-export const surveyTemplates = pgTable("survey_templates", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  description: text("description"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const surveyTemplatesRelations = relations(surveyTemplates, ({ many }) => ({
-  checks: many(templateChecks),
-  subjects: many(templateSubjects),
-  surveys: many(surveys),
-  scheduledSurveys: many(scheduledSurveys),
-  projects: many(projects),
-}));
-
-// Template Checks table
-export const templateChecks = pgTable("template_checks", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }).notNull(),
-  question: text("question").notNull(),
-  weight: numeric("weight").default("1").notNull(),
-  order: integer("order").notNull(),
-}, (table) => ({
-  templateIdIdx: index("template_checks_template_id_idx").on(table.templateId),
-}));
-
-export const templateChecksRelations = relations(templateChecks, ({ one, many }) => ({
-  template: one(surveyTemplates, {
-    fields: [templateChecks.templateId],
-    references: [surveyTemplates.id],
-  }),
-  responses: many(surveyResponses),
-}));
-
-// Template Subjects table (Hierarchical: Level 1)
-export const templateSubjects = pgTable("template_subjects", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }).notNull(),
-  name: text("name").notNull(),
-  order: integer("order").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  templateIdIdx: index("template_subjects_template_id_idx").on(table.templateId),
-}));
-
-export const templateSubjectsRelations = relations(templateSubjects, ({ one, many }) => ({
-  template: one(surveyTemplates, {
-    fields: [templateSubjects.templateId],
-    references: [surveyTemplates.id],
-  }),
-  subsections: many(templateSubsections),
-}));
-
-// Template Subsections table (Hierarchical: Level 2)
-export const templateSubsections = pgTable("template_subsections", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  subjectId: varchar("subject_id").references(() => templateSubjects.id, { onDelete: "cascade" }).notNull(),
-  name: text("name").notNull(),
-  status: text("status").default("neutral"),
-  statusIcon: text("status_icon").default("Circle"),
-  weightPercentage: integer("weight_percentage").default(0).notNull(),
-  order: integer("order").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  subjectIdIdx: index("template_subsections_subject_id_idx").on(table.subjectId),
-}));
-
-export const templateSubsectionsRelations = relations(templateSubsections, ({ one, many }) => ({
-  subject: one(templateSubjects, {
-    fields: [templateSubsections.subjectId],
-    references: [templateSubjects.id],
-  }),
-  texts: many(templateTexts),
-  responses: many(surveySubsectionResponses),
-}));
-
-// Template Texts table (Hierarchical: Level 3 - selectable texts)
-export const templateTexts = pgTable("template_texts", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "cascade" }).notNull(),
-  text: text("text").notNull(),
-  weight: numeric("weight").default("1").notNull(),
-  order: integer("order").notNull(),
-  status: text("status").default("neutral").notNull(), // "ok", "not-ok", or "neutral"
-  autoShow: boolean("auto_show").default(false).notNull(), // Whether to automatically show this text in surveys
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  subsectionIdIdx: index("template_texts_subsection_id_idx").on(table.subsectionId),
-}));
-
-export const templateTextsRelations = relations(templateTexts, ({ one }) => ({
-  subsection: one(templateSubsections, {
-    fields: [templateTexts.subsectionId],
-    references: [templateSubsections.id],
-  }),
-}));
-
-// Survey Subsection Responses table (for template-based surveys - both AI-assisted and manual)
-export const surveySubsectionResponses = pgTable("survey_subsection_responses", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  surveyId: varchar("survey_id").references(() => surveysV2.id, { onDelete: "cascade" }).notNull(),
-  subsectionId: varchar("subsection_id").references(() => templateSubsections.id, { onDelete: "restrict" }).notNull(),
-  status: text("status").default("neutral"),
-  selectedTextIds: text("selected_text_ids").array(), // For manual-template mode
-  notes: text("notes"),
-  photoUrls: text("photo_urls").array(),
-  assignedContactId: varchar("assigned_contact_id").references(() => contacts.id, { onDelete: "set null" }),
-  aiSuggestions: jsonb("ai_suggestions"), // For AI-template mode: AI-generated suggestions
-  customViolations: text("custom_violations").array(), // User-added custom violation text
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  surveyIdIdx: index("survey_subsection_responses_survey_id_idx").on(table.surveyId),
-  subsectionIdIdx: index("survey_subsection_responses_subsection_id_idx").on(table.subsectionId),
-}));
-
-export const surveySubsectionResponsesRelations = relations(surveySubsectionResponses, ({ one }) => ({
-  survey: one(surveysV2, {
-    fields: [surveySubsectionResponses.surveyId],
-    references: [surveysV2.id],
-  }),
-  subsection: one(templateSubsections, {
-    fields: [surveySubsectionResponses.subsectionId],
-    references: [templateSubsections.id],
-  }),
-  assignedContact: one(contacts, {
-    fields: [surveySubsectionResponses.assignedContactId],
-    references: [contacts.id],
-  }),
-}));
-
-// Surveys table
-export const surveys = pgTable("surveys", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "restrict" }).notNull(),
-  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
-  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
-  conductedBy: text("conducted_by").notNull(),
-  date: timestamp("date").defaultNow().notNull(),
-  score: numeric("score"),
-  status: text("status").default("draft").notNull(),
-  notes: text("notes"),
-  aiLanguage: text("ai_language").default("nl").notNull(), // 'nl' (Dutch) or 'fr' (French) for AI suggestions
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  clientIdIdx: index("surveys_client_id_idx").on(table.clientId),
-  projectIdIdx: index("surveys_project_id_idx").on(table.projectId),
-  templateIdIdx: index("surveys_template_id_idx").on(table.templateId),
-  dateIdx: index("surveys_date_idx").on(table.date),
-  statusIdx: index("surveys_status_idx").on(table.status),
-}));
-
-export const surveysRelations = relations(surveys, ({ one, many }) => ({
-  template: one(surveyTemplates, {
-    fields: [surveys.templateId],
-    references: [surveyTemplates.id],
-  }),
-  client: one(clients, {
-    fields: [surveys.clientId],
-    references: [clients.id],
-  }),
-  project: one(projects, {
-    fields: [surveys.projectId],
-    references: [projects.id],
-  }),
-  responses: many(surveyResponses),
-  parties: many(surveyParties),
-}));
-
-// Surveys V2 table - For simplified mobile surveys (supports AI-only, AI+template, and manual template modes)
-export const surveysV2 = pgTable("surveys_v2", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
-  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }),
-  conductedBy: text("conducted_by").notNull(),
-  date: timestamp("date").defaultNow().notNull(),
-  aiLanguage: text("ai_language").default("nl").notNull(), // 'nl', 'fr', or 'both'
-  
-  // Survey mode: determines workflow used
-  surveyMode: text("survey_mode").default("ai-only").notNull(), // 'ai-only' | 'ai-template' | 'manual-template'
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "restrict" }), // Required for template modes
-  
-  // Overview section (for AI modes)
-  globalPhotoUrl: text("global_photo_url"),
-  contractorPhotoUrl: text("contractor_photo_url"),
-  aiIntroText: jsonb("ai_intro_text"), // { nl: string, fr: string }
-  noActivity: boolean("no_activity").default(false), // True if no activity on site
-  
-  // Site photos (for AI modes)
-  sitePhotoUrls: text("site_photo_urls").array(),
-  
-  // Findings (violations + custom observations) - for AI-only mode
-  findings: jsonb("findings"), // Array of {photoIndex, type, category, description, isPositive, language}
-  
-  // Selected contacts for this survey/report
-  selectedContactIds: text("selected_contact_ids").array(),
-  
-  // Contact presence tracking - {contactId: string, wasPresent: boolean}[]
-  contactsPresent: jsonb("contacts_present"),
-  
-  // Summary
-  notes: text("notes"),
-  status: text("status").default("completed").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  projectIdIdx: index("surveys_v2_project_id_idx").on(table.projectId),
-  clientIdIdx: index("surveys_v2_client_id_idx").on(table.clientId),
-  dateIdx: index("surveys_v2_date_idx").on(table.date),
-  templateIdIdx: index("surveys_v2_template_id_idx").on(table.templateId),
-}));
-
-export const surveysV2Relations = relations(surveysV2, ({ one, many }) => ({
-  client: one(clients, {
-    fields: [surveysV2.clientId],
-    references: [clients.id],
-  }),
-  project: one(projects, {
-    fields: [surveysV2.projectId],
-    references: [projects.id],
-  }),
-  template: one(surveyTemplates, {
-    fields: [surveysV2.templateId],
-    references: [surveyTemplates.id],
-  }),
-  subsectionResponses: many(surveySubsectionResponses),
-}));
-
-// Survey Responses table
-export const surveyResponses = pgTable("survey_responses", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  surveyId: varchar("survey_id").references(() => surveys.id, { onDelete: "cascade" }).notNull(),
-  checkId: varchar("check_id").references(() => templateChecks.id, { onDelete: "restrict" }).notNull(),
-  response: text("response").notNull(),
-  notes: text("notes"),
-  photoUrls: text("photo_urls").array(),
-  assignedContactId: varchar("assigned_contact_id").references(() => contacts.id, { onDelete: "set null" }),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  surveyIdIdx: index("survey_responses_survey_id_idx").on(table.surveyId),
-  checkIdIdx: index("survey_responses_check_id_idx").on(table.checkId),
-}));
-
-export const surveyResponsesRelations = relations(surveyResponses, ({ one }) => ({
-  survey: one(surveys, {
-    fields: [surveyResponses.surveyId],
-    references: [surveys.id],
-  }),
-  check: one(templateChecks, {
-    fields: [surveyResponses.checkId],
-    references: [templateChecks.id],
-  }),
-  assignedContact: one(contacts, {
-    fields: [surveyResponses.assignedContactId],
-    references: [contacts.id],
-  }),
-}));
-
-// Survey Parties table
-export const surveyParties = pgTable("survey_parties", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  surveyId: varchar("survey_id").references(() => surveys.id, { onDelete: "cascade" }).notNull(),
-  contactId: varchar("contact_id").references(() => contacts.id, { onDelete: "cascade" }).notNull(),
-  wasPresent: boolean("was_present").default(false).notNull(),
-}, (table) => ({
-  surveyIdIdx: index("survey_parties_survey_id_idx").on(table.surveyId),
-  contactIdIdx: index("survey_parties_contact_id_idx").on(table.contactId),
-}));
-
-export const surveyPartiesRelations = relations(surveyParties, ({ one }) => ({
-  survey: one(surveys, {
-    fields: [surveyParties.surveyId],
-    references: [surveys.id],
-  }),
-  contact: one(contacts, {
-    fields: [surveyParties.contactId],
-    references: [contacts.id],
-  }),
 }));
 
 // Document Templates table (for emails, PDFs, client-facing documents)
@@ -441,44 +152,6 @@ export const uploadLinksRelations = relations(uploadLinks, ({ one }) => ({
   client: one(clients, {
     fields: [uploadLinks.clientId],
     references: [clients.id],
-  }),
-}));
-
-// Scheduled Surveys table
-export const scheduledSurveys = pgTable("scheduled_surveys", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "cascade" }).notNull(),
-  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
-  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }),
-  scheduledDate: timestamp("scheduled_date").notNull(),
-  assignedUserId: text("assigned_user_id"),
-  status: text("status").default("pending").notNull(),
-  surveyStatus: text("survey_status"),
-  completedAt: timestamp("completed_at"),
-  completedBy: text("completed_by"),
-  notes: text("notes"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  clientIdIdx: index("scheduled_surveys_client_id_idx").on(table.clientId),
-  projectIdIdx: index("scheduled_surveys_project_id_idx").on(table.projectId),
-  templateIdIdx: index("scheduled_surveys_template_id_idx").on(table.templateId),
-  scheduledDateIdx: index("scheduled_surveys_scheduled_date_idx").on(table.scheduledDate),
-  assignedUserIdIdx: index("scheduled_surveys_assigned_user_id_idx").on(table.assignedUserId),
-  statusIdx: index("scheduled_surveys_status_idx").on(table.status),
-}));
-
-export const scheduledSurveysRelations = relations(scheduledSurveys, ({ one }) => ({
-  template: one(surveyTemplates, {
-    fields: [scheduledSurveys.templateId],
-    references: [surveyTemplates.id],
-  }),
-  client: one(clients, {
-    fields: [scheduledSurveys.clientId],
-    references: [clients.id],
-  }),
-  project: one(projects, {
-    fields: [scheduledSurveys.projectId],
-    references: [projects.id],
   }),
 }));
 

@@ -85,16 +85,22 @@ export const projects = pgTable("projects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   assignedExpertId: varchar("assigned_expert_id").references(() => users.id, { onDelete: "set null" }),
+  customFieldTemplateId: varchar("custom_field_template_id").references(() => customFieldTemplates.id, { onDelete: "set null" }),
   customFields: jsonb("custom_fields"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   assignedExpertIdIdx: index("projects_assigned_expert_id_idx").on(table.assignedExpertId),
+  customFieldTemplateIdIdx: index("projects_custom_field_template_id_idx").on(table.customFieldTemplateId),
 }));
 
 export const projectsRelations = relations(projects, ({ one, many }) => ({
   assignedExpert: one(users, {
     fields: [projects.assignedExpertId],
     references: [users.id],
+  }),
+  customFieldTemplate: one(customFieldTemplates, {
+    fields: [projects.customFieldTemplateId],
+    references: [customFieldTemplates.id],
   }),
   contacts: many(contacts),
   surveys: many(surveys),
@@ -631,11 +637,7 @@ export const insertScheduledSurveySchema = createInsertSchema(scheduledSurveys).
   completedAt: z.coerce.date().optional().nullable(),
 });
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, invitedAt: true, passwordHash: true });
-export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true }).extend({
-  startDate: z.coerce.date().optional().nullable(),
-  endDate: z.coerce.date().optional().nullable(),
-  vgpDate: z.coerce.date().optional().nullable(),
-});
+export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true });
 export const insertReportTemplateSchema = createInsertSchema(reportTemplates).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertReportTemplateZoneSchema = createInsertSchema(reportTemplateZones).omit({ id: true, createdAt: true });
 export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplateBlocks).omit({ id: true, createdAt: true }).extend({

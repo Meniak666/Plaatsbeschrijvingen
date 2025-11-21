@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProjectSchema, type InsertProject, type User } from "@shared/schema";
+import { insertProjectSchema, type InsertProject, type User, type CustomFieldTemplate } from "@shared/schema";
 import {
   Dialog,
   DialogContent,

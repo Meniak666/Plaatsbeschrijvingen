@@ -1002,87 +1002,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Project not found" });
       }
       
-      // Verify client exists if being updated
-      if (data.clientId) {
-        const client = await storage.getClient(data.clientId);
-        if (!client) {
-          return res.status(400).json({ error: "Invalid client ID" });
-        }
-      }
-      
-      // Automatically geocode address if it's being updated
-      if (data.address !== undefined && data.address !== null) {
-        const coords = await geocodeAddress(data.address);
-        if (coords) {
-          data.latitude = coords.latitude;
-          data.longitude = coords.longitude;
-        } else {
-          // Clear coordinates if geocoding fails
-          data.latitude = undefined;
-          data.longitude = undefined;
-        }
-      }
-      
       const project = await storage.updateProject(req.params.id, data);
       if (!project) {
         return res.status(404).json({ error: "Project not found" });
-      }
-      
-      // Check if schedule settings changed
-      const scheduleChanged = 
-        (data.scheduleType !== undefined && data.scheduleType !== existingProject.scheduleType) ||
-        (data.startDate !== undefined) ||
-        (data.endDate !== undefined) ||
-        (data.scheduleCount !== undefined);
-      
-      // Check if VGP settings changed
-      const vgpChanged =
-        (data.vgpEnabled !== undefined && data.vgpEnabled !== existingProject.vgpEnabled) ||
-        (data.vgpDate !== undefined);
-      
-      // If schedule settings or VGP settings changed, regenerate all surveys
-      if (scheduleChanged || vgpChanged) {
-        // Delete all scheduled surveys for this project in one operation
-        await storage.deleteScheduledSurveysByProject(req.params.id);
-        
-        // Get the client to access its template
-        const client = await storage.getClient(project.clientId);
-        
-        if (client?.templateId) {
-          // Always regenerate regular scheduled surveys if they exist
-          if (project.scheduleType && project.scheduleType !== "none" && 
-              project.startDate && project.endDate) {
-            
-            const scheduledDates = generateScheduledDates(
-              new Date(project.startDate),
-              new Date(project.endDate),
-              project.scheduleType,
-              project.scheduleCount
-            );
-            
-            // Create all scheduled surveys
-            for (const scheduledDate of scheduledDates) {
-              await storage.createScheduledSurvey({
-                templateId: client.templateId,
-                clientId: project.clientId,
-                projectId: project.id,
-                scheduledDate,
-                status: "pending",
-              });
-            }
-          }
-          
-          // Always regenerate VGP scheduled survey if enabled
-          if (project.vgpEnabled && project.vgpDate) {
-            await storage.createScheduledSurvey({
-              templateId: client.templateId,
-              clientId: project.clientId,
-              projectId: project.id,
-              scheduledDate: new Date(project.vgpDate),
-              status: "pending",
-            });
-          }
-        }
       }
       
       res.json(project);
@@ -1115,66 +1037,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const newProjectName = `${originalProject.name} (Copy)`;
       const newProject = await storage.createProject({
         name: newProjectName,
-        clientId: originalProject.clientId,
-        address: originalProject.address,
-        description: originalProject.description,
-        number: originalProject.number,
-        latitude: originalProject.latitude,
-        longitude: originalProject.longitude,
-        startDate: originalProject.startDate,
-        endDate: originalProject.endDate,
-        scheduleType: originalProject.scheduleType,
-        weekday: originalProject.weekday,
-        monthDay: originalProject.monthDay,
-        scheduleCount: originalProject.scheduleCount,
-        customFields: originalProject.customFields as any,
-        vgpEnabled: originalProject.vgpEnabled,
-        vgpDate: originalProject.vgpDate,
-        aiDomainId: originalProject.aiDomainId,
+        assignedExpertId: originalProject.assignedExpertId,
+        customFields: originalProject.customFields,
       });
-
-      // Note: We don't clone surveys or scheduled surveys as they are time-specific
 
       res.status(201).json(newProject);
     } catch (error) {
       console.error("Error cloning project:", error);
       res.status(500).json({ error: "Failed to clone project" });
-    }
-  });
-
-  // Bulk geocode all projects with addresses but missing coordinates
-  app.post("/api/projects/geocode-all", async (req, res) => {
-    try {
-      const { data: projects } = await storage.getProjects(1, 10000); // Get all projects
-      const projectsToGeocode = projects.filter(
-        p => p.address && (!p.latitude || !p.longitude)
-      );
-      
-      let successCount = 0;
-      let failureCount = 0;
-      
-      for (const project of projectsToGeocode) {
-        const coords = await geocodeAddress(project.address!);
-        if (coords) {
-          await storage.updateProject(project.id, {
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-          });
-          successCount++;
-        } else {
-          failureCount++;
-        }
-      }
-      
-      res.json({
-        total: projectsToGeocode.length,
-        success: successCount,
-        failed: failureCount,
-        message: `Geocoded ${successCount} projects successfully${failureCount > 0 ? `, ${failureCount} failed` : ''}`
-      });
-    } catch (error) {
-      console.error("Bulk geocoding error:", error);
-      res.status(500).json({ error: "Failed to geocode projects" });
     }
   });
 
@@ -1233,11 +1103,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Project not found" });
       }
 
-      // Fetch client details
-      const client = await storage.getClient(project.clientId);
-      if (!client) {
-        return res.status(404).json({ error: "Client not found" });
-      }
 
       // Fetch document template
       const template = await storage.getDocumentTemplate(templateId);
@@ -1252,13 +1117,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Fetch project contacts
       const { data: projectContacts } = await storage.getContactsByProject(req.params.id, 1, 100);
       
-      // If no project contacts, use client email
-      const recipientEmail = projectContacts.length > 0 
-        ? projectContacts[0].email 
-        : client.email;
+      // Use project contact email
+      const recipientEmail = projectContacts.length > 0 ? projectContacts[0].email : null;
 
       if (!recipientEmail) {
-        return res.status(400).json({ error: "No email address found for client or project contacts" });
+        return res.status(400).json({ error: "No email address found for project contacts" });
       }
 
       // Send email using Resend

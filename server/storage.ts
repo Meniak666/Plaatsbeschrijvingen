@@ -109,7 +109,6 @@ export interface IStorage {
   // Projects
   getProjects(page?: number, limit?: number): Promise<{ data: Project[], total: number, page: number, totalPages: number }>;
   getProject(id: string): Promise<Project | undefined>;
-  getProjectsByClient(clientId: string): Promise<Project[]>;
   createProject(project: InsertProject): Promise<Project>;
   updateProject(id: string, project: Partial<InsertProject>): Promise<Project | undefined>;
   deleteProject(id: string): Promise<void>;
@@ -447,10 +446,6 @@ export class DatabaseStorage implements IStorage {
     return project || undefined;
   }
 
-  async getProjectsByClient(clientId: string): Promise<Project[]> {
-    return await db.select().from(projects).where(eq(projects.clientId, clientId));
-  }
-
   async createProject(insertProject: InsertProject): Promise<Project> {
     const [project] = await db.insert(projects).values(insertProject).returning();
     return project;
@@ -620,11 +615,6 @@ export class DatabaseStorage implements IStorage {
       } : null,
       project: project ? {
         name: project.name,
-        number: project.number,
-        description: project.description,
-        address: project.address,
-        startDate: project.startDate,
-        endDate: project.endDate,
       } : null,
       survey: {
         conductedBy: survey.conductedBy,

@@ -121,10 +121,19 @@ export default function ReportTemplateBuilder() {
   });
 
   // Fetch blocks for this template
-  const { data: blocks = [], isLoading: blocksLoading } = useQuery<Block[]>({
+  const { data: blocks = [], isLoading: blocksLoading, refetch: refetchBlocks } = useQuery<Block[]>({
     queryKey: ["/api/report-templates", id, "blocks"],
     enabled: !!id,
+    staleTime: 0, // Always refetch blocks to ensure fresh data from database
+    gcTime: 0, // Don't cache blocks
   });
+
+  // Refetch blocks when template ID changes
+  useEffect(() => {
+    if (id) {
+      refetchBlocks();
+    }
+  }, [id, refetchBlocks]);
 
   // Fetch all projects to extract custom field names for dynamic variables
   const { data: projectsResponse } = useQuery<{ data: any[] }>({

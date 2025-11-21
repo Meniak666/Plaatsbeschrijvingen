@@ -13,7 +13,6 @@ export const clients = pgTable("clients", {
   email: text("email"),
   phone: text("phone"),
   notes: text("notes"),
-  templateId: varchar("template_id").references(() => surveyTemplates.id, { onDelete: "set null" }),
   defaultReportTemplateId: varchar("default_report_template_id").references(() => reportTemplates.id, { onDelete: "set null" }),
   scoringConfig: jsonb("scoring_config"), // Scoring configuration for safety violation categories, weights, and thresholds
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -293,22 +292,9 @@ export const insertClientSchema = createInsertSchema(clients).omit({ id: true, c
 export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true }).extend({
   name: z.string().min(1, "Name is required"),
 });
-export const insertSurveyTemplateSchema = createInsertSchema(surveyTemplates).omit({ id: true, createdAt: true });
-export const insertTemplateCheckSchema = createInsertSchema(templateChecks).omit({ id: true });
-export const insertSurveySchema = createInsertSchema(surveys).omit({ id: true, createdAt: true, score: true });
-export const insertSurveyResponseSchema = createInsertSchema(surveyResponses).omit({ id: true, createdAt: true });
-export const insertSurveyPartySchema = createInsertSchema(surveyParties).omit({ id: true });
-export const insertTemplateSubjectSchema = createInsertSchema(templateSubjects).omit({ id: true, createdAt: true });
-export const insertTemplateSubsectionSchema = createInsertSchema(templateSubsections).omit({ id: true, createdAt: true });
-export const insertTemplateTextSchema = createInsertSchema(templateTexts).omit({ id: true, createdAt: true });
-export const insertSurveySubsectionResponseSchema = createInsertSchema(surveySubsectionResponses).omit({ id: true, createdAt: true });
 export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({ id: true, createdAt: true });
 export const insertDocumentSchema = createInsertSchema(documents).omit({ id: true, uploadedAt: true });
 export const insertUploadLinkSchema = createInsertSchema(uploadLinks).omit({ id: true, createdAt: true });
-export const insertScheduledSurveySchema = createInsertSchema(scheduledSurveys).omit({ id: true, createdAt: true }).extend({
-  scheduledDate: z.coerce.date(),
-  completedAt: z.coerce.date().optional().nullable(),
-});
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, invitedAt: true, passwordHash: true });
 export const insertProjectSchema = createInsertSchema(projects).omit({ id: true, createdAt: true });
 export const insertReportTemplateSchema = createInsertSchema(reportTemplates).omit({ id: true, createdAt: true, updatedAt: true });
@@ -317,39 +303,18 @@ export const insertReportTemplateBlockSchema = createInsertSchema(reportTemplate
   type: z.enum(["logo", "companyInfo", "reportHeader", "titleBlock", "siteImage", "contacts", "text", "reportData"]),
 });
 export const insertReportAssetSchema = createInsertSchema(reportAssets).omit({ id: true, createdAt: true });
-export const insertSurveyV2Schema = createInsertSchema(surveysV2).omit({ id: true, createdAt: true });
 
 // Types
 export type Client = typeof clients.$inferSelect;
 export type InsertClient = z.infer<typeof insertClientSchema>;
 export type Contact = typeof contacts.$inferSelect;
 export type InsertContact = z.infer<typeof insertContactSchema>;
-export type SurveyTemplate = typeof surveyTemplates.$inferSelect;
-export type InsertSurveyTemplate = z.infer<typeof insertSurveyTemplateSchema>;
-export type TemplateCheck = typeof templateChecks.$inferSelect;
-export type InsertTemplateCheck = z.infer<typeof insertTemplateCheckSchema>;
-export type Survey = typeof surveys.$inferSelect;
-export type InsertSurvey = z.infer<typeof insertSurveySchema>;
-export type SurveyResponse = typeof surveyResponses.$inferSelect;
-export type InsertSurveyResponse = z.infer<typeof insertSurveyResponseSchema>;
-export type SurveyParty = typeof surveyParties.$inferSelect;
-export type InsertSurveyParty = z.infer<typeof insertSurveyPartySchema>;
-export type TemplateSubject = typeof templateSubjects.$inferSelect;
-export type InsertTemplateSubject = z.infer<typeof insertTemplateSubjectSchema>;
-export type TemplateSubsection = typeof templateSubsections.$inferSelect;
-export type InsertTemplateSubsection = z.infer<typeof insertTemplateSubsectionSchema>;
-export type TemplateText = typeof templateTexts.$inferSelect;
-export type InsertTemplateText = z.infer<typeof insertTemplateTextSchema>;
-export type SurveySubsectionResponse = typeof surveySubsectionResponses.$inferSelect;
-export type InsertSurveySubsectionResponse = z.infer<typeof insertSurveySubsectionResponseSchema>;
 export type DocumentTemplate = typeof documentTemplates.$inferSelect;
 export type InsertDocumentTemplate = z.infer<typeof insertDocumentTemplateSchema>;
 export type Document = typeof documents.$inferSelect;
 export type InsertDocument = z.infer<typeof insertDocumentSchema>;
 export type UploadLink = typeof uploadLinks.$inferSelect;
 export type InsertUploadLink = z.infer<typeof insertUploadLinkSchema>;
-export type ScheduledSurvey = typeof scheduledSurveys.$inferSelect;
-export type InsertScheduledSurvey = z.infer<typeof insertScheduledSurveySchema>;
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type Project = typeof projects.$inferSelect;
@@ -362,8 +327,6 @@ export type ReportTemplateBlock = typeof reportTemplateBlocks.$inferSelect;
 export type InsertReportTemplateBlock = z.infer<typeof insertReportTemplateBlockSchema>;
 export type ReportAsset = typeof reportAssets.$inferSelect;
 export type InsertReportAsset = z.infer<typeof insertReportAssetSchema>;
-export type SurveyV2 = typeof surveysV2.$inferSelect;
-export type InsertSurveyV2 = z.infer<typeof insertSurveyV2Schema>;
 
 // ==========================================
 // SIMPLIFIED LOCATION SURVEY SYSTEM

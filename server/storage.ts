@@ -5,20 +5,9 @@ import {
   clients,
   contacts,
   projects,
-  surveyTemplates,
-  templateChecks,
-  templateSubjects,
-  templateSubsections,
-  templateTexts,
-  surveys,
-  surveysV2,
-  surveyResponses,
-  surveySubsectionResponses,
-  surveyParties,
   documentTemplates,
   documents,
   uploadLinks,
-  scheduledSurveys,
   users,
   reportTemplates,
   reportTemplateZones,
@@ -30,34 +19,12 @@ import {
   type InsertContact,
   type Project,
   type InsertProject,
-  type SurveyTemplate,
-  type InsertSurveyTemplate,
-  type TemplateCheck,
-  type InsertTemplateCheck,
-  type TemplateSubject,
-  type InsertTemplateSubject,
-  type TemplateSubsection,
-  type InsertTemplateSubsection,
-  type TemplateText,
-  type InsertTemplateText,
-  type Survey,
-  type InsertSurvey,
-  type SurveyV2,
-  type InsertSurveyV2,
-  type SurveyResponse,
-  type InsertSurveyResponse,
-  type SurveySubsectionResponse,
-  type InsertSurveySubsectionResponse,
-  type SurveyParty,
-  type InsertSurveyParty,
   type DocumentTemplate,
   type InsertDocumentTemplate,
   type Document,
   type InsertDocument,
   type UploadLink,
   type InsertUploadLink,
-  type ScheduledSurvey,
-  type InsertScheduledSurvey,
   type User,
   type InsertUser,
   type ReportTemplate,
@@ -113,57 +80,6 @@ export interface IStorage {
   updateProject(id: string, project: Partial<InsertProject>): Promise<Project | undefined>;
   deleteProject(id: string): Promise<void>;
 
-  // Survey Templates
-  getTemplates(): Promise<SurveyTemplate[]>;
-  getTemplate(id: string): Promise<SurveyTemplate | undefined>;
-  createTemplate(template: InsertSurveyTemplate): Promise<SurveyTemplate>;
-  updateTemplate(id: string, template: InsertSurveyTemplate): Promise<SurveyTemplate | undefined>;
-  deleteTemplate(id: string): Promise<void>;
-
-  // Template Checks (legacy - for backward compatibility)
-  getTemplateChecks(templateId: string): Promise<TemplateCheck[]>;
-  saveTemplateChecks(templateId: string, checks: InsertTemplateCheck[]): Promise<TemplateCheck[]>;
-
-  // Template Subjects (hierarchical structure)
-  getTemplateSubjects(templateId: string): Promise<TemplateSubject[]>;
-  createTemplateSubject(subject: InsertTemplateSubject): Promise<TemplateSubject>;
-  updateTemplateSubject(id: string, subject: Partial<InsertTemplateSubject>): Promise<TemplateSubject | undefined>;
-  deleteTemplateSubject(id: string): Promise<void>;
-
-  // Template Subsections
-  getTemplateSubsections(subjectId: string): Promise<TemplateSubsection[]>;
-  getSubsection(id: string): Promise<TemplateSubsection | undefined>;
-  createTemplateSubsection(subsection: InsertTemplateSubsection): Promise<TemplateSubsection>;
-  updateTemplateSubsection(id: string, subsection: Partial<InsertTemplateSubsection>): Promise<TemplateSubsection | undefined>;
-  deleteTemplateSubsection(id: string): Promise<void>;
-
-  // Template Texts
-  getTemplateTexts(subsectionId: string): Promise<TemplateText[]>;
-  createTemplateText(text: InsertTemplateText): Promise<TemplateText>;
-  updateTemplateText(id: string, text: Partial<InsertTemplateText>): Promise<TemplateText | undefined>;
-  deleteTemplateText(id: string): Promise<void>;
-
-  // Surveys
-  getSurveys(page?: number, limit?: number): Promise<{ data: Survey[], total: number, page: number, totalPages: number }>;
-  getSurvey(id: string): Promise<Survey | undefined>;
-  getSurveyReportContext(id: string): Promise<any>; // Returns complete survey context with all relations
-  createSurvey(survey: InsertSurvey): Promise<Survey>;
-  updateSurvey(id: string, survey: Partial<Survey>): Promise<Survey | undefined>;
-  deleteSurvey(id: string): Promise<void>;
-
-  // Survey Responses (legacy - for backward compatibility)
-  getSurveyResponses(surveyId: string): Promise<SurveyResponse[]>;
-  createSurveyResponse(response: InsertSurveyResponse): Promise<SurveyResponse>;
-
-  // Survey Subsection Responses (hierarchical structure)
-  getSurveySubsectionResponses(surveyId: string): Promise<SurveySubsectionResponse[]>;
-  createSurveySubsectionResponse(response: InsertSurveySubsectionResponse): Promise<SurveySubsectionResponse>;
-  updateSurveySubsectionResponse(id: string, response: Partial<InsertSurveySubsectionResponse>): Promise<SurveySubsectionResponse | undefined>;
-
-  // Survey Parties
-  getSurveyParties(surveyId: string): Promise<SurveyParty[]>;
-  saveSurveyParties(surveyId: string, parties: InsertSurveyParty[]): Promise<SurveyParty[]>;
-
   // Document Templates (for emails, PDFs, client-facing documents)
   getDocumentTemplates(): Promise<DocumentTemplate[]>;
   getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined>;
@@ -180,13 +96,6 @@ export interface IStorage {
   getUploadLinks(): Promise<UploadLink[]>;
   getUploadLinkByToken(token: string): Promise<UploadLink | undefined>;
   createUploadLink(link: InsertUploadLink): Promise<UploadLink>;
-
-  // Scheduled Surveys
-  getScheduledSurveys(): Promise<ScheduledSurvey[]>;
-  createScheduledSurvey(survey: InsertScheduledSurvey): Promise<ScheduledSurvey>;
-  updateScheduledSurvey(id: string, survey: Partial<InsertScheduledSurvey>): Promise<ScheduledSurvey | undefined>;
-  deleteScheduledSurvey(id: string): Promise<void>;
-  deleteScheduledSurveysByProject(projectId: string): Promise<void>;
 
   // Users
   getUsers(): Promise<User[]>;
@@ -228,10 +137,8 @@ export interface IStorage {
   // Statistics
   getStats(): Promise<{
     totalClients: number;
-    totalTemplates: number;
-    totalSurveys: number;
-    scheduledSurveys: number;
-    averageScore: number;
+    totalProjects: number;
+    totalContacts: number;
   }>;
 
   // ==========================================

@@ -25,6 +25,7 @@ import ReportTemplates from "@/pages/report-templates";
 import ReportTemplateBuilder from "@/pages/report-template-builder";
 import SurveyTemplatesPage from "@/pages/survey-templates";
 import LocationTemplatesPage from "@/pages/location-templates";
+import VariablesTemplatesPage from "@/pages/variables-templates";
 import LocationSurveysPage from "@/pages/location-surveys";
 import ConductLocationSurveyPage from "@/pages/conduct-location-survey";
 import LoginPage from "@/pages/login";
@@ -50,6 +51,7 @@ function Router() {
       <Route path="/schedule" component={Schedule} />
       <Route path="/survey-templates" component={SurveyTemplatesPage} />
       <Route path="/location-templates" component={LocationTemplatesPage} />
+      <Route path="/variables-templates" component={VariablesTemplatesPage} />
       <Route path="/location-surveys/:id" component={ConductLocationSurveyPage} />
       <Route path="/location-surveys" component={LocationSurveysPage} />
       <Route path="/email-templates" component={EmailTemplates} />

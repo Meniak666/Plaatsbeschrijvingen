@@ -10,6 +10,7 @@ import {
   ChevronRight,
   FileStack,
   MapPin,
+  Layers,
 } from "lucide-react";
 import {
   Sidebar,
@@ -65,6 +66,12 @@ const templateItems = [
     url: "/location-templates",
     icon: MapPin,
     testId: "location-templates",
+  },
+  {
+    titleKey: "nav.variablesTemplates",
+    url: "/variables-templates",
+    icon: Layers,
+    testId: "variables-templates",
   },
   {
     titleKey: "nav.reportTemplates",

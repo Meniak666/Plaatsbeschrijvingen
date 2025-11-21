@@ -305,40 +305,47 @@ export default function Projects() {
                   <FormField
                     control={form.control}
                     name="customFields"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Variables</FormLabel>
-                        <FormControl>
-                          <div className="space-y-2 border rounded-md p-4 bg-muted/30">
-                            {field.value && Object.keys(field.value).length > 0 ? (
-                              Object.keys(field.value).map((key) => (
-                                <div key={key} className="flex gap-2 items-center">
-                                  <label className="w-32 text-sm font-medium truncate">{key}</label>
-                                  <Input
-                                    type="text"
-                                    value={field.value[key] || ""}
-                                    onChange={(e) => {
-                                      const newFields = { ...field.value };
-                                      newFields[key] = e.target.value;
-                                      field.onChange(newFields);
-                                    }}
-                                    placeholder="Enter value"
-                                    className="flex-1"
-                                    data-testid={`input-variable-${key}`}
-                                  />
-                                </div>
-                              ))
-                            ) : (
-                              <p className="text-xs text-muted-foreground">No fields yet. Select a template or add fields manually.</p>
-                            )}
-                          </div>
-                        </FormControl>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Define custom variables to be used in PDF report templates.
-                        </p>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+                    render={({ field }) => {
+                      const fieldsObj = field.value && typeof field.value === 'object' && !Array.isArray(field.value) 
+                        ? (field.value as Record<string, any>) 
+                        : {};
+                      const fieldKeys = Object.keys(fieldsObj);
+                      
+                      return (
+                        <FormItem>
+                          <FormLabel>Variables</FormLabel>
+                          <FormControl>
+                            <div className="space-y-2 border rounded-md p-4 bg-muted/30">
+                              {fieldKeys.length > 0 ? (
+                                fieldKeys.map((key) => (
+                                  <div key={key} className="flex gap-2 items-center">
+                                    <label className="w-32 text-sm font-medium truncate">{key}</label>
+                                    <Input
+                                      type="text"
+                                      value={fieldsObj[key] || ""}
+                                      onChange={(e) => {
+                                        const newFields = { ...fieldsObj };
+                                        newFields[key] = e.target.value;
+                                        field.onChange(newFields);
+                                      }}
+                                      placeholder="Enter value"
+                                      className="flex-1"
+                                      data-testid={`input-variable-${key}`}
+                                    />
+                                  </div>
+                                ))
+                              ) : (
+                                <p className="text-xs text-muted-foreground">No fields yet. Select a template or add fields manually.</p>
+                              )}
+                            </div>
+                          </FormControl>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Define custom variables to be used in PDF report templates.
+                          </p>
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
                   />
 
                   <DialogFooter>

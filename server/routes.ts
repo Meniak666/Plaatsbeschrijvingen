@@ -871,7 +871,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalPages
       });
     } catch (error) {
-      console.error("[ERROR] Failed to fetch projects:", error);
       res.status(500).json({ error: "Failed to fetch projects" });
     }
   });
@@ -989,7 +988,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }
-      console.error("[ERROR] Failed to create project:", error);
       res.status(500).json({ error: "Failed to create project" });
     }
   });
@@ -1325,7 +1323,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       res.json(templatesWithChecks);
     } catch (error) {
-      console.error("[ERROR] Failed to fetch templates:", error);
       res.status(500).json({ error: "Failed to fetch templates" });
     }
   });

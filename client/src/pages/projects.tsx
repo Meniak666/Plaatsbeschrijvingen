@@ -51,6 +51,7 @@ type Project = {
   id: string;
   name: string;
   assignedExpertId: string | null;
+  customFieldTemplateId: string | null;
   customFields: Record<string, any> | null;
   createdAt: Date;
   assignedExpert?: User;
@@ -71,6 +72,10 @@ export default function Projects() {
 
   const { data: users } = useQuery<User[]>({
     queryKey: ["/api/users"],
+  });
+
+  const { data: customFieldTemplates } = useQuery<CustomFieldTemplate[]>({
+    queryKey: ["/api/custom-field-templates"],
   });
 
   const form = useForm<InsertProject>({
@@ -150,6 +155,7 @@ export default function Projects() {
     form.reset({
       name: project.name,
       assignedExpertId: project.assignedExpertId || undefined,
+      customFieldTemplateId: project.customFieldTemplateId || undefined,
       customFields: project.customFields || {},
     });
     setOpen(true);
@@ -160,9 +166,22 @@ export default function Projects() {
     form.reset({
       name: "",
       assignedExpertId: undefined,
+      customFieldTemplateId: undefined,
       customFields: {},
     });
     setOpen(true);
+  };
+
+  const handleTemplateChange = (templateId: string) => {
+    const selected = customFieldTemplates?.find(t => t.id === templateId);
+    if (selected && Array.isArray(selected.fieldNames)) {
+      const newFields: Record<string, string> = {};
+      selected.fieldNames.forEach((fieldName: string) => {
+        newFields[fieldName] = "";
+      });
+      form.setValue("customFieldTemplateId", templateId);
+      form.setValue("customFields", newFields);
+    }
   };
 
   return (
@@ -237,6 +256,46 @@ export default function Projects() {
                         </Select>
                         <p className="text-sm text-muted-foreground mt-1">
                           Assign an expert whose signature will be used in PDF reports {'{{expert.signature}}'}
+                        </p>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="customFieldTemplateId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Variables Template</FormLabel>
+                        <Select 
+                          onValueChange={(value) => {
+                            if (value === "none") {
+                              field.onChange(undefined);
+                            } else {
+                              handleTemplateChange(value);
+                            }
+                          }}
+                          value={field.value || "none"}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-project-template">
+                              <SelectValue placeholder="Select a template (optional)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none" data-testid="option-template-none">
+                              None
+                            </SelectItem>
+                            {customFieldTemplates?.map((template) => (
+                              <SelectItem key={template.id} value={template.id} data-testid={`option-template-${template.id}`}>
+                                {template.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Select a variables template to automatically populate field names
                         </p>
                         <FormMessage />
                       </FormItem>

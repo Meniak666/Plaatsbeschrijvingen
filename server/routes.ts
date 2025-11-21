@@ -780,17 +780,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Project not found" });
       }
       
-      // Include client relationship with template info
-      const clients = await storage.getClients();
-      const templates = await storage.getTemplates();
-      
-      const client = project.clientId ? clients.find(c => c.id === project.clientId) : undefined;
-      const template = client?.templateId ? templates.find(t => t.id === client.templateId) : undefined;
+      // Fetch assigned expert if present
+      const users = await storage.getUsers();
+      const assignedExpert = project.assignedExpertId ? users.find(u => u.id === project.assignedExpertId) : undefined;
       
       res.json({
         ...project,
-        client,
-        template,
+        assignedExpert,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch project" });
@@ -801,61 +797,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const data = insertProjectSchema.parse(req.body);
       
-      // Verify client exists
-      const client = await storage.getClient(data.clientId);
-      if (!client) {
-        return res.status(400).json({ error: "Invalid client ID" });
-      }
-      
-      // Automatically geocode address if provided and coordinates are missing
-      if (data.address && (!data.latitude || !data.longitude)) {
-        const coords = await geocodeAddress(data.address);
-        if (coords) {
-          data.latitude = coords.latitude;
-          data.longitude = coords.longitude;
-        }
-      }
-      
       const project = await storage.createProject(data);
-      
-      // Generate scheduled surveys if scheduling is configured and client has a template
-      if (
-        data.scheduleType && 
-        data.scheduleType !== "none" && 
-        data.startDate && 
-        data.endDate && 
-        client.templateId
-      ) {
-        const scheduledDates = generateScheduledDates(
-          new Date(data.startDate),
-          new Date(data.endDate),
-          data.scheduleType,
-          data.scheduleCount
-        );
-        
-        // Create scheduled surveys for each date
-        for (const scheduledDate of scheduledDates) {
-          await storage.createScheduledSurvey({
-            templateId: client.templateId,
-            clientId: data.clientId,
-            projectId: project.id,
-            scheduledDate,
-            status: "pending",
-          });
-        }
-      }
-      
-      // Generate VGP scheduled survey if enabled
-      if (data.vgpEnabled && data.vgpDate && client.templateId) {
-        await storage.createScheduledSurvey({
-          templateId: client.templateId,
-          clientId: data.clientId,
-          projectId: project.id,
-          scheduledDate: new Date(data.vgpDate),
-          status: "pending",
-        });
-      }
-      
       res.status(201).json(project);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -868,12 +810,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/projects/:id", async (req, res) => {
     try {
       const data = insertProjectSchema.partial().parse(req.body);
-      
-      // Get existing project to compare schedule settings
-      const existingProject = await storage.getProject(req.params.id);
-      if (!existingProject) {
-        return res.status(404).json({ error: "Project not found" });
-      }
       
       const project = await storage.updateProject(req.params.id, data);
       if (!project) {

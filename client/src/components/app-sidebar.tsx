@@ -40,12 +40,6 @@ const menuItems = [
     testId: "dashboard",
   },
   {
-    titleKey: "nav.clients",
-    url: "/clients",
-    icon: Building2,
-    testId: "clients",
-  },
-  {
     titleKey: "nav.projects",
     url: "/projects",
     icon: FolderKanban,

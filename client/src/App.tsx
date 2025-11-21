@@ -14,8 +14,6 @@ import Dashboard from "@/pages/dashboard";
 import Clients from "@/pages/clients";
 import Projects from "@/pages/projects";
 import Contacts from "@/pages/contacts";
-import Reports from "@/pages/reports";
-import SurveyReportPreview from "@/pages/survey-report-preview";
 import Schedule from "@/pages/schedule";
 import UserAgenda from "@/pages/user-agenda";
 import EmailTemplates from "@/pages/email-templates";
@@ -45,8 +43,6 @@ function Router() {
       <Route path="/clients" component={Clients} />
       <Route path="/projects" component={Projects} />
       <Route path="/contacts" component={Contacts} />
-      <Route path="/surveys" component={Reports} />
-      <Route path="/surveys/:surveyId/report/:templateId" component={SurveyReportPreview} />
       <Route path="/schedule/user/:userId" component={UserAgenda} />
       <Route path="/schedule" component={Schedule} />
       <Route path="/survey-templates" component={SurveyTemplatesPage} />

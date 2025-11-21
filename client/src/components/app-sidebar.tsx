@@ -47,12 +47,6 @@ const menuItems = [
     testId: "projects",
   },
   {
-    titleKey: "nav.surveys",
-    url: "/surveys",
-    icon: FileText,
-    testId: "surveys",
-  },
-  {
     titleKey: "nav.locationSurveys",
     url: "/location-surveys",
     icon: MapPin,

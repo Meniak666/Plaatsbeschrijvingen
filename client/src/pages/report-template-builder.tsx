@@ -865,6 +865,7 @@ export default function ReportTemplateBuilder() {
             </div>
             <Separator className="mb-6" />
             <BlockEditorWrapper
+              key={selectedBlock}
               block={selectedBlockObj}
               onUpdate={handleUpdateBlock}
               isPending={updateBlockMutation.isPending}

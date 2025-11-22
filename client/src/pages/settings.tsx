@@ -428,97 +428,54 @@ export default function Settings() {
           </CardContent>
         </Card>
 
-        <Dialog open={addUserOpen} onOpenChange={(open) => {
-          if (!open) handleCloseDialog();
-          else setAddUserOpen(true);
-        }}>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-2">
-              <div className="space-y-1.5">
-                <CardTitle>{t('settings.users.title')}</CardTitle>
-                <CardDescription>{t('settings.users.description')}</CardDescription>
-              </div>
+        <Card data-testid="card-users">
+          <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-2">
+            <div className="space-y-1.5">
+              <CardTitle>{t('settings.users.title')}</CardTitle>
+              <CardDescription>{t('settings.users.description')}</CardDescription>
+            </div>
+            <Dialog open={addUserOpen} onOpenChange={(open) => {
+              if (!open) handleCloseDialog();
+              else setAddUserOpen(true);
+            }}>
               <DialogTrigger asChild>
                 <Button data-testid="button-add-user">
                   <UserPlus className="h-4 w-4 mr-2" />
                   {t('settings.users.addUser')}
                 </Button>
               </DialogTrigger>
-            </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="text-center py-8 text-muted-foreground">{t('settings.users.loading')}</div>
-            ) : !users || users.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                {t('settings.users.empty')}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {users.map((user) => (
-                  <div
-                    key={user.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover-elevate"
-                    data-testid={`user-card-${user.id}`}
-                  >
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3">
-                        <div>
-                          <h3 className="font-medium" data-testid={`text-user-name-${user.id}`}>{user.name}</h3>
-                          <p className="text-sm text-muted-foreground" data-testid={`text-user-email-${user.id}`}>{user.email}</p>
-                        </div>
-                        {user.invitationStatus === "pending" && (
-                          <span className="text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 px-2 py-1 rounded">
-                            {t('settings.users.invitationPending')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap gap-1 mt-2">
-                        {user.canManageClients && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageClients')}</span>}
-                        {user.canManageContacts && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageContacts')}</span>}
-                        {user.canManageTemplates && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageTemplates')}</span>}
-                        {user.canConductSurveys && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.conductSurveys')}</span>}
-                        {user.canManageDocuments && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageDocuments')}</span>}
-                        {user.canViewReports && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.viewReports')}</span>}
-                        {user.canScheduleSurveys && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.scheduleSurveys')}</span>}
-                        {user.canManageUsers && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageUsers')}</span>}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {user.invitationStatus === "pending" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => sendInviteMutation.mutate(user.id)}
-                          disabled={sendInviteMutation.isPending}
-                          data-testid={`button-send-invite-${user.id}`}
-                        >
-                          <Mail className="h-4 w-4 mr-2" />
-                          {t('settings.users.sendInvite')}
-                        </Button>
+              <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
+                <DialogHeader>
+                  <DialogTitle>{editingUser ? t('settings.users.editUser') : t('settings.users.addNewUser')}</DialogTitle>
+                  <DialogDescription>
+                    {editingUser ? t('settings.users.editUserDescription') : t('settings.users.addUserDescription')}
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col overflow-hidden flex-1">
+                  <div className="overflow-y-auto flex-1 space-y-6 pr-2 -mr-2">
+                    <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="email">{t('common.email')}</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="user@example.com"
+                        data-testid="input-email"
+                        disabled={!!editingUser}
+                        {...form.register("email")}
+                      />
+                      {form.formState.errors.email && (
+                        <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>
                       )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleEditUser(user)}
-                        data-testid={`button-edit-user-${user.id}`}
-                      >
-                        {t('common.edit')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setDeleteUserId(user.id)}
-                        data-testid={`button-delete-user-${user.id}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                    <div>
+                      <Label htmlFor="name">{t('common.name')}</Label>
+                      <Input
+                        id="name"
+                        placeholder="John Doe"
+                        data-testid="input-name"
+                        {...form.register("name")}
+                      />
 
         <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
           <DialogHeader>

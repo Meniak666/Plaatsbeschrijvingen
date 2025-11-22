@@ -26,11 +26,6 @@ import {
   insertReportTemplateBlockSchema,
   insertReportAssetSchema,
   contacts,
-  insertLocationTemplateSchema,
-  insertLocationTemplateItemSchema,
-  insertLocationSurveySchema,
-  insertLocationSurveyItemSchema,
-  insertLocationSurveyPhotoSchema,
   insertCustomFieldTemplateSchema,
 } from "@shared/schema";
 import { z } from "zod";
@@ -712,10 +707,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { data: projects, total, totalPages } = await storage.getProjects(page, limit);
       const clients = await storage.getClients();
-      const templates = await storage.getTemplates();
       
       const clientMap = new Map(clients.map(c => [c.id, c]));
-      const templateMap = new Map(templates.map(t => [t.id, t]));
       
       const projectsWithRelations = projects.map(project => {
         const client = project.clientId ? clientMap.get(project.clientId) : undefined;

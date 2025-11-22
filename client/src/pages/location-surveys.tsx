@@ -16,13 +16,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
-import type { LocationSurvey, LocationTemplate, InsertLocationSurvey, Project } from "@shared/schema";
+import type { LocationSurvey, InsertLocationSurvey, Project } from "@shared/schema";
 
 const surveyFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
-  templateId: z.string().optional(),
   projectId: z.string().min(1, "Please select a project"),
-  locations: z.array(z.string().min(1, "Location name required")).optional(),
+  locations: z.array(z.string().min(1, "Location name required")).min(1, "Add at least one location"),
 });
 
 export default function LocationSurveysPage() {
@@ -37,10 +36,6 @@ export default function LocationSurveysPage() {
   });
   
   const surveys = surveysResponse?.data || [];
-
-  const { data: templates = [] } = useQuery<LocationTemplate[]>({
-    queryKey: ["/api/location-templates"],
-  });
 
   const { data: projectsResponse } = useQuery<{ data: Project[], total: number }>({
     queryKey: ["/api/projects"],
@@ -73,18 +68,13 @@ export default function LocationSurveysPage() {
 
   const createForm = useForm<z.infer<typeof surveyFormSchema>>({
     resolver: zodResolver(surveyFormSchema),
-    defaultValues: { name: "", templateId: "", projectId: "", locations: [] },
+    defaultValues: { name: "", projectId: "", locations: [] },
   });
 
   const selectedProjectId = createForm.watch("projectId");
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
 
   const onCreateSurvey = (data: z.infer<typeof surveyFormSchema>) => {
-    // Must have either a template or locations
-    if (!data.templateId && (!data.locations || data.locations.length === 0)) {
-      toast({ title: "Error", description: "Select a template or add at least one location", variant: "destructive" });
-      return;
-    }
     // conductedBy will be filled by the backend from authenticated user
     // clientId will be auto-populated from the selected project
     const surveyData = {
@@ -113,20 +103,7 @@ export default function LocationSurveysPage() {
         </Button>
       </div>
 
-      {templates.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16">
-            <FolderOpen className="h-16 w-16 text-muted-foreground mb-4" />
-            <p className="text-lg font-semibold mb-2" data-testid="text-no-templates">No location templates</p>
-            <p className="text-muted-foreground mb-4" data-testid="text-no-templates-description">
-              Create a location template first before creating surveys
-            </p>
-            <Button onClick={() => setLocation("/location-templates")} data-testid="button-go-to-templates">
-              Go to Templates
-            </Button>
-          </CardContent>
-        </Card>
-      ) : surveys.length === 0 ? (
+      {surveys.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16">
             <FolderOpen className="h-16 w-16 text-muted-foreground mb-4" />
@@ -181,9 +158,9 @@ export default function LocationSurveysPage() {
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle data-testid="text-create-survey-title">Create Location Survey</DialogTitle>
+            <DialogTitle data-testid="text-create-survey-title">Create Survey</DialogTitle>
             <DialogDescription data-testid="text-create-survey-description">
-              Create a new survey from a template or add locations manually.
+              Create a new survey and add locations to inspect.
             </DialogDescription>
           </DialogHeader>
           <Form {...createForm}>
@@ -257,30 +234,6 @@ export default function LocationSurveysPage() {
                         </Command>
                       </PopoverContent>
                     </Popover>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={createForm.control}
-                name="templateId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Template (Optional)</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-template">
-                          <SelectValue placeholder="Select a template or add locations below" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {templates.map((template) => (
-                          <SelectItem key={template.id} value={template.id} data-testid={`option-template-${template.id}`}>
-                            {template.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}

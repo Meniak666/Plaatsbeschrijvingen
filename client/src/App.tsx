@@ -19,7 +19,6 @@ import Documents from "@/pages/documents";
 import Settings from "@/pages/settings";
 import ReportTemplates from "@/pages/report-templates";
 import ReportTemplateBuilder from "@/pages/report-template-builder";
-import LocationTemplatesPage from "@/pages/location-templates";
 import VariablesTemplatesPage from "@/pages/variables-templates";
 import LocationSurveysPage from "@/pages/location-surveys";
 import ConductLocationSurveyPage from "@/pages/conduct-location-survey";
@@ -40,7 +39,6 @@ function Router() {
       <Route path="/clients" component={Clients} />
       <Route path="/projects" component={Projects} />
       <Route path="/contacts" component={Contacts} />
-      <Route path="/location-templates" component={LocationTemplatesPage} />
       <Route path="/variables-templates" component={VariablesTemplatesPage} />
       <Route path="/location-surveys/:id" component={ConductLocationSurveyPage} />
       <Route path="/location-surveys" component={LocationSurveysPage} />

@@ -61,7 +61,7 @@ export default function ConductLocationSurveyPage() {
       setEditedTitle(selectedItem.title);
       setEditingTitle(false);
     }
-  }, [selectedItem]);
+  }, [selectedItemId]);
 
   // Window-level drag-and-drop handlers for bulk photo uploads anywhere
   useEffect(() => {

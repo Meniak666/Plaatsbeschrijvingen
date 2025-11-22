@@ -56,12 +56,6 @@ const menuItems = [
 
 const templateItems = [
   {
-    titleKey: "nav.locationTemplates",
-    url: "/location-templates",
-    icon: MapPin,
-    testId: "location-templates",
-  },
-  {
     title: "Variables Template",
     url: "/variables-templates",
     icon: Layers,

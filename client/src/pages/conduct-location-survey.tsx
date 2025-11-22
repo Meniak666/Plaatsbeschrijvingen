@@ -26,6 +26,7 @@ export default function ConductLocationSurveyPage() {
   const [editedTitle, setEditedTitle] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [newLocationTitle, setNewLocationTitle] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const globalPhotoInputRef = useRef<HTMLInputElement>(null);
 
@@ -178,6 +179,31 @@ export default function ConductLocationSurveyPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/location-surveys", id] });
       toast({ title: "Global photo removed" });
+    },
+  });
+
+  const createLocationItemMutation = useMutation({
+    mutationFn: async (title: string) => {
+      const order = survey?.items.length || 0;
+      return await apiRequest("POST", "/api/location-survey-items", {
+        surveyId: id,
+        title,
+        description: null,
+        order,
+      });
+    },
+    onSuccess: (newItem) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/location-surveys", id] });
+      toast({ title: "Location added successfully" });
+      setNewLocationTitle("");
+      setSelectedItemId(newItem.id);
+    },
+    onError: () => {
+      toast({ 
+        title: "Error", 
+        description: "Failed to add location",
+        variant: "destructive" 
+      });
     },
   });
 
@@ -383,6 +409,33 @@ export default function ConductLocationSurveyPage() {
               </Card>
             );
           })}
+          <div className="flex gap-2">
+            <Input
+              placeholder="Add new location"
+              value={newLocationTitle}
+              onChange={(e) => setNewLocationTitle(e.target.value)}
+              onKeyPress={(e) => {
+                if (e.key === "Enter" && newLocationTitle.trim()) {
+                  e.preventDefault();
+                  createLocationItemMutation.mutate(newLocationTitle.trim());
+                }
+              }}
+              disabled={createLocationItemMutation.isPending}
+              data-testid="input-add-location"
+            />
+            <Button
+              size="sm"
+              onClick={() => {
+                if (newLocationTitle.trim()) {
+                  createLocationItemMutation.mutate(newLocationTitle.trim());
+                }
+              }}
+              disabled={createLocationItemMutation.isPending || !newLocationTitle.trim()}
+              data-testid="button-add-location"
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 

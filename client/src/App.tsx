@@ -14,14 +14,11 @@ import Dashboard from "@/pages/dashboard";
 import Clients from "@/pages/clients";
 import Projects from "@/pages/projects";
 import Contacts from "@/pages/contacts";
-import Schedule from "@/pages/schedule";
-import UserAgenda from "@/pages/user-agenda";
 import EmailTemplates from "@/pages/email-templates";
 import Documents from "@/pages/documents";
 import Settings from "@/pages/settings";
 import ReportTemplates from "@/pages/report-templates";
 import ReportTemplateBuilder from "@/pages/report-template-builder";
-import SurveyTemplatesPage from "@/pages/survey-templates";
 import LocationTemplatesPage from "@/pages/location-templates";
 import VariablesTemplatesPage from "@/pages/variables-templates";
 import LocationSurveysPage from "@/pages/location-surveys";
@@ -43,9 +40,6 @@ function Router() {
       <Route path="/clients" component={Clients} />
       <Route path="/projects" component={Projects} />
       <Route path="/contacts" component={Contacts} />
-      <Route path="/schedule/user/:userId" component={UserAgenda} />
-      <Route path="/schedule" component={Schedule} />
-      <Route path="/survey-templates" component={SurveyTemplatesPage} />
       <Route path="/location-templates" component={LocationTemplatesPage} />
       <Route path="/variables-templates" component={VariablesTemplatesPage} />
       <Route path="/location-surveys/:id" component={ConductLocationSurveyPage} />

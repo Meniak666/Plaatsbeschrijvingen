@@ -33,11 +33,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertClientSchema, type Client, type InsertClient, type SurveyTemplate, type ScoringConfig } from "@shared/schema";
+import { insertClientSchema, type Client, type InsertClient } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ScoringConfigEditor } from "@/components/scoring-config-editor";
 import { Separator } from "@/components/ui/separator";
 import {
   AlertDialog,
@@ -55,15 +54,10 @@ export default function Clients() {
   const [open, setOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [deleteClient, setDeleteClient] = useState<Client | null>(null);
-  const [scoringConfig, setScoringConfig] = useState<ScoringConfig | null>(null);
   const { toast } = useToast();
 
   const { data: clients, isLoading } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
-  });
-
-  const { data: templates } = useQuery<SurveyTemplate[]>({
-    queryKey: ["/api/templates"],
   });
 
   const form = useForm<InsertClient>({
@@ -75,7 +69,6 @@ export default function Clients() {
       email: "",
       phone: "",
       notes: "",
-      templateId: undefined,
     },
   });
 
@@ -114,20 +107,15 @@ export default function Clients() {
   });
 
   const onSubmit = (data: InsertClient) => {
-    const clientData = {
-      ...data,
-      scoringConfig,
-    };
     if (editingClient) {
-      updateMutation.mutate({ id: editingClient.id, data: clientData });
+      updateMutation.mutate({ id: editingClient.id, data });
     } else {
-      createMutation.mutate(clientData);
+      createMutation.mutate(data);
     }
   };
 
   const handleEdit = (client: Client) => {
     setEditingClient(client);
-    setScoringConfig(client.scoringConfig as ScoringConfig | null);
     form.reset({
       name: client.name,
       number: client.number || "",
@@ -135,14 +123,12 @@ export default function Clients() {
       email: client.email || "",
       phone: client.phone || "",
       notes: client.notes || "",
-      templateId: client.templateId || undefined,
     });
     setOpen(true);
   };
 
   const handleNew = () => {
     setEditingClient(null);
-    setScoringConfig(null);
     form.reset();
     setOpen(true);
   };
@@ -209,33 +195,6 @@ export default function Clients() {
                             data-testid="input-client-number"
                           />
                         </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="templateId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Survey Template (Optional)</FormLabel>
-                        <Select
-                          onValueChange={(value) => field.onChange(value || undefined)}
-                          value={field.value || undefined}
-                        >
-                          <FormControl>
-                            <SelectTrigger data-testid="select-client-template">
-                              <SelectValue placeholder="Select a template (optional)" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {templates?.map((template) => (
-                              <SelectItem key={template.id} value={template.id}>
-                                {template.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}

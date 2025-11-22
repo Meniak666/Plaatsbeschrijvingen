@@ -271,14 +271,7 @@ export default function Clients() {
                       </FormItem>
                     )}
                   />
-                  
-                  <Separator />
-                  
-                  <ScoringConfigEditor
-                    value={scoringConfig}
-                    onChange={setScoringConfig}
-                  />
-                  
+
                   <DialogFooter>
                     <Button
                       type="button"

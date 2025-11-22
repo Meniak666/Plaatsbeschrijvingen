@@ -693,7 +693,18 @@ export default function ConductLocationSurveyPage() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span>Generating PDF...</span>
                 </div>
-                <Progress value={undefined} className="h-2" data-testid="progress-pdf-generation" />
+                <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
+                  <div 
+                    className="h-full bg-primary rounded-full"
+                    style={{
+                      width: '100%',
+                      background: 'linear-gradient(90deg, hsl(var(--primary)), hsl(var(--primary) / 0.3), hsl(var(--primary)))',
+                      backgroundSize: '200% 100%',
+                      animation: 'shimmer 2s infinite',
+                    }}
+                    data-testid="progress-pdf-generation"
+                  />
+                </div>
               </div>
             )}
           </div>

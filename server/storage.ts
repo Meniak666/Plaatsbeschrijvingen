@@ -465,7 +465,7 @@ export class DatabaseStorage implements IStorage {
 
   // Users
   async getUsers(): Promise<User[]> {
-    return await db.select().from(users).orderBy(desc(users.createdAt));
+    return await db.select().from(users).orderBy(desc(users.invitedAt));
   }
 
   async getUser(id: string): Promise<User | undefined> {

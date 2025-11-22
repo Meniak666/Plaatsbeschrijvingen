@@ -7,9 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, X, GripVertical, Save, Check, Edit2, Plus } from "lucide-react";
-import type { LocationSurvey, LocationSurveyItem, LocationSurveyPhoto } from "@shared/schema";
+import { Upload, X, GripVertical, Save, Check, Edit2, Plus, Download } from "lucide-react";
+import type { LocationSurvey, LocationSurveyItem, LocationSurveyPhoto, ReportTemplate } from "@shared/schema";
 
 type SurveyWithItems = LocationSurvey & {
   items: (LocationSurveyItem & {
@@ -27,12 +29,18 @@ export default function ConductLocationSurveyPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [newLocationTitle, setNewLocationTitle] = useState("");
+  const [downloadDialogOpen, setDownloadDialogOpen] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const globalPhotoInputRef = useRef<HTMLInputElement>(null);
 
   const { data: survey, isLoading } = useQuery<SurveyWithItems>({
     queryKey: ["/api/location-surveys", id],
     enabled: !!id,
+  });
+
+  const { data: reportTemplates = [] } = useQuery<ReportTemplate[]>({
+    queryKey: ["/api/report-templates"],
   });
 
   // Auto-select first location on load
@@ -182,6 +190,44 @@ export default function ConductLocationSurveyPage() {
     },
   });
 
+  const downloadReportMutation = useMutation({
+    mutationFn: async (templateId: string) => {
+      const response = await fetch(`/api/location-surveys/${id}/download-report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ templateId }),
+      });
+      
+      if (!response.ok) {
+        throw new Error("Failed to generate PDF");
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      const timestamp = new Date().toISOString().split("T")[0];
+      link.download = `${survey?.name}_Report_${timestamp}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    },
+    onSuccess: () => {
+      toast({ title: "PDF downloaded successfully" });
+      setDownloadDialogOpen(false);
+      setSelectedTemplateId("");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to download PDF report",
+        variant: "destructive",
+      });
+    },
+  });
+
   const createLocationItemMutation = useMutation({
     mutationFn: async (title: string) => {
       const order = survey?.items.length || 0;
@@ -306,11 +352,22 @@ export default function ConductLocationSurveyPage() {
   return (
     <div className="flex h-screen">
       <div className="w-80 border-r overflow-auto">
-        <div className="p-6 border-b sticky top-0 bg-background z-10">
-          <h2 className="text-lg font-semibold mb-1" data-testid="text-survey-name">{survey.name}</h2>
-          <p className="text-sm text-muted-foreground" data-testid="text-locations-count">
-            {survey.items.length} locations
-          </p>
+        <div className="p-6 border-b sticky top-0 bg-background z-10 space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold mb-1" data-testid="text-survey-name">{survey.name}</h2>
+            <p className="text-sm text-muted-foreground" data-testid="text-locations-count">
+              {survey.items.length} locations
+            </p>
+          </div>
+          <Button
+            onClick={() => setDownloadDialogOpen(true)}
+            className="w-full"
+            size="sm"
+            data-testid="button-download-report"
+          >
+            <Download className="h-3 w-3 mr-2" />
+            Download PDF Report
+          </Button>
         </div>
 
         {/* Global Photo Section */}
@@ -597,6 +654,58 @@ export default function ConductLocationSurveyPage() {
           </div>
         )}
       </div>
+
+      <Dialog open={downloadDialogOpen} onOpenChange={setDownloadDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle data-testid="text-download-dialog-title">Download PDF Report</DialogTitle>
+            <DialogDescription data-testid="text-download-dialog-description">
+              Select a report template to generate and download your PDF
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium" htmlFor="template-select">
+                Report Template
+              </label>
+              <Select value={selectedTemplateId} onValueChange={setSelectedTemplateId}>
+                <SelectTrigger id="template-select" data-testid="select-report-template">
+                  <SelectValue placeholder="Select a template..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {reportTemplates.length === 0 ? (
+                    <div className="p-2 text-sm text-muted-foreground text-center">
+                      No templates available. Create one first.
+                    </div>
+                  ) : (
+                    reportTemplates.map((template) => (
+                      <SelectItem key={template.id} value={template.id} data-testid={`option-template-${template.id}`}>
+                        {template.name}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDownloadDialogOpen(false)}
+              data-testid="button-cancel-download"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => selectedTemplateId && downloadReportMutation.mutate(selectedTemplateId)}
+              disabled={!selectedTemplateId || downloadReportMutation.isPending}
+              data-testid="button-download-pdf"
+            >
+              {downloadReportMutation.isPending ? "Generating PDF..." : "Download PDF"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

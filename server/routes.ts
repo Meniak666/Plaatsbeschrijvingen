@@ -1934,6 +1934,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = req.user as any;
       const { locations, ...surveyBody } = req.body;
       
+      console.log("[SURVEY CREATE] Received locations:", locations);
+      console.log("[SURVEY CREATE] Survey body:", { ...surveyBody, conductedBy: user?.id });
+      
       const surveyData = {
         ...surveyBody,
         conductedBy: user?.id,
@@ -1942,10 +1945,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertLocationSurveySchema.parse(surveyData);
       const survey = await storage.createLocationSurvey(validated);
       
+      console.log("[SURVEY CREATE] Created survey:", survey.id, "templateId:", validated.templateId);
+      
       let surveyItems = [];
       
       // If creating from a template, clone the template items
       if (validated.templateId) {
+        console.log("[SURVEY CREATE] Using template:", validated.templateId);
         const templateItems = await storage.getLocationTemplateItems(validated.templateId);
         
         surveyItems = await Promise.all(
@@ -1960,6 +1966,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
       } else if (locations && Array.isArray(locations) && locations.length > 0) {
         // Create survey items from inline locations
+        console.log("[SURVEY CREATE] Creating items from inline locations:", locations);
         surveyItems = await Promise.all(
           locations.map((title: string, index: number) =>
             storage.createLocationSurveyItem({
@@ -1970,10 +1977,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             })
           )
         );
+        console.log("[SURVEY CREATE] Created", surveyItems.length, "items");
+      } else {
+        console.log("[SURVEY CREATE] No template or locations provided");
       }
       
       // Return survey with items
       const surveyWithItems = await storage.getLocationSurveyWithItems(survey.id);
+      console.log("[SURVEY CREATE] Returning survey with items. Items count:", surveyWithItems?.items?.length || 0);
       res.status(201).json(surveyWithItems);
     } catch (error) {
       if (error instanceof z.ZodError) {

@@ -974,33 +974,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Document Templates (for emails, PDFs, client-facing documents)
-  app.get("/api/templates/:id/with-structure", async (req, res) => {
+  app.get("/api/document-templates", async (_req, res) => {
     try {
-      const template = await storage.getTemplate(req.params.id);
+      const templates = await storage.getDocumentTemplates();
+      res.json(templates);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch document templates" });
+    }
+  });
+
+  app.get("/api/document-templates/:id", async (req, res) => {
+    try {
+      const template = await storage.getDocumentTemplate(req.params.id);
       if (!template) {
-        return res.status(404).json({ error: "Template not found" });
+        return res.status(404).json({ error: "Document template not found" });
       }
+      res.json(template);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch document template" });
+    }
+  });
 
-      const subjects = await storage.getTemplateSubjects(template.id);
-      
-      // For each subject, fetch subsections and texts
-      const subjectsWithData = await Promise.all(
-        subjects.map(async (subject) => {
-          const subsections = await storage.getTemplateSubsections(subject.id);
-          
-          const subsectionsWithData = await Promise.all(
-            subsections.map(async (subsection) => {
-              const texts = await storage.getTemplateTexts(subsection.id);
-              return { ...subsection, texts };
-            })
-          );
-          
-          return { ...subject, subsections: subsectionsWithData };
-        })
-      );
-
-      res.json({
-        template,
+  app.post("/api/document-templates", async (req, res) => {
+    try {
+      const data = insertDocumentTemplateSchema.parse(req.body);
+      const template = await storage.createDocumentTemplate(data);
+      res.status(201).json(template);
+    } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: error.errors });
       }

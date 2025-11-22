@@ -367,6 +367,9 @@ export class DatabaseStorage implements IStorage {
     await db.delete(projects).where(eq(projects.id, id));
   }
 
+  // Report Templates
+  async getReportTemplates(): Promise<ReportTemplate[]> {
+    return await db.select().from(reportTemplates).orderBy(desc(reportTemplates.createdAt));
   }
 
   async getReportTemplate(id: string): Promise<ReportTemplate | undefined> {

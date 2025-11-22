@@ -10,7 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, X, GripVertical, Save, Check, Edit2, Plus, Download } from "lucide-react";
+import { Upload, X, GripVertical, Save, Check, Edit2, Plus, Download, Loader2 } from "lucide-react";
 import type { LocationSurvey, LocationSurveyItem, LocationSurveyPhoto, ReportTemplate } from "@shared/schema";
 
 type SurveyWithItems = LocationSurvey & {
@@ -668,7 +668,7 @@ export default function ConductLocationSurveyPage() {
               <label className="text-sm font-medium" htmlFor="template-select">
                 Report Template
               </label>
-              <Select value={selectedTemplateId} onValueChange={setSelectedTemplateId}>
+              <Select value={selectedTemplateId} onValueChange={setSelectedTemplateId} disabled={downloadReportMutation.isPending}>
                 <SelectTrigger id="template-select" data-testid="select-report-template">
                   <SelectValue placeholder="Select a template..." />
                 </SelectTrigger>
@@ -687,11 +687,21 @@ export default function ConductLocationSurveyPage() {
                 </SelectContent>
               </Select>
             </div>
+            {downloadReportMutation.isPending && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Generating PDF...</span>
+                </div>
+                <Progress value={undefined} className="h-2" data-testid="progress-pdf-generation" />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setDownloadDialogOpen(false)}
+              disabled={downloadReportMutation.isPending}
               data-testid="button-cancel-download"
             >
               Cancel
@@ -701,7 +711,14 @@ export default function ConductLocationSurveyPage() {
               disabled={!selectedTemplateId || downloadReportMutation.isPending}
               data-testid="button-download-pdf"
             >
-              {downloadReportMutation.isPending ? "Generating PDF..." : "Download PDF"}
+              {downloadReportMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                "Download PDF"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -715,7 +715,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return {
           ...project,
           client,
-          template: client?.templateId ? templateMap.get(client.templateId) : undefined,
         };
       });
       
@@ -736,17 +735,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { data: projects } = await storage.getProjects(1, 10000);
       const clients = await storage.getClients();
-      const templates = await storage.getTemplates();
       
       const clientMap = new Map(clients.map(c => [c.id, c]));
-      const templateMap = new Map(templates.map(t => [t.id, t]));
       
       const projectsWithRelations = projects.map(project => {
         const client = project.clientId ? clientMap.get(project.clientId) : undefined;
         return {
           ...project,
           client,
-          template: client?.templateId ? templateMap.get(client.templateId) : undefined,
         };
       });
       

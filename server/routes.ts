@@ -1928,28 +1928,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Location Surveys - Create survey (optionally from template)
+  // Location Surveys - Create survey (optionally from template or with inline locations)
   app.post("/api/location-surveys", requireAuth, async (req, res) => {
     try {
       const user = req.user as any;
+      const { locations, ...surveyBody } = req.body;
+      
       const surveyData = {
-        ...req.body,
-        conductedBy: user?.id, // Use user ID instead of name
+        ...surveyBody,
+        conductedBy: user?.id,
         date: new Date(),
       };
       const validated = insertLocationSurveySchema.parse(surveyData);
       const survey = await storage.createLocationSurvey(validated);
       
+      let surveyItems = [];
+      
       // If creating from a template, clone the template items
       if (validated.templateId) {
         const templateItems = await storage.getLocationTemplateItems(validated.templateId);
         
-        // Create survey items from template items in a transaction
-        await Promise.all(
+        surveyItems = await Promise.all(
           templateItems.map((templateItem, index) =>
             storage.createLocationSurveyItem({
               surveyId: survey.id,
               title: templateItem.title,
+              description: null,
+              order: index,
+            })
+          )
+        );
+      } else if (locations && Array.isArray(locations) && locations.length > 0) {
+        // Create survey items from inline locations
+        surveyItems = await Promise.all(
+          locations.map((title: string, index: number) =>
+            storage.createLocationSurveyItem({
+              surveyId: survey.id,
+              title,
               description: null,
               order: index,
             })

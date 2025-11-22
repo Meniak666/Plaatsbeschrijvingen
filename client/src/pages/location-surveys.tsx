@@ -20,8 +20,9 @@ import type { LocationSurvey, LocationTemplate, InsertLocationSurvey, Project } 
 
 const surveyFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
-  templateId: z.string().min(1, "Please select a template"),
+  templateId: z.string().optional(),
   projectId: z.string().min(1, "Please select a project"),
+  locations: z.array(z.string().min(1, "Location name required")).optional(),
 });
 
 export default function LocationSurveysPage() {
@@ -29,6 +30,7 @@ export default function LocationSurveysPage() {
   const [, setLocation] = useLocation();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [projectPopoverOpen, setProjectPopoverOpen] = useState(false);
+  const [newLocationInput, setNewLocationInput] = useState("");
 
   const { data: surveysResponse, isLoading } = useQuery<{ data: LocationSurvey[], total: number, page: number, totalPages: number }>({
     queryKey: ["/api/location-surveys"],
@@ -71,13 +73,18 @@ export default function LocationSurveysPage() {
 
   const createForm = useForm<z.infer<typeof surveyFormSchema>>({
     resolver: zodResolver(surveyFormSchema),
-    defaultValues: { name: "", templateId: "", projectId: "" },
+    defaultValues: { name: "", templateId: "", projectId: "", locations: [] },
   });
 
   const selectedProjectId = createForm.watch("projectId");
   const selectedProject = projects.find((p) => p.id === selectedProjectId);
 
   const onCreateSurvey = (data: z.infer<typeof surveyFormSchema>) => {
+    // Must have either a template or locations
+    if (!data.templateId && (!data.locations || data.locations.length === 0)) {
+      toast({ title: "Error", description: "Select a template or add at least one location", variant: "destructive" });
+      return;
+    }
     // conductedBy will be filled by the backend from authenticated user
     // clientId will be auto-populated from the selected project
     const surveyData = {
@@ -176,7 +183,7 @@ export default function LocationSurveysPage() {
           <DialogHeader>
             <DialogTitle data-testid="text-create-survey-title">Create Location Survey</DialogTitle>
             <DialogDescription data-testid="text-create-survey-description">
-              Create a new survey from a template. Locations from the template will be added automatically.
+              Create a new survey from a template or add locations manually.
             </DialogDescription>
           </DialogHeader>
           <Form {...createForm}>
@@ -259,11 +266,11 @@ export default function LocationSurveysPage() {
                 name="templateId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Template</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormLabel>Template (Optional)</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value || ""}>
                       <FormControl>
                         <SelectTrigger data-testid="select-template">
-                          <SelectValue placeholder="Select a template" />
+                          <SelectValue placeholder="Select a template or add locations below" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -274,6 +281,71 @@ export default function LocationSurveysPage() {
                         ))}
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={createForm.control}
+                name="locations"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Locations</FormLabel>
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        <Input 
+                          placeholder="Add location (e.g., Main Entrance)"
+                          value={newLocationInput}
+                          onChange={(e) => setNewLocationInput(e.target.value)}
+                          onKeyPress={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (newLocationInput.trim()) {
+                                const current = field.value || [];
+                                field.onChange([...current, newLocationInput.trim()]);
+                                setNewLocationInput("");
+                              }
+                            }
+                          }}
+                          data-testid="input-location-name"
+                        />
+                        <Button 
+                          type="button" 
+                          size="sm"
+                          onClick={() => {
+                            if (newLocationInput.trim()) {
+                              const current = field.value || [];
+                              field.onChange([...current, newLocationInput.trim()]);
+                              setNewLocationInput("");
+                            }
+                          }}
+                          data-testid="button-add-location"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      {field.value && field.value.length > 0 && (
+                        <div className="space-y-1">
+                          {field.value.map((location, idx) => (
+                            <div key={idx} className="flex items-center justify-between bg-muted p-2 rounded text-sm" data-testid={`item-location-${idx}`}>
+                              <span>{location}</span>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  const current = field.value || [];
+                                  field.onChange(current.filter((_, i) => i !== idx));
+                                }}
+                                data-testid={`button-remove-location-${idx}`}
+                              >
+                                <X className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}

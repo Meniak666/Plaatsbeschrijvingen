@@ -1949,8 +1949,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let surveyItems = [];
       
-      // If creating from a template, clone the template items
-      if (validated.templateId) {
+      // Prioritize inline locations if provided, otherwise use template
+      if (locations && Array.isArray(locations) && locations.length > 0) {
+        // Create survey items from inline locations
+        console.log("[SURVEY CREATE] Creating items from inline locations:", locations);
+        surveyItems = await Promise.all(
+          locations.map((title: string, index: number) =>
+            storage.createLocationSurveyItem({
+              surveyId: survey.id,
+              title,
+              description: null,
+              order: index,
+            })
+          )
+        );
+        console.log("[SURVEY CREATE] Created", surveyItems.length, "items from locations");
+      } else if (validated.templateId) {
+        // If no inline locations, use template
         console.log("[SURVEY CREATE] Using template:", validated.templateId);
         const templateItems = await storage.getLocationTemplateItems(validated.templateId);
         
@@ -1964,20 +1979,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             })
           )
         );
-      } else if (locations && Array.isArray(locations) && locations.length > 0) {
-        // Create survey items from inline locations
-        console.log("[SURVEY CREATE] Creating items from inline locations:", locations);
-        surveyItems = await Promise.all(
-          locations.map((title: string, index: number) =>
-            storage.createLocationSurveyItem({
-              surveyId: survey.id,
-              title,
-              description: null,
-              order: index,
-            })
-          )
-        );
-        console.log("[SURVEY CREATE] Created", surveyItems.length, "items");
+        console.log("[SURVEY CREATE] Created", surveyItems.length, "items from template");
       } else {
         console.log("[SURVEY CREATE] No template or locations provided");
       }

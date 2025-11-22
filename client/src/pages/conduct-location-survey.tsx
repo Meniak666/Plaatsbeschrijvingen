@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, X, GripVertical, Save, Check, Edit2 } from "lucide-react";
+import { Upload, X, GripVertical, Save, Check, Edit2, Plus } from "lucide-react";
 import type { LocationSurvey, LocationSurveyItem, LocationSurveyPhoto } from "@shared/schema";
 
 type SurveyWithItems = LocationSurvey & {

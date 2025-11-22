@@ -173,62 +173,30 @@ export default function Settings() {
     },
   });
 
-  const [, setLocation] = useLocation();
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest('POST', '/api/auth/logout');
+  const sendInviteMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      await apiRequest("POST", `/api/users/${userId}/send-invitation`);
     },
     onSuccess: () => {
-      // Clear all cached data
-      queryClient.clear();
-      toast({
-        title: "Logged out",
-        description: "You have been successfully logged out",
-      });
-      // Redirect to login
-      setLocation("/login");
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to logout. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const sendInviteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const response = await apiRequest("POST", `/api/users/${id}/send-invite`);
-      return response.json();
-    },
-    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
       toast({
         title: t('settings.users.inviteSentTitle'),
-        description: data.message || t('settings.users.inviteSentDescription'),
+        description: t('settings.users.inviteSentDescription'),
       });
     },
     onError: (error: any) => {
-      // Try to extract detailed error information from the error message
-      let errorDetails = t('settings.users.inviteError');
+      let errorDetails = t('settings.users.inviteSendError');
       let errorSuggestion = '';
       
       try {
-        // The error message format is "STATUS: {json body}"
-        // Extract the JSON part after the status code
-        const errorMessage = error.message || '';
-        const jsonMatch = errorMessage.match(/\d+:\s*(\{.*\})/);
-        
-        if (jsonMatch && jsonMatch[1]) {
-          const errorData = JSON.parse(jsonMatch[1]);
-          errorDetails = errorData.details || errorData.error || errorDetails;
+        const errorData = JSON.parse(error.message);
+        if (errorData && errorData.message) {
+          errorDetails = errorData.message;
+        }
+        if (errorData && errorData.suggestion) {
           errorSuggestion = errorData.suggestion || '';
-        } else {
-          // If we can't parse JSON, use the full error message
-          errorDetails = errorMessage || errorDetails;
         }
       } catch (parseError) {
-        // If parsing fails, use the error message directly
         errorDetails = error.message || errorDetails;
       }
       
@@ -237,6 +205,23 @@ export default function Settings() {
         description: errorSuggestion 
           ? `${errorDetails}\n\n${errorSuggestion}`
           : errorDetails,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/auth/logout");
+    },
+    onSuccess: () => {
+      queryClient.clear();
+      window.location.href = "/login";
+    },
+    onError: () => {
+      toast({
+        title: t('common.error'),
+        description: t('settings.account.logoutError'),
         variant: "destructive",
       });
     },
@@ -264,7 +249,6 @@ export default function Settings() {
       setSignatureFile(null);
       setSignaturePreview(null);
       
-      // Update editingUser state with the new signature URL so it displays immediately
       if (editingUser && data.signatureUrl) {
         setEditingUser({
           ...editingUser,
@@ -454,187 +438,230 @@ export default function Settings() {
                 <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col overflow-hidden flex-1">
                   <div className="overflow-y-auto flex-1 space-y-6 pr-2 -mr-2">
                     <div className="space-y-4">
-                    <div>
-                      <Label htmlFor="email">{t('common.email')}</Label>
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder="user@example.com"
-                        data-testid="input-email"
-                        disabled={!!editingUser}
-                        {...form.register("email")}
-                      />
-                      {form.formState.errors.email && (
-                        <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>
+                      <div>
+                        <Label htmlFor="email">{t('common.email')}</Label>
+                        <Input
+                          id="email"
+                          type="email"
+                          placeholder="user@example.com"
+                          data-testid="input-email"
+                          disabled={!!editingUser}
+                          {...form.register("email")}
+                        />
+                        {form.formState.errors.email && (
+                          <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>
+                        )}
+                      </div>
+                      <div>
+                        <Label htmlFor="name">{t('common.name')}</Label>
+                        <Input
+                          id="name"
+                          placeholder="John Doe"
+                          data-testid="input-name"
+                          {...form.register("name")}
+                        />
+                        {form.formState.errors.name && (
+                          <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>
+                        )}
+                      </div>
+                      <div>
+                        <Label htmlFor="address">Address</Label>
+                        <Input
+                          id="address"
+                          placeholder="123 Main St, City, Country"
+                          data-testid="input-address"
+                          {...form.register("address")}
+                        />
+                        {form.formState.errors.address && (
+                          <p className="text-sm text-destructive mt-1">{form.formState.errors.address.message}</p>
+                        )}
+                      </div>
+
+                      {editingUser && (
+                        <div className="space-y-3 pt-2 border-t">
+                          <div>
+                            <Label>Expert Signature</Label>
+                            <p className="text-sm text-muted-foreground mb-3">
+                              Upload a signature image to use in PDF reports when this user is assigned as an expert
+                            </p>
+                          </div>
+                          
+                          {editingUser.signatureUrl && !signaturePreview && (
+                            <div className="space-y-2">
+                              <p className="text-sm font-medium">Current Signature:</p>
+                              <div className="relative inline-block border rounded-md p-2 bg-muted">
+                                <img 
+                                  src={editingUser.signatureUrl} 
+                                  alt="Current signature" 
+                                  className="max-h-24 max-w-full object-contain"
+                                  data-testid="img-current-signature"
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {signaturePreview && (
+                            <div className="space-y-2">
+                              <p className="text-sm font-medium">New Signature Preview:</p>
+                              <div className="relative inline-block">
+                                <div className="border rounded-md p-2 bg-muted">
+                                  <img 
+                                    src={signaturePreview} 
+                                    alt="Signature preview" 
+                                    className="max-h-24 max-w-full object-contain"
+                                    data-testid="img-signature-preview"
+                                  />
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="destructive"
+                                  className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                                  onClick={handleSignatureRemove}
+                                  data-testid="button-remove-signature-preview"
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              </div>
+                              <Button
+                                type="button"
+                                onClick={handleSignatureUpload}
+                                disabled={uploadSignatureMutation.isPending}
+                                data-testid="button-upload-signature"
+                              >
+                                <Upload className="h-4 w-4 mr-2" />
+                                {uploadSignatureMutation.isPending ? "Uploading..." : "Upload Signature"}
+                              </Button>
+                            </div>
+                          )}
+
+                          {!signaturePreview && (
+                            <div>
+                              <Input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleSignatureChange}
+                                data-testid="input-signature-file"
+                                className="cursor-pointer"
+                              />
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
-                    <div>
-                      <Label htmlFor="name">{t('common.name')}</Label>
-                      <Input
-                        id="name"
-                        placeholder="John Doe"
-                        data-testid="input-name"
-                        {...form.register("name")}
-                      />
 
-        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>{editingUser ? t('settings.users.editUser') : t('settings.users.addNewUser')}</DialogTitle>
-            <DialogDescription>
-              {editingUser ? t('settings.users.editUserDescription') : t('settings.users.addUserDescription')}
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col overflow-hidden flex-1">
-            <div className="overflow-y-auto flex-1 space-y-6 pr-2 -mr-2">
-              <div className="space-y-4">
-              <div>
-                <Label htmlFor="email">{t('common.email')}</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="user@example.com"
-                  data-testid="input-email"
-                  disabled={!!editingUser}
-                  {...form.register("email")}
-                />
-                {form.formState.errors.email && (
-                  <p className="text-sm text-destructive mt-1">{form.formState.errors.email.message}</p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="name">{t('common.name')}</Label>
-                <Input
-                  id="name"
-                  placeholder="John Doe"
-                  data-testid="input-name"
-                  {...form.register("name")}
-                />
-                {form.formState.errors.name && (
-                  <p className="text-sm text-destructive mt-1">{form.formState.errors.name.message}</p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="address">Address</Label>
-                <Input
-                  id="address"
-                  placeholder="123 Main St, City, Country"
-                  data-testid="input-address"
-                  {...form.register("address")}
-                />
-                {form.formState.errors.address && (
-                  <p className="text-sm text-destructive mt-1">{form.formState.errors.address.message}</p>
-                )}
-              </div>
-
-              {editingUser && (
-                <div className="space-y-3 pt-2 border-t">
-                  <div>
-                    <Label>Expert Signature</Label>
-                    <p className="text-sm text-muted-foreground mb-3">
-                      Upload a signature image to use in PDF reports when this user is assigned as an expert
-                    </p>
-                  </div>
-                  
-                  {editingUser.signatureUrl && !signaturePreview && (
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">Current Signature:</p>
-                      <div className="relative inline-block border rounded-md p-2 bg-muted">
-                        <img 
-                          src={editingUser.signatureUrl} 
-                          alt="Current signature" 
-                          className="max-h-24 max-w-full object-contain"
-                          data-testid="img-current-signature"
-                        />
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Shield className="h-4 w-4 text-muted-foreground" />
+                        <Label className="text-base font-semibold">{t('settings.permissions.title')}</Label>
+                      </div>
+                      <div className="space-y-4 pl-6">
+                        {permissionLabels.map((permission) => (
+                          <div key={permission.key} className="flex items-start justify-between gap-4">
+                            <div className="flex-1">
+                              <Label htmlFor={permission.key} className="font-medium cursor-pointer">
+                                {t(permission.labelKey)}
+                              </Label>
+                              <p className="text-sm text-muted-foreground">{t(permission.descriptionKey)}</p>
+                            </div>
+                            <Switch
+                              id={permission.key}
+                              checked={form.watch(permission.key)}
+                              onCheckedChange={(checked) => form.setValue(permission.key, checked)}
+                              data-testid={`switch-${permission.key}`}
+                            />
+                          </div>
+                        ))}
                       </div>
                     </div>
-                  )}
+                  </div>
 
-                  {signaturePreview && (
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">New Signature Preview:</p>
-                      <div className="relative inline-block">
-                        <div className="border rounded-md p-2 bg-muted">
-                          <img 
-                            src={signaturePreview} 
-                            alt="Signature preview" 
-                            className="max-h-24 max-w-full object-contain"
-                            data-testid="img-signature-preview"
-                          />
+                  <DialogFooter className="mt-4 flex-shrink-0">
+                    <Button type="button" variant="outline" onClick={handleCloseDialog} data-testid="button-cancel">
+                      {t('common.cancel')}
+                    </Button>
+                    <Button type="submit" disabled={createUserMutation.isPending || updateUserMutation.isPending} data-testid="button-submit">
+                      {(createUserMutation.isPending || updateUserMutation.isPending) ? t('common.saving') : (editingUser ? t('settings.users.updateUserButton') : t('settings.users.addUserButton'))}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="text-center py-8 text-muted-foreground">{t('settings.users.loading')}</div>
+            ) : !users || users.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                {t('settings.users.empty')}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {users.map((user) => (
+                  <div
+                    key={user.id}
+                    className="flex items-center justify-between p-4 border rounded-lg hover-elevate"
+                    data-testid={`user-card-${user.id}`}
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3">
+                        <div>
+                          <h3 className="font-medium" data-testid={`text-user-name-${user.id}`}>{user.name}</h3>
+                          <p className="text-sm text-muted-foreground" data-testid={`text-user-email-${user.id}`}>{user.email}</p>
                         </div>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="destructive"
-                          className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
-                          onClick={handleSignatureRemove}
-                          data-testid="button-remove-signature-preview"
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
+                        {user.invitationStatus === "pending" && (
+                          <span className="text-xs bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 px-2 py-1 rounded">
+                            {t('settings.users.invitationPending')}
+                          </span>
+                        )}
                       </div>
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {user.canManageClients && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageClients')}</span>}
+                        {user.canManageContacts && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageContacts')}</span>}
+                        {user.canManageTemplates && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageTemplates')}</span>}
+                        {user.canConductSurveys && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.conductSurveys')}</span>}
+                        {user.canManageDocuments && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageDocuments')}</span>}
+                        {user.canViewReports && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.viewReports')}</span>}
+                        {user.canScheduleSurveys && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.scheduleSurveys')}</span>}
+                        {user.canManageUsers && <span className="text-xs bg-muted px-2 py-0.5 rounded">{t('settings.permissions.manageUsers')}</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {user.invitationStatus === "pending" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => sendInviteMutation.mutate(user.id)}
+                          disabled={sendInviteMutation.isPending}
+                          data-testid={`button-send-invite-${user.id}`}
+                        >
+                          <Mail className="h-4 w-4 mr-2" />
+                          {t('settings.users.sendInvite')}
+                        </Button>
+                      )}
                       <Button
-                        type="button"
-                        onClick={handleSignatureUpload}
-                        disabled={uploadSignatureMutation.isPending}
-                        data-testid="button-upload-signature"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEditUser(user)}
+                        data-testid={`button-edit-user-${user.id}`}
                       >
-                        <Upload className="h-4 w-4 mr-2" />
-                        {uploadSignatureMutation.isPending ? "Uploading..." : "Upload Signature"}
+                        {t('common.edit')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setDeleteUserId(user.id)}
+                        data-testid={`button-delete-user-${user.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
-                  )}
-
-                  {!signaturePreview && (
-                    <div>
-                      <Input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleSignatureChange}
-                        data-testid="input-signature-file"
-                        className="cursor-pointer"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4 text-muted-foreground" />
-                <Label className="text-base font-semibold">{t('settings.permissions.title')}</Label>
-              </div>
-              <div className="space-y-4 pl-6">
-                {permissionLabels.map((permission) => (
-                  <div key={permission.key} className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <Label htmlFor={permission.key} className="font-medium cursor-pointer">
-                        {t(permission.labelKey)}
-                      </Label>
-                      <p className="text-sm text-muted-foreground">{t(permission.descriptionKey)}</p>
-                    </div>
-                    <Switch
-                      id={permission.key}
-                      checked={form.watch(permission.key)}
-                      onCheckedChange={(checked) => form.setValue(permission.key, checked)}
-                      data-testid={`switch-${permission.key}`}
-                    />
                   </div>
                 ))}
-                </div>
               </div>
-            </div>
-
-            <DialogFooter className="mt-4 flex-shrink-0">
-              <Button type="button" variant="outline" onClick={handleCloseDialog} data-testid="button-cancel">
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" disabled={createUserMutation.isPending || updateUserMutation.isPending} data-testid="button-submit">
-                {(createUserMutation.isPending || updateUserMutation.isPending) ? t('common.saving') : (editingUser ? t('settings.users.updateUserButton') : t('settings.users.addUserButton'))}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
+            )}
+          </CardContent>
+        </Card>
 
         <AlertDialog open={!!deleteUserId} onOpenChange={(open) => !open && setDeleteUserId(null)}>
           <AlertDialogContent>
@@ -656,7 +683,6 @@ export default function Settings() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </Dialog>
       </div>
     </div>
   );

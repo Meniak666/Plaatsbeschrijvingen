@@ -464,30 +464,53 @@ export class DatabaseStorage implements IStorage {
     await db.delete(reportAssets).where(eq(reportAssets.id, id));
   }
 
+  // Users
+  async getUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
+    return user || undefined;
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
+
+  async updateUser(id: string, updateData: Partial<Omit<User, 'id' | 'invitedAt'>>): Promise<User | undefined> {
+    const [user] = await db.update(users).set(updateData).where(eq(users.id, id)).returning();
+    return user || undefined;
+  }
+
+  async updateUserLastLogin(id: string): Promise<void> {
+    await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, id));
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
+  }
+
   // Statistics
   async getStats(): Promise<{
     totalClients: number;
-    totalTemplates: number;
-    totalSurveys: number;
-    scheduledSurveys: number;
-    averageScore: number;
+    totalProjects: number;
+    totalContacts: number;
   }> {
-    const [clientCount] = await db.select().from(clients);
-    const [templateCount] = await db.select().from(surveyTemplates);
-    const allSurveys = await db.select().from(surveys);
-    const scheduled = await db.select().from(scheduledSurveys).where(eq(scheduledSurveys.status, "pending"));
-
-    const completedSurveys = allSurveys.filter(s => s.status === "completed" && s.score !== null);
-    const avgScore = completedSurveys.length > 0
-      ? completedSurveys.reduce((sum, s) => sum + Number(s.score), 0) / completedSurveys.length
-      : 0;
+    const clientCount = await db.select().from(clients).then(r => r.length);
+    const projectCount = await db.select().from(projects).then(r => r.length);
+    const contactCount = await db.select().from(contacts).then(r => r.length);
 
     return {
-      totalClients: await db.select().from(clients).then(r => r.length),
-      totalTemplates: await db.select().from(surveyTemplates).then(r => r.length),
-      totalSurveys: allSurveys.filter(s => s.status === "completed").length,
-      scheduledSurveys: scheduled.length,
-      averageScore: avgScore,
+      totalClients: clientCount,
+      totalProjects: projectCount,
+      totalContacts: contactCount,
     };
   }
 

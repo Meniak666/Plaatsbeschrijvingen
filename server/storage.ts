@@ -136,9 +136,8 @@ export interface IStorage {
 
   // Statistics
   getStats(): Promise<{
-    totalClients: number;
-    totalProjects: number;
-    totalContacts: number;
+    totalLocationSurveys: number;
+    totalUploadedPhotos: number;
   }>;
 
   // ==========================================
@@ -499,18 +498,15 @@ export class DatabaseStorage implements IStorage {
 
   // Statistics
   async getStats(): Promise<{
-    totalClients: number;
-    totalProjects: number;
-    totalContacts: number;
+    totalLocationSurveys: number;
+    totalUploadedPhotos: number;
   }> {
-    const clientCount = await db.select().from(clients).then(r => r.length);
-    const projectCount = await db.select().from(projects).then(r => r.length);
-    const contactCount = await db.select().from(contacts).then(r => r.length);
+    const surveyCount = await db.select().from(locationSurveys).then(r => r.length);
+    const photoCount = await db.select().from(locationSurveyPhotos).then(r => r.length);
 
     return {
-      totalClients: clientCount,
-      totalProjects: projectCount,
-      totalContacts: contactCount,
+      totalLocationSurveys: surveyCount,
+      totalUploadedPhotos: photoCount,
     };
   }
 

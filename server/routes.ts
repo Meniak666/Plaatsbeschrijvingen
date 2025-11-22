@@ -26,6 +26,10 @@ import {
   insertReportAssetSchema,
   contacts,
   insertCustomFieldTemplateSchema,
+  insertLocationTemplateSchema,
+  insertLocationSurveySchema,
+  insertLocationSurveyItemSchema,
+  insertLocationSurveyPhotoSchema,
 } from "@shared/schema";
 import { z } from "zod";
 

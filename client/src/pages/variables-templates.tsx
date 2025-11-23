@@ -102,9 +102,11 @@ export default function VariablesTemplatesPage() {
   });
 
   const onCreateTemplate = (data: FormData) => {
+    const userId = localStorage.getItem('userId') || 'unknown-user';
     createTemplateMutation.mutate({
       name: data.name,
       fieldNames: data.fields as any,
+      userId: userId,
     });
   };
 
@@ -115,6 +117,7 @@ export default function VariablesTemplatesPage() {
         data: {
           name: data.name,
           fieldNames: data.fields as any,
+          userId: selectedTemplate.userId,
         },
       });
     }

@@ -382,7 +382,7 @@ export default function Projects() {
                             </div>
                           </FormControl>
                           <p className="text-xs text-muted-foreground mt-1">
-                            Define custom variables to be used in PDF report templates. Use {{field.subfield}} for composite fields.
+                            Define custom variables to be used in PDF report templates. Use {'{{field.subfield}}'} for composite fields.
                           </p>
                           <FormMessage />
                         </FormItem>

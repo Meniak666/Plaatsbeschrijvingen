@@ -465,7 +465,7 @@ export const aiFeedbackRelations = relations(aiFeedback, ({ one }) => ({
 export const customFieldTemplates = pgTable("custom_field_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
-  fieldNames: jsonb("field_names").notNull(), // Array of field name strings
+  fieldNames: jsonb("field_names").notNull(), // Array of field objects: { name: string, type: 'simple' | 'composite', subFields?: string[] }
   userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Edit, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -159,6 +159,10 @@ export default function Projects() {
       customFieldTemplateId: project.customFieldTemplateId || undefined,
       customFields: project.customFields || {},
     });
+    // Repopulate fields from template if it exists
+    if (project.customFieldTemplateId) {
+      setTimeout(() => handleTemplateChange(project.customFieldTemplateId!), 0);
+    }
     setOpen(true);
   };
 
@@ -175,19 +179,29 @@ export default function Projects() {
 
   const handleTemplateChange = (templateId: string) => {
     const selected = customFieldTemplates?.find(t => t.id === templateId);
-    if (selected && Array.isArray(selected.fieldNames)) {
+    if (!selected) return;
+    
+    // Ensure fieldNames is properly parsed (might be stored as JSON string)
+    const fieldNames = typeof selected.fieldNames === 'string' 
+      ? JSON.parse(selected.fieldNames) 
+      : selected.fieldNames;
+    
+    if (Array.isArray(fieldNames)) {
       const newFields: Record<string, any> = {};
-      selected.fieldNames.forEach((field: any) => {
+      fieldNames.forEach((field: any) => {
         // Handle both old string format and new object format
         if (typeof field === 'string') {
           newFields[field] = "";
-        } else if (field && field.name) {
-          if (field.type === 'composite' && field.subFields && Array.isArray(field.subFields)) {
+        } else if (field && field.name && typeof field === 'object') {
+          if (field.type === 'composite' && Array.isArray(field.subFields) && field.subFields.length > 0) {
             // Create nested object for composite fields
-            newFields[field.name] = {};
+            const subObj: Record<string, any> = {};
             field.subFields.forEach((subField: string) => {
-              newFields[field.name][subField] = "";
+              if (typeof subField === 'string' && subField.trim()) {
+                subObj[subField.trim()] = "";
+              }
             });
+            newFields[field.name] = subObj;
           } else {
             newFields[field.name] = "";
           }

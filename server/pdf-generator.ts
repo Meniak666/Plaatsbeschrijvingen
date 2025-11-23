@@ -600,7 +600,7 @@ function generateReportHTML(report: GeneratedReport): string {
         
         const titleWidthStyle = titleFullWidth ? 'width: 100%;' : '';
         
-        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 0 0 1rem 0; text-align: ${titleTextAlignment}; ${titleWidthStyle}">
+        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 0 0 1rem 0; text-align: ${titleTextAlignment}; display: block; overflow: hidden; ${titleWidthStyle}">
           ${titleText}
         </div>`;
       

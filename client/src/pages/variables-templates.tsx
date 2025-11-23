@@ -99,6 +99,7 @@ export default function VariablesTemplatesPage() {
 
   const editForm = useForm<FormData>({
     resolver: zodResolver(templateFormSchema),
+    defaultValues: { name: "", fields: [{ name: "", type: "simple", subFields: [] }] },
   });
 
   const onCreateTemplate = (data: FormData) => {
@@ -277,7 +278,7 @@ export default function VariablesTemplatesPage() {
 
               <div className="space-y-3">
                 <FormLabel>Fields *</FormLabel>
-                {createForm.watch("fields").map((field, idx) => (
+                {(createForm.watch("fields") || []).map((field, idx) => (
                   <div key={idx} className="border rounded-md p-4 space-y-2">
                     <div className="flex gap-2">
                       <FormField
@@ -404,7 +405,7 @@ export default function VariablesTemplatesPage() {
 
               <div className="space-y-3">
                 <FormLabel>Fields *</FormLabel>
-                {editForm.watch("fields").map((field, idx) => (
+                {(editForm.watch("fields") || []).map((field, idx) => (
                   <div key={idx} className="border rounded-md p-4 space-y-2">
                     <div className="flex gap-2">
                       <FormField

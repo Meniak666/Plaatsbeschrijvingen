@@ -329,26 +329,20 @@ export default function VariablesTemplatesPage() {
                     />
 
                     {createForm.watch(`fields.${idx}.type`) === "composite" && (
-                      <FormField
-                        control={createForm.control}
-                        name={`fields.${idx}.subFields`}
-                        render={({ field: { value, onChange } }) => (
-                          <FormItem>
-                            <textarea
-                              placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
-                              value={Array.isArray(value) ? value.join("\n") : ""}
-                              onChange={(e) => {
-                                const rawText = e.target.value;
-                                const subFields = rawText.split("\n").map(s => s.trim()).filter(s => s.length > 0);
-                                onChange(subFields);
-                              }}
-                              data-testid={`textarea-subfields-${idx}`}
-                              className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono resize-none"
-                              rows={4}
-                            />
-                          </FormItem>
-                        )}
-                      />
+                      <div className="space-y-1">
+                        <textarea
+                          defaultValue={Array.isArray(createForm.getValues(`fields.${idx}.subFields`)) ? createForm.getValues(`fields.${idx}.subFields`).join("\n") : ""}
+                          onChange={(e) => {
+                            const rawText = e.target.value;
+                            const subFields = rawText.split("\n").filter(s => s.length > 0);
+                            createForm.setValue(`fields.${idx}.subFields`, subFields);
+                          }}
+                          placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
+                          data-testid={`textarea-subfields-${idx}`}
+                          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono resize-none"
+                          rows={4}
+                        />
+                      </div>
                     )}
                   </div>
                 ))}
@@ -455,26 +449,20 @@ export default function VariablesTemplatesPage() {
                     />
 
                     {editForm.watch(`fields.${idx}.type`) === "composite" && (
-                      <FormField
-                        control={editForm.control}
-                        name={`fields.${idx}.subFields`}
-                        render={({ field: { value, onChange } }) => (
-                          <FormItem>
-                            <textarea
-                              placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
-                              value={Array.isArray(value) ? value.join("\n") : ""}
-                              onChange={(e) => {
-                                const rawText = e.target.value;
-                                const subFields = rawText.split("\n").map(s => s.trim()).filter(s => s.length > 0);
-                                onChange(subFields);
-                              }}
-                              data-testid={`textarea-edit-subfields-${idx}`}
-                              className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono resize-none"
-                              rows={4}
-                            />
-                          </FormItem>
-                        )}
-                      />
+                      <div className="space-y-1">
+                        <textarea
+                          defaultValue={Array.isArray(editForm.getValues(`fields.${idx}.subFields`)) ? editForm.getValues(`fields.${idx}.subFields`).join("\n") : ""}
+                          onChange={(e) => {
+                            const rawText = e.target.value;
+                            const subFields = rawText.split("\n").filter(s => s.length > 0);
+                            editForm.setValue(`fields.${idx}.subFields`, subFields);
+                          }}
+                          placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
+                          data-testid={`textarea-edit-subfields-${idx}`}
+                          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono resize-none"
+                          rows={4}
+                        />
+                      </div>
                     )}
                   </div>
                 ))}

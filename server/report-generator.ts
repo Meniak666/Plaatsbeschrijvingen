@@ -109,38 +109,8 @@ export function substituteVariables(text: string, data: ReportData): string {
   const variableRegex = /\{\{([^}]+)\}\}/g;
   
   return text.replace(variableRegex, (match, variablePath, offset) => {
-    const trimmedPath = variablePath.trim();
-    let value: any = undefined;
-    
-    // First try direct nested value lookup
-    value = getNestedValue(data, trimmedPath);
-    
-    // If not found and it's a project variable, check customFields
-    if ((value === undefined || value === null) && trimmedPath.startsWith('project.')) {
-      const fieldPath = trimmedPath.substring('project.'.length); // Remove 'project.' prefix
-      const parts = fieldPath.split('.');
-      
-      if (data.project && data.project.customFields) {
-        const customFields = typeof data.project.customFields === 'string'
-          ? JSON.parse(data.project.customFields)
-          : data.project.customFields;
-        
-        // Navigate through nested structure
-        let customValue = customFields;
-        for (const part of parts) {
-          if (customValue && typeof customValue === 'object') {
-            customValue = customValue[part];
-          } else {
-            customValue = undefined;
-            break;
-          }
-        }
-        
-        if (customValue !== undefined && customValue !== null && typeof customValue !== 'object') {
-          value = customValue;
-        }
-      }
-    }
+    // Get the value using dot notation
+    const value = getNestedValue(data, variablePath.trim());
     
     if (value === undefined || value === null) {
       return match; // Keep placeholder if no value found
@@ -230,7 +200,7 @@ export function generateSampleData(): ReportData {
       name: 'Downtown Office Building',
       address: '123 Main Street, Suite 500',
       status: 'active',
-      // Sample custom fields (these can be any field name users add)
+      // Sample custom fields (stored directly on project, not in customFields object for backward compatibility)
       'OPMAKEN PLAATSBESCHRIJVING NAAR AANLEIDING VAN': 'Renovatie werkzaamheden',
       'AARD': 'Bouwkundig onderzoek',
       'LIGGING': 'Centrum, commerciële zone',
@@ -238,6 +208,8 @@ export function generateSampleData(): ReportData {
       'EXPERT': 'Joeri Van Eeckhaut voor AB-Solid bvba, Koedreef 32, 9070 Destelbergen',
       'DATUM EXPERTISE': new Date().toLocaleDateString('nl-NL'),
       'OPDRACHTGEVER': 'ABC Construction Corp',
+      'Site ID': '2025-001',
+      'Datum rapport': new Date().toLocaleDateString('nl-NL'),
     },
     
     // Nested client object

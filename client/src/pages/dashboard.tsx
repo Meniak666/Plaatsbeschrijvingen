@@ -83,7 +83,7 @@ export default function Dashboard() {
               data-testid="button-new-variables-template"
             >
               <Settings className="h-4 w-4 mr-2" />
-              New Variables Template
+              New Variables Templates
             </Button>
             <Button
               variant="outline"

@@ -268,7 +268,7 @@ export default function Projects() {
                     name="customFieldTemplateId"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Variables Template</FormLabel>
+                        <FormLabel>Variables Templates</FormLabel>
                         <Select 
                           onValueChange={(value) => {
                             if (value === "none") {

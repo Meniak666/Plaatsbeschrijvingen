@@ -56,7 +56,7 @@ const menuItems = [
 
 const templateItems = [
   {
-    title: "Variables Template",
+    title: "Variables Templates",
     url: "/variables-templates",
     icon: Layers,
     testId: "variables-templates",

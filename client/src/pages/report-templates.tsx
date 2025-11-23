@@ -76,6 +76,24 @@ const DEFAULT_LOCATION_SURVEY_VARIABLES = [
   "expert.signature",
 ];
 
+// Helper function to expand composite fields into their sub-paths
+function expandCustomFieldVariables(fieldNames: any[]): string[] {
+  if (!Array.isArray(fieldNames)) return [];
+  
+  return fieldNames.flatMap(f => {
+    if (typeof f === 'string') {
+      return [`project.${f}`];
+    } else if (f && f.name) {
+      if (f.type === 'composite' && f.subFields && Array.isArray(f.subFields)) {
+        return f.subFields.map((subField: string) => `project.${f.name}.${subField}`);
+      } else {
+        return [`project.${f.name}`];
+      }
+    }
+    return [];
+  });
+}
+
 export default function ReportTemplates() {
   const [, navigate] = useLocation();
   const [open, setOpen] = useState(false);
@@ -109,9 +127,7 @@ export default function ReportTemplates() {
     
     if (customFieldTemplates && customFieldTemplates.length > 0) {
       const customFieldVars = customFieldTemplates.flatMap(template => 
-        Array.isArray(template.fieldNames) 
-          ? template.fieldNames.map(f => `project.${f}`)
-          : []
+        expandCustomFieldVariables(template.fieldNames)
       );
       const allVars = [...DEFAULT_LOCATION_SURVEY_VARIABLES, ...customFieldVars];
       form.setValue("allowedVariables", allVars.join(', ') as any);
@@ -199,13 +215,9 @@ export default function ReportTemplates() {
 
   const handleNew = () => {
     setEditingTemplate(null);
-    // Combine default variables with custom field template variables
+    // Combine default variables with custom field template variables (expanded for composite fields)
     const customFieldVars = customFieldTemplates && customFieldTemplates.length > 0
-      ? customFieldTemplates.flatMap(template => 
-          Array.isArray(template.fieldNames) 
-            ? template.fieldNames.map(f => `project.${f}`)
-            : []
-        )
+      ? customFieldTemplates.flatMap(template => expandCustomFieldVariables(template.fieldNames))
       : [];
     const allVars = [...DEFAULT_LOCATION_SURVEY_VARIABLES, ...customFieldVars];
     form.reset({

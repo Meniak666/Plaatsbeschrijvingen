@@ -159,10 +159,6 @@ export default function Projects() {
       customFieldTemplateId: project.customFieldTemplateId || undefined,
       customFields: project.customFields || {},
     });
-    // Repopulate fields from template if it exists
-    if (project.customFieldTemplateId) {
-      setTimeout(() => handleTemplateChange(project.customFieldTemplateId!), 0);
-    }
     setOpen(true);
   };
 

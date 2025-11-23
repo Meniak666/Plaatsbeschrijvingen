@@ -81,22 +81,19 @@ function replaceVariables(text: string, data: any): string {
         
         case 'project':
           if (data.project) {
-            // Check direct project field first
-            if (data.project[fieldName] !== undefined && typeof data.project[fieldName] !== 'object') {
-              valueStr = String(data.project[fieldName]);
-            }
-            
-            // Then check custom fields
-            if (!valueStr && data.project.customFields) {
-              // Parse customFields if it's a string
-              const customFields = typeof data.project.customFields === 'string' 
+            // First parse customFields if available
+            let customFields: any = null;
+            if (data.project.customFields) {
+              customFields = typeof data.project.customFields === 'string' 
                 ? JSON.parse(data.project.customFields) 
                 : data.project.customFields;
-              
-              // Support composite field access: fieldName contains dot for subfield (e.g., "Ligging.Straat en nummer")
-              const fieldParts = fieldName.split('.');
-              if (fieldParts.length > 1) {
-                // Composite field like Ligging.Straat en nummer
+            }
+            
+            // Check if this is a composite field access (contains dot)
+            const fieldParts = fieldName.split('.');
+            if (fieldParts.length > 1) {
+              // Composite field like "Ligging.Straat en nummer"
+              if (customFields) {
                 let compositeValue = customFields[fieldParts[0]];
                 for (let i = 1; i < fieldParts.length && compositeValue; i++) {
                   compositeValue = compositeValue[fieldParts[i]];
@@ -104,13 +101,18 @@ function replaceVariables(text: string, data: any): string {
                 if (compositeValue !== undefined && typeof compositeValue !== 'object') {
                   valueStr = String(compositeValue);
                 }
-              } else if (customFields[fieldName] !== undefined) {
+              }
+            } else {
+              // Simple field - check custom fields first, then direct project fields
+              if (customFields && customFields[fieldName] !== undefined) {
                 const value = customFields[fieldName];
-                // If value is an object (composite field root), skip it - users should use dot notation
+                // Skip composite field root access (objects should use dot notation)
                 if (typeof value === 'object' && !Array.isArray(value)) {
                   return '';
                 }
                 valueStr = String(value);
+              } else if (data.project[fieldName] !== undefined && typeof data.project[fieldName] !== 'object') {
+                valueStr = String(data.project[fieldName]);
               }
             }
           }

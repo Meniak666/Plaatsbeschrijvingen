@@ -53,7 +53,7 @@ export function RichTextEditor({ value, onChange, placeholder }: RichTextEditorP
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder || "Enter value (use **text** for bold)"}
-        className="min-h-24 resize-none"
+        className="min-h-24 resize-none overflow-y-auto"
         data-testid="textarea-rich-text"
       />
       <p className="text-xs text-muted-foreground">

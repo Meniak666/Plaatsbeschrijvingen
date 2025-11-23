@@ -928,7 +928,7 @@ function generateReportHTML(report: GeneratedReport): string {
     }
     
     .block-report-data {
-      margin: 1rem 0;
+      margin: 0;
     }
     
     .location-item {

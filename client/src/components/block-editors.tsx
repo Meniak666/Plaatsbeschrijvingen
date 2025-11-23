@@ -1371,7 +1371,6 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
 
 // Report Data Block Editor
 const reportDataSettingsSchema = z.object({
-  pageBreakAfter: z.boolean().default(false),
   fullWidthPhotos: z.boolean().default(false),
 });
 
@@ -1379,7 +1378,6 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
   const form = useForm({
     resolver: zodResolver(reportDataSettingsSchema),
     defaultValues: {
-      pageBreakAfter: block.settings?.pageBreakAfter ?? false,
       fullWidthPhotos: block.settings?.fullWidthPhotos ?? false,
     },
   });
@@ -1408,24 +1406,6 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
                 />
               </FormControl>
               <FormLabel className="!mt-0">Full Width Photos</FormLabel>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="pageBreakAfter"
-          render={({ field }) => (
-            <FormItem className="flex items-center gap-2">
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  data-testid="checkbox-reportdata-pagebreak"
-                />
-              </FormControl>
-              <FormLabel className="!mt-0">Add Page Break After Block</FormLabel>
               <FormMessage />
             </FormItem>
           )}

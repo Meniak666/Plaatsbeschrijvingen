@@ -119,10 +119,10 @@ export function substituteVariables(text: string, data: ReportData): string {
     // Handle objects (composite fields) by formatting them as readable text
     let valueStr: string;
     if (typeof value === 'object' && !Array.isArray(value)) {
-      // Format composite object as readable text: "Field1: value1, Field2: value2"
-      valueStr = Object.entries(value)
-        .map(([key, val]) => `${key}: ${String(val).trim()}`)
-        .filter(entry => !entry.endsWith(': ')) // Filter out empty values
+      // Format composite object as readable text with just values: "value1, value2"
+      valueStr = Object.values(value)
+        .map(val => String(val).trim())
+        .filter(val => val !== '') // Filter out empty values
         .join(', ');
     } else {
       valueStr = String(value);

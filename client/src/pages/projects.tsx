@@ -316,7 +316,7 @@ export default function Projects() {
                         <FormItem>
                           <FormLabel>Variables</FormLabel>
                           <FormControl>
-                            <div className="space-y-2 border rounded-md p-4 bg-muted/30">
+                            <div className="space-y-2 border rounded-md p-4 bg-muted/30 max-h-96 overflow-y-auto">
                               {fieldKeys.length > 0 ? (
                                 fieldKeys.map((key) => (
                                   <div key={key} className="flex gap-2 items-start">

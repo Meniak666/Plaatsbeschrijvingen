@@ -8,6 +8,16 @@ import path from 'path';
 const execAsync = promisify(exec);
 
 /**
+ * Converts markdown formatting to HTML
+ * Supports: **text** -> <b>text</b>
+ */
+function convertMarkdownToHtml(text: string): string {
+  if (!text) return text;
+  // Parse markdown bold formatting (**text** -> <b>text</b>)
+  return text.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+}
+
+/**
  * Replaces template variables in text with actual data values
  * Supports:
  * - {{client.fieldName}} - replaced with data.client.fieldName
@@ -122,8 +132,8 @@ function replaceVariables(text: string, data: any): string {
       // Convert newlines to <br> tags
       valueStr = valueStr.replace(/\n/g, '<br>');
       
-      // Parse markdown bold formatting (**text** -> <b>text</b>)
-      valueStr = valueStr.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      // Parse markdown bold formatting
+      valueStr = convertMarkdownToHtml(valueStr);
       
       // Detect indentation: find start of current line and count leading spaces
       const textBeforeVariable = text.substring(0, offset);
@@ -367,7 +377,11 @@ function generateReportHTML(report: GeneratedReport): string {
         return `<div class="block-logo placeholder">Logo</div>`;
       
       case 'text':
-        const replacedText = replaceVariables(content.text || '', report.data);
+        let replacedText = replaceVariables(content.text || '', report.data);
+        
+        // Apply markdown conversion to text BEFORE sanitization
+        // This ensures markdown formatting is converted to HTML before the sanitizer processes it
+        replacedText = convertMarkdownToHtml(replacedText);
         
         // Sanitize HTML to only allow safe formatting tags without attributes
         const sanitizeHtml = (html: string): string => {

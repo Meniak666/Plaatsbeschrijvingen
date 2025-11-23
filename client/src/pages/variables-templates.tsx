@@ -336,14 +336,14 @@ export default function VariablesTemplatesPage() {
                           <FormItem>
                             <FormControl>
                               <Textarea
-                                placeholder="Enter sub-field names, one per line&#10;e.g.,&#10;street&#10;number&#10;postalCode&#10;city"
-                                value={(field.value || []).join("\n")}
+                                placeholder="Enter sub-field names, one per line (spaces and special characters allowed)&#10;e.g.,&#10;Straat en nummer&#10;Postcode en gemeente"
+                                value={Array.isArray(field.value) ? field.value.join("\n") : ""}
                                 onChange={(e) => {
                                   const subFields = e.target.value.split("\n").map(s => s.trim()).filter(s => s.length > 0);
                                   field.onChange(subFields);
                                 }}
                                 data-testid={`textarea-subfields-${idx}`}
-                                className="font-mono text-sm"
+                                className="font-mono text-sm resize-none"
                                 rows={4}
                               />
                             </FormControl>
@@ -463,14 +463,14 @@ export default function VariablesTemplatesPage() {
                           <FormItem>
                             <FormControl>
                               <Textarea
-                                placeholder="Enter sub-field names, one per line"
-                                value={(field.value || []).join("\n")}
+                                placeholder="Enter sub-field names, one per line (spaces and special characters allowed)&#10;e.g.,&#10;Straat en nummer&#10;Postcode en gemeente"
+                                value={Array.isArray(field.value) ? field.value.join("\n") : ""}
                                 onChange={(e) => {
                                   const subFields = e.target.value.split("\n").map(s => s.trim()).filter(s => s.length > 0);
                                   field.onChange(subFields);
                                 }}
                                 data-testid={`textarea-edit-subfields-${idx}`}
-                                className="font-mono text-sm"
+                                className="font-mono text-sm resize-none"
                                 rows={4}
                               />
                             </FormControl>

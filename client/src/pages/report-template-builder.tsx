@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import type { CustomFieldTemplate } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -83,6 +84,35 @@ const BLOCK_TYPES: Array<{
   { id: "reportData", label: "Report Data", icon: BarChart3, description: "Survey results and scores" },
 ];
 
+// Helper function to expand composite fields into their sub-paths
+function expandCustomFieldVariables(fieldNames: any[]): string[] {
+  if (!fieldNames) return [];
+  
+  let parsedFieldNames = fieldNames;
+  if (typeof fieldNames === 'string') {
+    try {
+      parsedFieldNames = JSON.parse(fieldNames);
+    } catch {
+      return [];
+    }
+  }
+  
+  if (!Array.isArray(parsedFieldNames)) return [];
+  
+  return parsedFieldNames.flatMap((f: any) => {
+    if (typeof f === 'string') {
+      return [`project.${f}`];
+    } else if (f && typeof f === 'object' && f.name) {
+      if (f.type === 'composite' && Array.isArray(f.subFields) && f.subFields.length > 0) {
+        return f.subFields.map((subField: string) => `project.${f.name}.${subField}`);
+      } else {
+        return [`project.${f.name}`];
+      }
+    }
+    return [];
+  });
+}
+
 const ZONES = [
   { id: "pageHeader", label: "Page Header (Repeating)", description: "Repeats on every PDF page - use for logos, company info, or report titles" },
   { id: "header", label: "Header", description: "Top header area (use alignment for left/center/right positioning)" },
@@ -140,6 +170,11 @@ export default function ReportTemplateBuilder() {
     queryKey: ["/api/projects"],
   });
 
+  // Fetch custom field templates for composite field expansion
+  const { data: customFieldTemplates } = useQuery<CustomFieldTemplate[]>({
+    queryKey: ["/api/custom-field-templates"],
+  });
+
   // Fetch sample data for live preview
   const { data: sampleData } = useQuery({
     queryKey: ["/api/report-templates/sample-data"],
@@ -168,12 +203,17 @@ export default function ReportTemplateBuilder() {
       }
     });
     
-    // Combine base variables with custom field variables
-    const allVariables = [...baseVariables, ...Array.from(customFieldNames)];
+    // Expand composite field templates into sub-field paths
+    const expandedCompositeVars = customFieldTemplates
+      ? customFieldTemplates.flatMap(template => expandCustomFieldVariables(template.fieldNames))
+      : [];
+    
+    // Combine base variables with custom field variables and expanded composite fields
+    const allVariables = [...baseVariables, ...Array.from(customFieldNames), ...expandedCompositeVars];
     
     // Remove duplicates and return
     return Array.from(new Set(allVariables));
-  }, [template?.allowedVariables, projectsResponse]);
+  }, [template?.allowedVariables, projectsResponse, customFieldTemplates]);
 
   // Generate live preview data whenever blocks change
   const livePreviewData = useMemo(() => {

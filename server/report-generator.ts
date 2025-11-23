@@ -116,8 +116,20 @@ export function substituteVariables(text: string, data: ReportData): string {
       return match; // Keep placeholder if no value found
     }
     
+    // Handle objects (composite fields) by formatting them as readable text
+    let valueStr: string;
+    if (typeof value === 'object' && !Array.isArray(value)) {
+      // Format composite object as readable text: "Field1: value1, Field2: value2"
+      valueStr = Object.entries(value)
+        .map(([key, val]) => `${key}: ${String(val).trim()}`)
+        .filter(entry => !entry.endsWith(': ')) // Filter out empty values
+        .join(', ');
+    } else {
+      valueStr = String(value);
+    }
+    
     // Convert newlines to <br> tags
-    let valueStr = String(value).replace(/\n/g, '<br>');
+    valueStr = valueStr.replace(/\n/g, '<br>');
     
     // Detect indentation: find start of current line and count leading spaces
     const textBeforeVariable = text.substring(0, offset);

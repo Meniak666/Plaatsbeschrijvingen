@@ -600,7 +600,7 @@ function generateReportHTML(report: GeneratedReport): string {
         
         const titleWidthStyle = titleFullWidth ? 'width: 100%;' : '';
         
-        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 1rem 0; text-align: ${titleTextAlignment}; ${titleWidthStyle}">
+        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 1rem 0 0 0; text-align: ${titleTextAlignment}; ${titleWidthStyle}">
           ${titleText}
         </div>`;
       
@@ -928,7 +928,7 @@ function generateReportHTML(report: GeneratedReport): string {
     }
     
     .block-report-data {
-      margin: -1rem 0 0 0 !important;
+      margin: 0;
     }
     
     .location-item {

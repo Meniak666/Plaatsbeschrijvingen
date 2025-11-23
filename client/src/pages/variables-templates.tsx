@@ -335,20 +335,54 @@ export default function VariablesTemplatesPage() {
                     />
 
                     {createForm.watch(`fields.${idx}.type`) === "composite" && (
-                      <div className="space-y-1" key={`composite-${idx}-create`}>
-                        <textarea
-                          key={`textarea-${idx}-create`}
-                          defaultValue={Array.isArray(createForm.getValues(`fields.${idx}.subFields`)) ? createForm.getValues(`fields.${idx}.subFields`).join("\n") : ""}
-                          onChange={(e) => {
-                            const rawText = e.target.value;
-                            const subFields = rawText.split("\n").filter(s => s.trim().length > 0);
-                            createForm.setValue(`fields.${idx}.subFields`, subFields);
-                          }}
-                          placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
-                          data-testid={`textarea-subfields-${idx}`}
-                          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono resize-none"
-                          rows={4}
-                        />
+                      <div className="space-y-2 border rounded p-3 bg-muted/30">
+                        <label className="text-sm font-medium">Sub-fields:</label>
+                        {(() => {
+                          const subFields = createForm.getValues(`fields.${idx}.subFields`) || [];
+                          return (
+                            <>
+                              {subFields.map((subField: string, subIdx: number) => (
+                                <div key={`${idx}-${subIdx}`} className="flex gap-2 items-center">
+                                  <Input
+                                    value={subField}
+                                    onChange={(e) => {
+                                      const updated = [...subFields];
+                                      updated[subIdx] = e.target.value;
+                                      createForm.setValue(`fields.${idx}.subFields`, updated);
+                                    }}
+                                    placeholder="e.g. Straat en nummer"
+                                    data-testid={`input-subfield-${idx}-${subIdx}`}
+                                  />
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      const updated = subFields.filter((_: string, i: number) => i !== subIdx);
+                                      createForm.setValue(`fields.${idx}.subFields`, updated);
+                                    }}
+                                    data-testid={`button-remove-subfield-${idx}-${subIdx}`}
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              ))}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  const updated = [...(subFields || []), ""];
+                                  createForm.setValue(`fields.${idx}.subFields`, updated);
+                                }}
+                                data-testid={`button-add-subfield-${idx}`}
+                              >
+                                <Plus className="h-4 w-4 mr-2" />
+                                Add Sub-field
+                              </Button>
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>
@@ -456,20 +490,54 @@ export default function VariablesTemplatesPage() {
                     />
 
                     {editForm.watch(`fields.${idx}.type`) === "composite" && (
-                      <div className="space-y-1" key={`composite-${idx}-edit`}>
-                        <textarea
-                          key={`textarea-${idx}-edit`}
-                          defaultValue={Array.isArray(editForm.getValues(`fields.${idx}.subFields`)) ? editForm.getValues(`fields.${idx}.subFields`).join("\n") : ""}
-                          onChange={(e) => {
-                            const rawText = e.target.value;
-                            const subFields = rawText.split("\n").filter(s => s.trim().length > 0);
-                            editForm.setValue(`fields.${idx}.subFields`, subFields);
-                          }}
-                          placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
-                          data-testid={`textarea-edit-subfields-${idx}`}
-                          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono resize-none"
-                          rows={4}
-                        />
+                      <div className="space-y-2 border rounded p-3 bg-muted/30">
+                        <label className="text-sm font-medium">Sub-fields:</label>
+                        {(() => {
+                          const subFields = editForm.getValues(`fields.${idx}.subFields`) || [];
+                          return (
+                            <>
+                              {subFields.map((subField: string, subIdx: number) => (
+                                <div key={`${idx}-${subIdx}`} className="flex gap-2 items-center">
+                                  <Input
+                                    value={subField}
+                                    onChange={(e) => {
+                                      const updated = [...subFields];
+                                      updated[subIdx] = e.target.value;
+                                      editForm.setValue(`fields.${idx}.subFields`, updated);
+                                    }}
+                                    placeholder="e.g. Straat en nummer"
+                                    data-testid={`input-edit-subfield-${idx}-${subIdx}`}
+                                  />
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      const updated = subFields.filter((_: string, i: number) => i !== subIdx);
+                                      editForm.setValue(`fields.${idx}.subFields`, updated);
+                                    }}
+                                    data-testid={`button-remove-edit-subfield-${idx}-${subIdx}`}
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              ))}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  const updated = [...(subFields || []), ""];
+                                  editForm.setValue(`fields.${idx}.subFields`, updated);
+                                }}
+                                data-testid={`button-add-edit-subfield-${idx}`}
+                              >
+                                <Plus className="h-4 w-4 mr-2" />
+                                Add Sub-field
+                              </Button>
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>

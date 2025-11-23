@@ -335,15 +335,15 @@ export default function VariablesTemplatesPage() {
                         render={({ field }) => (
                           <FormItem>
                             <FormControl>
-                              <Textarea
-                                placeholder="Enter sub-field names, one per line (spaces and special characters allowed)&#10;e.g.,&#10;Straat en nummer&#10;Postcode en gemeente"
+                              <textarea
+                                placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
                                 value={Array.isArray(field.value) ? field.value.join("\n") : ""}
                                 onChange={(e) => {
                                   const subFields = e.target.value.split("\n").map(s => s.trim()).filter(s => s.length > 0);
                                   field.onChange(subFields);
                                 }}
                                 data-testid={`textarea-subfields-${idx}`}
-                                className="font-mono text-sm resize-none"
+                                className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono"
                                 rows={4}
                               />
                             </FormControl>
@@ -462,15 +462,15 @@ export default function VariablesTemplatesPage() {
                         render={({ field }) => (
                           <FormItem>
                             <FormControl>
-                              <Textarea
-                                placeholder="Enter sub-field names, one per line (spaces and special characters allowed)&#10;e.g.,&#10;Straat en nummer&#10;Postcode en gemeente"
+                              <textarea
+                                placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
                                 value={Array.isArray(field.value) ? field.value.join("\n") : ""}
                                 onChange={(e) => {
                                   const subFields = e.target.value.split("\n").map(s => s.trim()).filter(s => s.length > 0);
                                   field.onChange(subFields);
                                 }}
                                 data-testid={`textarea-edit-subfields-${idx}`}
-                                className="font-mono text-sm resize-none"
+                                className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono"
                                 rows={4}
                               />
                             </FormControl>

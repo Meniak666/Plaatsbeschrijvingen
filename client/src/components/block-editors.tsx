@@ -1372,6 +1372,7 @@ export function ContactsBlockEditor({ block, onUpdate, isPending, allowedVariabl
 // Report Data Block Editor
 const reportDataSettingsSchema = z.object({
   pageBreakAfter: z.boolean().default(false),
+  fullWidthPhotos: z.boolean().default(false),
 });
 
 export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
@@ -1379,6 +1380,7 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
     resolver: zodResolver(reportDataSettingsSchema),
     defaultValues: {
       pageBreakAfter: block.settings?.pageBreakAfter ?? false,
+      fullWidthPhotos: block.settings?.fullWidthPhotos ?? false,
     },
   });
 
@@ -1392,6 +1394,24 @@ export function ReportDataBlockEditor({ block, onUpdate, isPending, allowedVaria
         <p className="text-sm text-muted-foreground">
           Configure settings for the location survey report data block
         </p>
+
+        <FormField
+          control={form.control}
+          name="fullWidthPhotos"
+          render={({ field }) => (
+            <FormItem className="flex items-center gap-2">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-reportdata-fullwidthphotos"
+                />
+              </FormControl>
+              <FormLabel className="!mt-0">Full Width Photos</FormLabel>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
 
         <FormField
           control={form.control}

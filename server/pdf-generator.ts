@@ -673,6 +673,7 @@ function generateReportHTML(report: GeneratedReport): string {
       case 'reportData':
         // Page break style
         const reportDataPageBreakStyle = settings.pageBreakAfter ? 'page-break-after: always;' : '';
+        const isFullWidthPhotos = settings.fullWidthPhotos ?? false;
         
         // Check if this is a location survey (has locationsData)
         if (report.data.locationsData && Array.isArray(report.data.locationsData)) {
@@ -712,13 +713,21 @@ function generateReportHTML(report: GeneratedReport): string {
             
             html += '</div>'; // Close location-header
             
-            // All location photos in a 2-column grid (if includePhotos !== false)
+            // All location photos in a grid or full-width layout (if includePhotos !== false)
             if (location.photoUrls && Array.isArray(location.photoUrls) && location.photoUrls.length > 0 && settings.includePhotos !== false) {
-              html += '<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 1.5rem;">';
+              const gridStyle = isFullWidthPhotos 
+                ? 'display: grid; grid-template-columns: 1fr; gap: 0.5rem; margin-bottom: 1.5rem;'
+                : 'display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-bottom: 1.5rem;';
+              
+              const photoStyle = isFullWidthPhotos
+                ? 'width: 100%; height: auto; object-fit: contain; border-radius: 4px;'
+                : 'width: 8cm; height: 6cm; object-fit: cover; border-radius: 4px;';
+              
+              html += `<div style="${gridStyle}">`;
               location.photoUrls.forEach((photoUrl: string, photoIndex: number) => {
                 html += `
                   <div style="text-align: center;">
-                    <img src="${makeAbsoluteUrl(photoUrl)}" alt="Location photo" style="width: 8cm; height: 6cm; object-fit: cover; border-radius: 4px;" />
+                    <img src="${makeAbsoluteUrl(photoUrl)}" alt="Location photo" style="${photoStyle}" />
                     <p style="margin-top: 0.25rem; font-size: 11px; color: #666;">Foto ${globalPhotoNumber}</p>
                   </div>
                 `;

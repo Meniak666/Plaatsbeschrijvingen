@@ -42,6 +42,8 @@ export default function VariablesTemplatesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
+      // Also invalidate report templates to refresh available variables
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates"] });
       setCreateDialogOpen(false);
       createForm.reset();
       toast({ title: "Template created successfully" });
@@ -61,6 +63,8 @@ export default function VariablesTemplatesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
+      // Also invalidate report templates to refresh available variables
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates"] });
       setEditDialogOpen(false);
       setSelectedTemplate(null);
       toast({ title: "Template updated successfully" });
@@ -80,6 +84,8 @@ export default function VariablesTemplatesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
+      // Also invalidate report templates to refresh available variables
+      queryClient.invalidateQueries({ queryKey: ["/api/report-templates"] });
       setSelectedTemplate(null);
       toast({ title: "Template deleted successfully" });
     },

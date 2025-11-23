@@ -123,13 +123,15 @@ export default function ReportTemplates() {
 
   // Update allowed variables when custom field templates are loaded
   useEffect(() => {
-    if (!open || editingTemplate) return; // Only update when creating new templates
+    if (!open) return; // Update whenever dialog opens
     
-    if (customFieldTemplates && customFieldTemplates.length > 0) {
-      const customFieldVars = customFieldTemplates.flatMap(template => 
-        expandCustomFieldVariables(template.fieldNames)
-      );
-      const allVars = [...DEFAULT_LOCATION_SURVEY_VARIABLES, ...customFieldVars];
+    const customFieldVars = customFieldTemplates && customFieldTemplates.length > 0
+      ? customFieldTemplates.flatMap(template => expandCustomFieldVariables(template.fieldNames))
+      : [];
+    const allVars = [...DEFAULT_LOCATION_SURVEY_VARIABLES, ...customFieldVars];
+    
+    if (!editingTemplate) {
+      // For new templates, always show the full list
       form.setValue("allowedVariables", allVars.join(', ') as any);
     }
   }, [customFieldTemplates, open, editingTemplate, form]);

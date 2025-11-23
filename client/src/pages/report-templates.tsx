@@ -78,15 +78,29 @@ const DEFAULT_LOCATION_SURVEY_VARIABLES = [
 
 // Helper function to expand composite fields into their sub-paths
 function expandCustomFieldVariables(fieldNames: any[]): string[] {
-  if (!Array.isArray(fieldNames)) return [];
+  if (!fieldNames) return [];
   
-  return fieldNames.flatMap(f => {
+  // Handle JSON string format (from database)
+  let parsedFieldNames = fieldNames;
+  if (typeof fieldNames === 'string') {
+    try {
+      parsedFieldNames = JSON.parse(fieldNames);
+    } catch {
+      return [];
+    }
+  }
+  
+  if (!Array.isArray(parsedFieldNames)) return [];
+  
+  return parsedFieldNames.flatMap((f: any) => {
     if (typeof f === 'string') {
       return [`project.${f}`];
-    } else if (f && f.name) {
-      if (f.type === 'composite' && f.subFields && Array.isArray(f.subFields)) {
+    } else if (f && typeof f === 'object' && f.name) {
+      if (f.type === 'composite' && Array.isArray(f.subFields) && f.subFields.length > 0) {
+        // For composite fields, return sub-field paths
         return f.subFields.map((subField: string) => `project.${f.name}.${subField}`);
       } else {
+        // For simple fields, return main field path
         return [`project.${f.name}`];
       }
     }
@@ -123,16 +137,25 @@ export default function ReportTemplates() {
 
   // Update allowed variables when custom field templates are loaded
   useEffect(() => {
-    if (!open) return; // Update whenever dialog opens
+    if (!open) return;
     
     const customFieldVars = customFieldTemplates && customFieldTemplates.length > 0
       ? customFieldTemplates.flatMap(template => expandCustomFieldVariables(template.fieldNames))
       : [];
     const allVars = [...DEFAULT_LOCATION_SURVEY_VARIABLES, ...customFieldVars];
     
+    // Always update: for new templates show full list, for editing preserve existing but add missing
     if (!editingTemplate) {
-      // For new templates, always show the full list
       form.setValue("allowedVariables", allVars.join(', ') as any);
+    } else {
+      // For editing, merge existing with newly expanded custom fields
+      const existingVars = form.getValues("allowedVariables");
+      const existingArray = typeof existingVars === 'string'
+        ? existingVars.split(',').map((v: string) => v.trim()).filter(Boolean)
+        : [];
+      // Add any new custom field variables that weren't already there
+      const mergedVars = Array.from(new Set([...existingArray, ...customFieldVars]));
+      form.setValue("allowedVariables", mergedVars.join(', ') as any);
     }
   }, [customFieldTemplates, open, editingTemplate, form]);
 
@@ -217,7 +240,6 @@ export default function ReportTemplates() {
 
   const handleNew = () => {
     setEditingTemplate(null);
-    // Combine default variables with custom field template variables (expanded for composite fields)
     const customFieldVars = customFieldTemplates && customFieldTemplates.length > 0
       ? customFieldTemplates.flatMap(template => expandCustomFieldVariables(template.fieldNames))
       : [];
@@ -437,11 +459,22 @@ export default function ReportTemplates() {
                     <Badge variant="outline">
                       {(template.defaultLocale || 'en').toUpperCase()}
                     </Badge>
-                    {Array.isArray(template.allowedVariables) && template.allowedVariables.length > 0 && (
-                      <span className="text-muted-foreground text-xs">
-                        {template.allowedVariables.length} {template.allowedVariables.length === 1 ? 'variable' : 'variables'}
-                      </span>
-                    )}
+                    {(() => {
+                      const vars = Array.isArray(template.allowedVariables)
+                        ? template.allowedVariables
+                        : typeof template.allowedVariables === 'string'
+                        ? template.allowedVariables.split(',').map((v: string) => v.trim()).filter(Boolean)
+                        : [];
+                      const customFieldVars = customFieldTemplates
+                        ? customFieldTemplates.flatMap(t => expandCustomFieldVariables(t.fieldNames))
+                        : [];
+                      const allVars = Array.from(new Set([...vars, ...customFieldVars]));
+                      return allVars.length > 0 && (
+                        <span className="text-muted-foreground text-xs">
+                          {allVars.length} {allVars.length === 1 ? 'variable' : 'variables'}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <Button 
                     className="w-full" 

@@ -122,6 +122,9 @@ function replaceVariables(text: string, data: any): string {
       // Convert newlines to <br> tags
       valueStr = valueStr.replace(/\n/g, '<br>');
       
+      // Parse markdown bold formatting (**text** -> <b>text</b>)
+      valueStr = valueStr.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+      
       // Detect indentation: find start of current line and count leading spaces
       const textBeforeVariable = text.substring(0, offset);
       const lastNewlineIndex = textBeforeVariable.lastIndexOf('\n');

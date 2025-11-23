@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { RichTextEditor } from "@/components/rich-text-editor";
 import { insertProjectSchema, type InsertProject, type User, type CustomFieldTemplate } from "@shared/schema";
 import {
   Dialog,
@@ -318,19 +319,16 @@ export default function Projects() {
                             <div className="space-y-2 border rounded-md p-4 bg-muted/30">
                               {fieldKeys.length > 0 ? (
                                 fieldKeys.map((key) => (
-                                  <div key={key} className="flex gap-2 items-center">
-                                    <label className="w-32 text-sm font-medium truncate">{key}</label>
-                                    <Input
-                                      type="text"
+                                  <div key={key} className="flex gap-2 items-start">
+                                    <label className="w-32 text-sm font-medium flex-shrink-0 pt-2">{key}</label>
+                                    <RichTextEditor
                                       value={fieldsObj[key] || ""}
-                                      onChange={(e) => {
+                                      onChange={(value) => {
                                         const newFields = { ...fieldsObj };
-                                        newFields[key] = e.target.value;
+                                        newFields[key] = value;
                                         field.onChange(newFields);
                                       }}
-                                      placeholder="Enter value"
-                                      className="flex-1"
-                                      data-testid={`input-variable-${key}`}
+                                      placeholder="Enter value (use **text** for bold)"
                                     />
                                   </div>
                                 ))

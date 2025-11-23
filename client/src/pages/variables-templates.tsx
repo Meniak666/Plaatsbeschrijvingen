@@ -335,12 +335,13 @@ export default function VariablesTemplatesPage() {
                     />
 
                     {createForm.watch(`fields.${idx}.type`) === "composite" && (
-                      <div className="space-y-1">
+                      <div className="space-y-1" key={`composite-${idx}-create`}>
                         <textarea
+                          key={`textarea-${idx}-create`}
                           defaultValue={Array.isArray(createForm.getValues(`fields.${idx}.subFields`)) ? createForm.getValues(`fields.${idx}.subFields`).join("\n") : ""}
                           onChange={(e) => {
                             const rawText = e.target.value;
-                            const subFields = rawText.split("\n").filter(s => s.length > 0);
+                            const subFields = rawText.split("\n").filter(s => s.trim().length > 0);
                             createForm.setValue(`fields.${idx}.subFields`, subFields);
                           }}
                           placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}
@@ -455,12 +456,13 @@ export default function VariablesTemplatesPage() {
                     />
 
                     {editForm.watch(`fields.${idx}.type`) === "composite" && (
-                      <div className="space-y-1">
+                      <div className="space-y-1" key={`composite-${idx}-edit`}>
                         <textarea
+                          key={`textarea-${idx}-edit`}
                           defaultValue={Array.isArray(editForm.getValues(`fields.${idx}.subFields`)) ? editForm.getValues(`fields.${idx}.subFields`).join("\n") : ""}
                           onChange={(e) => {
                             const rawText = e.target.value;
-                            const subFields = rawText.split("\n").filter(s => s.length > 0);
+                            const subFields = rawText.split("\n").filter(s => s.trim().length > 0);
                             editForm.setValue(`fields.${idx}.subFields`, subFields);
                           }}
                           placeholder={"Enter sub-field names, one per line (spaces allowed)\nExample: Straat en nummer\nPostcode en gemeente"}

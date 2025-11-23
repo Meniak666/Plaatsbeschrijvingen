@@ -109,8 +109,38 @@ export function substituteVariables(text: string, data: ReportData): string {
   const variableRegex = /\{\{([^}]+)\}\}/g;
   
   return text.replace(variableRegex, (match, variablePath, offset) => {
-    // Get the value using dot notation
-    const value = getNestedValue(data, variablePath.trim());
+    const trimmedPath = variablePath.trim();
+    let value: any = undefined;
+    
+    // First try direct nested value lookup
+    value = getNestedValue(data, trimmedPath);
+    
+    // If not found and it's a project variable, check customFields
+    if ((value === undefined || value === null) && trimmedPath.startsWith('project.')) {
+      const fieldPath = trimmedPath.substring('project.'.length); // Remove 'project.' prefix
+      const parts = fieldPath.split('.');
+      
+      if (data.project && data.project.customFields) {
+        const customFields = typeof data.project.customFields === 'string'
+          ? JSON.parse(data.project.customFields)
+          : data.project.customFields;
+        
+        // Navigate through nested structure
+        let customValue = customFields;
+        for (const part of parts) {
+          if (customValue && typeof customValue === 'object') {
+            customValue = customValue[part];
+          } else {
+            customValue = undefined;
+            break;
+          }
+        }
+        
+        if (customValue !== undefined && customValue !== null && typeof customValue !== 'object') {
+          value = customValue;
+        }
+      }
+    }
     
     if (value === undefined || value === null) {
       return match; // Keep placeholder if no value found

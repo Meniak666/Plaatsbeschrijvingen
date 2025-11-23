@@ -1431,6 +1431,7 @@ const titleBlockSettingsSchema = z.object({
   fontSize: z.enum(["small", "medium", "large"]).default("medium"),
   padding: z.enum(["small", "medium", "large"]).default("medium"),
   textAlignment: z.enum(["left", "center", "right"]).default("left"),
+  fullWidth: z.boolean().default(false),
 });
 
 export function TitleBlockEditor({ block, onUpdate, isPending, allowedVariables }: BlockEditorProps) {
@@ -1443,6 +1444,7 @@ export function TitleBlockEditor({ block, onUpdate, isPending, allowedVariables 
       fontSize: block.settings?.fontSize || "medium",
       padding: block.settings?.padding || "medium",
       textAlignment: block.settings?.textAlignment || "left",
+      fullWidth: block.settings?.fullWidth ?? false,
     },
   });
 
@@ -1554,6 +1556,29 @@ export function TitleBlockEditor({ block, onUpdate, isPending, allowedVariables 
                   <SelectItem value="right">Right</SelectItem>
                 </SelectContent>
               </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="fullWidth"
+          render={({ field }) => (
+            <FormItem className="flex items-center justify-between rounded-md border p-3">
+              <div className="space-y-0.5">
+                <FormLabel className="text-base">Full Width</FormLabel>
+                <FormDescription>
+                  Make title span the full page width
+                </FormDescription>
+              </div>
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  data-testid="checkbox-titleblock-fullwidth"
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

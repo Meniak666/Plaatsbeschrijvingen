@@ -556,6 +556,7 @@ function generateReportHTML(report: GeneratedReport): string {
         const titleFontSize = settings.fontSize || "medium";
         const titlePadding = settings.padding || "medium";
         const titleTextAlignment = settings.textAlignment || "left";
+        const titleFullWidth = settings.fullWidth ?? false;
         
         let titleFontSizePx = "24px";
         switch (titleFontSize) {
@@ -583,7 +584,9 @@ function generateReportHTML(report: GeneratedReport): string {
             break;
         }
         
-        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 1rem 0; text-align: ${titleTextAlignment};">
+        const titleWidthStyle = titleFullWidth ? 'width: 100%;' : '';
+        
+        return `<div class="block-title" style="background-color: ${titleBgColor}; color: ${titleTextColor}; font-size: ${titleFontSizePx}; padding: ${titlePaddingPx}; font-weight: bold; border-radius: 4px; margin: 1rem 0; text-align: ${titleTextAlignment}; ${titleWidthStyle}">
           ${titleText}
         </div>`;
       

@@ -88,8 +88,25 @@ function replaceVariables(text: string, data: any): string {
                 ? JSON.parse(data.project.customFields) 
                 : data.project.customFields;
               
-              if (customFields[fieldName] !== undefined) {
-                valueStr = String(customFields[fieldName]);
+              // Support composite field access: fieldName contains dot for subfield (e.g., "address.street")
+              const fieldParts = fieldName.split('.');
+              if (fieldParts.length > 1) {
+                // Composite field like address.street
+                let compositeValue = customFields[fieldParts[0]];
+                for (let i = 1; i < fieldParts.length && compositeValue; i++) {
+                  compositeValue = compositeValue[fieldParts[i]];
+                }
+                if (compositeValue !== undefined) {
+                  valueStr = String(compositeValue);
+                }
+              } else if (customFields[fieldName] !== undefined) {
+                const value = customFields[fieldName];
+                // If value is an object (composite field), don't stringify it
+                if (typeof value === 'object' && !Array.isArray(value)) {
+                  // Skip composite field root access
+                  return '';
+                }
+                valueStr = String(value);
               }
             }
             

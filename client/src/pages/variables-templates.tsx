@@ -7,8 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Edit } from "lucide-react";
+import { Plus, Trash2, Edit, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,7 +17,11 @@ import type { CustomFieldTemplate, InsertCustomFieldTemplate } from "@shared/sch
 
 const templateFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
-  fieldNames: z.string().min(1, "At least one field is required"),
+  fields: z.array(z.object({
+    name: z.string().min(1, "Field name required"),
+    type: z.enum(["simple", "composite"]),
+    subFields: z.array(z.string()).optional(),
+  })).min(1, "At least one field is required"),
 });
 
 type FormData = z.infer<typeof templateFormSchema>;
@@ -89,7 +94,7 @@ export default function VariablesTemplatesPage() {
 
   const createForm = useForm<FormData>({
     resolver: zodResolver(templateFormSchema),
-    defaultValues: { name: "", fieldNames: "" },
+    defaultValues: { name: "", fields: [{ name: "", type: "simple", subFields: [] }] },
   });
 
   const editForm = useForm<FormData>({
@@ -97,29 +102,19 @@ export default function VariablesTemplatesPage() {
   });
 
   const onCreateTemplate = (data: FormData) => {
-    const fieldNames = data.fieldNames
-      .split("\n")
-      .map(f => f.trim())
-      .filter(f => f.length > 0);
-
     createTemplateMutation.mutate({
       name: data.name,
-      fieldNames: fieldNames as any,
+      fieldNames: data.fields as any,
     });
   };
 
   const onUpdateTemplate = (data: FormData) => {
     if (selectedTemplate) {
-      const fieldNames = data.fieldNames
-        .split("\n")
-        .map(f => f.trim())
-        .filter(f => f.length > 0);
-
       updateTemplateMutation.mutate({
         id: selectedTemplate.id,
         data: {
           name: data.name,
-          fieldNames: fieldNames as any,
+          fieldNames: data.fields as any,
         },
       });
     }
@@ -128,6 +123,26 @@ export default function VariablesTemplatesPage() {
   if (isLoading) {
     return <div className="flex items-center justify-center h-full" data-testid="text-loading">Loading templates...</div>;
   }
+
+  const getFieldCount = (template: CustomFieldTemplate) => {
+    if (Array.isArray(template.fieldNames)) {
+      return template.fieldNames.length;
+    }
+    return 0;
+  };
+
+  const renderFieldDisplay = (field: any) => {
+    if (typeof field === 'string') {
+      return field;
+    }
+    if (field && field.name) {
+      if (field.type === 'composite' && field.subFields && Array.isArray(field.subFields)) {
+        return `${field.name} (${field.subFields.join(', ')})`;
+      }
+      return field.name;
+    }
+    return 'Unknown field';
+  };
 
   return (
     <div className="flex h-full">
@@ -154,7 +169,7 @@ export default function VariablesTemplatesPage() {
               <CardHeader className="p-4">
                 <CardTitle className="text-sm" data-testid={`text-template-name-${template.id}`}>{template.name}</CardTitle>
                 <CardDescription className="text-xs" data-testid={`text-template-count-${template.id}`}>
-                  {Array.isArray(template.fieldNames) ? template.fieldNames.length : 0} fields
+                  {getFieldCount(template)} fields
                 </CardDescription>
               </CardHeader>
             </Card>
@@ -173,12 +188,12 @@ export default function VariablesTemplatesPage() {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    const fieldNamesText = Array.isArray(selectedTemplate.fieldNames)
-                      ? selectedTemplate.fieldNames.join("\n")
-                      : "";
+                    const fields = Array.isArray(selectedTemplate.fieldNames)
+                      ? selectedTemplate.fieldNames.map((f: any) => typeof f === 'string' ? { name: f, type: "simple" as const } : f)
+                      : [];
                     editForm.reset({
                       name: selectedTemplate.name,
-                      fieldNames: fieldNamesText,
+                      fields: fields.length > 0 ? fields : [{ name: "", type: "simple", subFields: [] }],
                     });
                     setEditDialogOpen(true);
                   }}
@@ -215,7 +230,7 @@ export default function VariablesTemplatesPage() {
                         className="p-2 bg-muted rounded text-sm font-mono"
                         data-testid={`text-field-${idx}`}
                       >
-                        {field}
+                        {renderFieldDisplay(field)}
                       </div>
                     ))
                   ) : (
@@ -234,11 +249,11 @@ export default function VariablesTemplatesPage() {
 
       {/* Create Template Dialog */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl max-h-screen overflow-auto">
           <DialogHeader>
             <DialogTitle>Create Variables Template</DialogTitle>
             <DialogDescription>
-              Create a new template with custom field names that can be used in projects
+              Create a new template with simple or composite fields
             </DialogDescription>
           </DialogHeader>
           <Form {...createForm}>
@@ -256,25 +271,99 @@ export default function VariablesTemplatesPage() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={createForm.control}
-                name="fieldNames"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Field Names *</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="Enter one field name per line&#10;e.g.,&#10;Site Name&#10;Address&#10;Contact Person"
-                        {...field}
-                        data-testid="textarea-field-names"
-                        className="font-mono text-sm"
-                        rows={6}
+
+              <div className="space-y-3">
+                <FormLabel>Fields *</FormLabel>
+                {createForm.watch("fields").map((field, idx) => (
+                  <div key={idx} className="border rounded-md p-4 space-y-2">
+                    <div className="flex gap-2">
+                      <FormField
+                        control={createForm.control}
+                        name={`fields.${idx}.name`}
+                        render={({ field }) => (
+                          <FormItem className="flex-1">
+                            <FormControl>
+                              <Input placeholder="Field name" {...field} data-testid={`input-field-name-${idx}`} />
+                            </FormControl>
+                          </FormItem>
+                        )}
                       />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          const fields = createForm.getValues("fields");
+                          createForm.setValue("fields", fields.filter((_, i) => i !== idx));
+                        }}
+                        data-testid={`button-remove-field-${idx}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+
+                    <FormField
+                      control={createForm.control}
+                      name={`fields.${idx}.type`}
+                      render={({ field }) => (
+                        <FormItem className="flex items-center gap-2">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value === "composite"}
+                              onCheckedChange={(checked) => {
+                                field.onChange(checked ? "composite" : "simple");
+                                if (!checked) {
+                                  createForm.setValue(`fields.${idx}.subFields`, []);
+                                }
+                              }}
+                              data-testid={`checkbox-composite-${idx}`}
+                            />
+                          </FormControl>
+                          <FormLabel className="!mt-0">Composite field (with sub-fields)</FormLabel>
+                        </FormItem>
+                      )}
+                    />
+
+                    {createForm.watch(`fields.${idx}.type`) === "composite" && (
+                      <FormField
+                        control={createForm.control}
+                        name={`fields.${idx}.subFields`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Textarea
+                                placeholder="Enter sub-field names, one per line&#10;e.g.,&#10;street&#10;number&#10;postalCode&#10;city"
+                                value={(field.value || []).join("\n")}
+                                onChange={(e) => {
+                                  const subFields = e.target.value.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+                                  field.onChange(subFields);
+                                }}
+                                data-testid={`textarea-subfields-${idx}`}
+                                className="font-mono text-sm"
+                                rows={4}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const fields = createForm.getValues("fields");
+                    createForm.setValue("fields", [...fields, { name: "", type: "simple", subFields: [] }]);
+                  }}
+                  data-testid="button-add-field"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Field
+                </Button>
+              </div>
+
               <DialogFooter>
                 <Button type="submit" disabled={createTemplateMutation.isPending} data-testid="button-save-template">
                   {createTemplateMutation.isPending ? "Creating..." : "Create"}
@@ -287,7 +376,7 @@ export default function VariablesTemplatesPage() {
 
       {/* Edit Template Dialog */}
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl max-h-screen overflow-auto">
           <DialogHeader>
             <DialogTitle>Edit Variables Template</DialogTitle>
             <DialogDescription>
@@ -309,25 +398,99 @@ export default function VariablesTemplatesPage() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={editForm.control}
-                name="fieldNames"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Field Names *</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="Enter one field name per line"
-                        {...field}
-                        data-testid="textarea-edit-field-names"
-                        className="font-mono text-sm"
-                        rows={6}
+
+              <div className="space-y-3">
+                <FormLabel>Fields *</FormLabel>
+                {editForm.watch("fields").map((field, idx) => (
+                  <div key={idx} className="border rounded-md p-4 space-y-2">
+                    <div className="flex gap-2">
+                      <FormField
+                        control={editForm.control}
+                        name={`fields.${idx}.name`}
+                        render={({ field }) => (
+                          <FormItem className="flex-1">
+                            <FormControl>
+                              <Input placeholder="Field name" {...field} data-testid={`input-edit-field-name-${idx}`} />
+                            </FormControl>
+                          </FormItem>
+                        )}
                       />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          const fields = editForm.getValues("fields");
+                          editForm.setValue("fields", fields.filter((_, i) => i !== idx));
+                        }}
+                        data-testid={`button-remove-edit-field-${idx}`}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+
+                    <FormField
+                      control={editForm.control}
+                      name={`fields.${idx}.type`}
+                      render={({ field }) => (
+                        <FormItem className="flex items-center gap-2">
+                          <FormControl>
+                            <Checkbox
+                              checked={field.value === "composite"}
+                              onCheckedChange={(checked) => {
+                                field.onChange(checked ? "composite" : "simple");
+                                if (!checked) {
+                                  editForm.setValue(`fields.${idx}.subFields`, []);
+                                }
+                              }}
+                              data-testid={`checkbox-edit-composite-${idx}`}
+                            />
+                          </FormControl>
+                          <FormLabel className="!mt-0">Composite field (with sub-fields)</FormLabel>
+                        </FormItem>
+                      )}
+                    />
+
+                    {editForm.watch(`fields.${idx}.type`) === "composite" && (
+                      <FormField
+                        control={editForm.control}
+                        name={`fields.${idx}.subFields`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Textarea
+                                placeholder="Enter sub-field names, one per line"
+                                value={(field.value || []).join("\n")}
+                                onChange={(e) => {
+                                  const subFields = e.target.value.split("\n").map(s => s.trim()).filter(s => s.length > 0);
+                                  field.onChange(subFields);
+                                }}
+                                data-testid={`textarea-edit-subfields-${idx}`}
+                                className="font-mono text-sm"
+                                rows={4}
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                    )}
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const fields = editForm.getValues("fields");
+                    editForm.setValue("fields", [...fields, { name: "", type: "simple", subFields: [] }]);
+                  }}
+                  data-testid="button-edit-add-field"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Field
+                </Button>
+              </div>
+
               <DialogFooter>
                 <Button type="submit" disabled={updateTemplateMutation.isPending} data-testid="button-save-edit-template">
                   {updateTemplateMutation.isPending ? "Saving..." : "Save"}

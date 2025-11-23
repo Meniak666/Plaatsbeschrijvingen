@@ -176,9 +176,22 @@ export default function Projects() {
   const handleTemplateChange = (templateId: string) => {
     const selected = customFieldTemplates?.find(t => t.id === templateId);
     if (selected && Array.isArray(selected.fieldNames)) {
-      const newFields: Record<string, string> = {};
-      selected.fieldNames.forEach((fieldName: string) => {
-        newFields[fieldName] = "";
+      const newFields: Record<string, any> = {};
+      selected.fieldNames.forEach((field: any) => {
+        // Handle both old string format and new object format
+        if (typeof field === 'string') {
+          newFields[field] = "";
+        } else if (field && field.name) {
+          if (field.type === 'composite' && field.subFields && Array.isArray(field.subFields)) {
+            // Create nested object for composite fields
+            newFields[field.name] = {};
+            field.subFields.forEach((subField: string) => {
+              newFields[field.name][subField] = "";
+            });
+          } else {
+            newFields[field.name] = "";
+          }
+        }
       });
       form.setValue("customFieldTemplateId", templateId);
       form.setValue("customFields", newFields);
@@ -316,29 +329,60 @@ export default function Projects() {
                         <FormItem>
                           <FormLabel>Variables</FormLabel>
                           <FormControl>
-                            <div className="space-y-2 border rounded-md p-4 bg-muted/30 max-h-96 overflow-y-auto">
+                            <div className="space-y-3 border rounded-md p-4 bg-muted/30 max-h-96 overflow-y-auto">
                               {fieldKeys.length > 0 ? (
-                                fieldKeys.map((key) => (
-                                  <div key={key} className="flex gap-2 items-start">
-                                    <label className="w-32 text-sm font-medium flex-shrink-0 pt-2">{key}</label>
-                                    <RichTextEditor
-                                      value={fieldsObj[key] || ""}
-                                      onChange={(value) => {
-                                        const newFields = { ...fieldsObj };
-                                        newFields[key] = value;
-                                        field.onChange(newFields);
-                                      }}
-                                      placeholder="Enter value (use **text** for bold)"
-                                    />
-                                  </div>
-                                ))
+                                fieldKeys.map((key) => {
+                                  const fieldValue = fieldsObj[key];
+                                  const isComposite = fieldValue && typeof fieldValue === 'object' && !Array.isArray(fieldValue);
+                                  
+                                  if (isComposite) {
+                                    // Composite field - render sub-fields
+                                    return (
+                                      <div key={key} className="border rounded-md p-3 bg-background space-y-2">
+                                        <label className="text-sm font-semibold">{key}</label>
+                                        <div className="pl-2 space-y-2">
+                                          {Object.keys(fieldValue).map((subKey) => (
+                                            <div key={`${key}.${subKey}`} className="flex gap-2 items-start">
+                                              <label className="w-24 text-xs font-medium flex-shrink-0 pt-2">{subKey}</label>
+                                              <RichTextEditor
+                                                value={fieldValue[subKey] || ""}
+                                                onChange={(value) => {
+                                                  const newFields = { ...fieldsObj };
+                                                  newFields[key] = { ...fieldValue, [subKey]: value };
+                                                  field.onChange(newFields);
+                                                }}
+                                                placeholder="Enter value"
+                                              />
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    );
+                                  } else {
+                                    // Simple field
+                                    return (
+                                      <div key={key} className="flex gap-2 items-start">
+                                        <label className="w-32 text-sm font-medium flex-shrink-0 pt-2">{key}</label>
+                                        <RichTextEditor
+                                          value={fieldValue || ""}
+                                          onChange={(value) => {
+                                            const newFields = { ...fieldsObj };
+                                            newFields[key] = value;
+                                            field.onChange(newFields);
+                                          }}
+                                          placeholder="Enter value (use **text** for bold)"
+                                        />
+                                      </div>
+                                    );
+                                  }
+                                })
                               ) : (
                                 <p className="text-xs text-muted-foreground">No fields yet. Select a template or add fields manually.</p>
                               )}
                             </div>
                           </FormControl>
                           <p className="text-xs text-muted-foreground mt-1">
-                            Define custom variables to be used in PDF report templates.
+                            Define custom variables to be used in PDF report templates. Use {{field.subfield}} for composite fields.
                           </p>
                           <FormMessage />
                         </FormItem>

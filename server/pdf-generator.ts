@@ -693,7 +693,7 @@ function generateReportHTML(report: GeneratedReport): string {
           let visibleIndex = 1;
           
           // Loop through each location - wrap each in a div to keep together
-          locationsToRender.forEach((location: any) => {
+          locationsToRender.forEach((location: any, index: number) => {
             // Wrap the entire location (title + description + photos) in a div for page-break control
             html += '<div class="location-item">';
             
@@ -701,7 +701,9 @@ function generateReportHTML(report: GeneratedReport): string {
             html += '<div class="location-header">';
             
             // Location title as h2 heading with bullet point
-            html += `<h2 style="font-size: 18px; font-weight: bold; margin: 1.5rem 0 0.75rem 0;">• ${location.title || `Location ${visibleIndex}`}</h2>`;
+            // First location has no top margin, subsequent locations have 1.5rem top margin
+            const titleMargin = index === 0 ? '0 0 0.75rem 0' : '1.5rem 0 0.75rem 0';
+            html += `<h2 style="font-size: 18px; font-weight: bold; margin: ${titleMargin};">• ${location.title || `Location ${visibleIndex}`}</h2>`;
             
             // Location description as paragraph (if exists)
             if (location.description) {

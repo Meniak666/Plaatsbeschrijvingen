@@ -9,11 +9,28 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Edit, X } from "lucide-react";
+import { Plus, Trash2, Edit, X, GripVertical } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { CustomFieldTemplate, InsertCustomFieldTemplate } from "@shared/schema";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 const templateFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -26,11 +43,153 @@ const templateFormSchema = z.object({
 
 type FormData = z.infer<typeof templateFormSchema>;
 
+interface SortableFieldItemProps {
+  id: string;
+  field: any;
+  idx: number;
+  onRemove: (idx: number) => void;
+  onNameChange: (idx: number, value: string) => void;
+  onTypeChange: (idx: number, type: "simple" | "composite") => void;
+  onSubFieldsChange: (idx: number, subFields: string[]) => void;
+  isEdit?: boolean;
+}
+
+function SortableFieldItem({
+  id,
+  field,
+  idx,
+  onRemove,
+  onNameChange,
+  onTypeChange,
+  onSubFieldsChange,
+  isEdit,
+}: SortableFieldItemProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  const testIdPrefix = isEdit ? "edit" : "";
+
+  return (
+    <div ref={setNodeRef} style={style} className="border rounded-md p-4 space-y-2">
+      <div className="flex gap-2 items-center">
+        <div
+          {...attributes}
+          {...listeners}
+          className="cursor-grab active:cursor-grabbing flex-shrink-0"
+          data-testid={`button-drag-field-${testIdPrefix}-${idx}`}
+        >
+          <GripVertical className="h-5 w-5 text-muted-foreground" />
+        </div>
+        <Input
+          placeholder="Field name"
+          value={field.name}
+          onChange={(e) => onNameChange(idx, e.target.value)}
+          data-testid={`input-${testIdPrefix ? testIdPrefix + "-" : ""}field-name-${idx}`}
+          className="flex-1"
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onRemove(idx)}
+          data-testid={`button-remove-${testIdPrefix ? testIdPrefix + "-" : ""}field-${idx}`}
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-2 ml-9">
+        <Checkbox
+          checked={field.type === "composite"}
+          onCheckedChange={(checked) => {
+            onTypeChange(idx, checked ? "composite" : "simple");
+          }}
+          data-testid={`checkbox-${testIdPrefix ? testIdPrefix + "-" : ""}composite-${idx}`}
+        />
+        <FormLabel className="!mt-0">Composite field (with sub-fields)</FormLabel>
+      </div>
+
+      {field.type === "composite" && (
+        <div className="space-y-2 border rounded p-3 bg-muted/30 ml-9">
+          <label className="text-sm font-medium">Sub-fields:</label>
+          {(() => {
+            const subFields = field.subFields || [];
+            return (
+              <>
+                {subFields.map((subField: string, subIdx: number) => (
+                  <div key={`${idx}-${subIdx}`} className="flex gap-2 items-center">
+                    <Input
+                      value={subField}
+                      onChange={(e) => {
+                        const updated = [...subFields];
+                        updated[subIdx] = e.target.value;
+                        onSubFieldsChange(idx, updated);
+                      }}
+                      placeholder="e.g. Straat en nummer"
+                      data-testid={`input-${testIdPrefix ? testIdPrefix + "-" : ""}subfield-${idx}-${subIdx}`}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const updated = subFields.filter((_: string, i: number) => i !== subIdx);
+                        onSubFieldsChange(idx, updated);
+                      }}
+                      data-testid={`button-remove-${testIdPrefix ? testIdPrefix + "-" : ""}subfield-${idx}-${subIdx}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const updated = [...(subFields || []), ""];
+                    onSubFieldsChange(idx, updated);
+                  }}
+                  data-testid={`button-add-${testIdPrefix ? testIdPrefix + "-" : ""}subfield-${idx}`}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Sub-field
+                </Button>
+              </>
+            );
+          })()}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function VariablesTemplatesPage() {
   const { toast } = useToast();
   const [selectedTemplate, setSelectedTemplate] = useState<CustomFieldTemplate | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      distance: 8,
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   const { data: templates = [], isLoading } = useQuery<CustomFieldTemplate[]>({
     queryKey: ["/api/custom-field-templates"],
@@ -42,7 +201,6 @@ export default function VariablesTemplatesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
-      // Also invalidate report templates to refresh available variables
       queryClient.invalidateQueries({ queryKey: ["/api/report-templates"] });
       setCreateDialogOpen(false);
       createForm.reset();
@@ -63,7 +221,6 @@ export default function VariablesTemplatesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
-      // Also invalidate report templates to refresh available variables
       queryClient.invalidateQueries({ queryKey: ["/api/report-templates"] });
       setEditDialogOpen(false);
       setSelectedTemplate(null);
@@ -84,7 +241,6 @@ export default function VariablesTemplatesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/custom-field-templates"] });
-      // Also invalidate report templates to refresh available variables
       queryClient.invalidateQueries({ queryKey: ["/api/report-templates"] });
       setSelectedTemplate(null);
       toast({ title: "Template deleted successfully" });
@@ -127,6 +283,28 @@ export default function VariablesTemplatesPage() {
           userId: selectedTemplate.userId,
         },
       });
+    }
+  };
+
+  const handleCreateDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      const fields = createForm.getValues("fields");
+      const activeIndex = fields.findIndex((_, i) => `field-${i}` === active.id);
+      const overIndex = fields.findIndex((_, i) => `field-${i}` === over.id);
+      const newFields = arrayMove(fields, activeIndex, overIndex);
+      createForm.setValue("fields", newFields);
+    }
+  };
+
+  const handleEditDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+      const fields = editForm.getValues("fields");
+      const activeIndex = fields.findIndex((_, i) => `field-${i}` === active.id);
+      const overIndex = fields.findIndex((_, i) => `field-${i}` === over.id);
+      const newFields = arrayMove(fields, activeIndex, overIndex);
+      editForm.setValue("fields", newFields);
     }
   };
 
@@ -263,7 +441,7 @@ export default function VariablesTemplatesPage() {
           <DialogHeader>
             <DialogTitle>Create Variables Template</DialogTitle>
             <DialogDescription>
-              Create a new template with simple or composite fields
+              Create a new template with simple or composite fields. Drag to reorder fields.
             </DialogDescription>
           </DialogHeader>
           <Form {...createForm}>
@@ -283,110 +461,42 @@ export default function VariablesTemplatesPage() {
               />
 
               <div className="space-y-3">
-                <FormLabel>Fields *</FormLabel>
-                {(createForm.watch("fields") || []).map((field, idx) => (
-                  <div key={idx} className="border rounded-md p-4 space-y-2">
-                    <div className="flex gap-2">
-                      <FormField
-                        control={createForm.control}
-                        name={`fields.${idx}.name`}
-                        render={({ field }) => (
-                          <FormItem className="flex-1">
-                            <FormControl>
-                              <Input placeholder="Field name" {...field} data-testid={`input-field-name-${idx}`} />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
+                <FormLabel>Fields * (Drag to reorder)</FormLabel>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleCreateDragEnd}
+                >
+                  <SortableContext
+                    items={(createForm.watch("fields") || []).map((_, i) => `field-${i}`)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {(createForm.watch("fields") || []).map((field, idx) => (
+                      <SortableFieldItem
+                        key={`field-${idx}`}
+                        id={`field-${idx}`}
+                        field={field}
+                        idx={idx}
+                        onRemove={(i) => {
                           const fields = createForm.getValues("fields");
-                          createForm.setValue("fields", fields.filter((_, i) => i !== idx));
+                          createForm.setValue("fields", fields.filter((_, index) => index !== i));
                         }}
-                        data-testid={`button-remove-field-${idx}`}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-
-                    <FormField
-                      control={createForm.control}
-                      name={`fields.${idx}.type`}
-                      render={({ field }) => (
-                        <FormItem className="flex items-center gap-2">
-                          <FormControl>
-                            <Checkbox
-                              checked={field.value === "composite"}
-                              onCheckedChange={(checked) => {
-                                field.onChange(checked ? "composite" : "simple");
-                                if (!checked) {
-                                  createForm.setValue(`fields.${idx}.subFields`, []);
-                                }
-                              }}
-                              data-testid={`checkbox-composite-${idx}`}
-                            />
-                          </FormControl>
-                          <FormLabel className="!mt-0">Composite field (with sub-fields)</FormLabel>
-                        </FormItem>
-                      )}
-                    />
-
-                    {createForm.watch(`fields.${idx}.type`) === "composite" && (
-                      <div className="space-y-2 border rounded p-3 bg-muted/30">
-                        <label className="text-sm font-medium">Sub-fields:</label>
-                        {(() => {
-                          const subFields = createForm.getValues(`fields.${idx}.subFields`) || [];
-                          return (
-                            <>
-                              {subFields.map((subField: string, subIdx: number) => (
-                                <div key={`${idx}-${subIdx}`} className="flex gap-2 items-center">
-                                  <Input
-                                    value={subField}
-                                    onChange={(e) => {
-                                      const updated = [...subFields];
-                                      updated[subIdx] = e.target.value;
-                                      createForm.setValue(`fields.${idx}.subFields`, updated);
-                                    }}
-                                    placeholder="e.g. Straat en nummer"
-                                    data-testid={`input-subfield-${idx}-${subIdx}`}
-                                  />
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      const updated = subFields.filter((_: string, i: number) => i !== subIdx);
-                                      createForm.setValue(`fields.${idx}.subFields`, updated);
-                                    }}
-                                    data-testid={`button-remove-subfield-${idx}-${subIdx}`}
-                                  >
-                                    <X className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              ))}
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  const updated = [...(subFields || []), ""];
-                                  createForm.setValue(`fields.${idx}.subFields`, updated);
-                                }}
-                                data-testid={`button-add-subfield-${idx}`}
-                              >
-                                <Plus className="h-4 w-4 mr-2" />
-                                Add Sub-field
-                              </Button>
-                            </>
-                          );
-                        })()}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                        onNameChange={(i, value) => {
+                          createForm.setValue(`fields.${i}.name`, value);
+                        }}
+                        onTypeChange={(i, type) => {
+                          createForm.setValue(`fields.${i}.type`, type);
+                          if (type === "simple") {
+                            createForm.setValue(`fields.${i}.subFields`, []);
+                          }
+                        }}
+                        onSubFieldsChange={(i, subFields) => {
+                          createForm.setValue(`fields.${i}.subFields`, subFields);
+                        }}
+                      />
+                    ))}
+                  </SortableContext>
+                </DndContext>
                 <Button
                   type="button"
                   variant="outline"
@@ -418,7 +528,7 @@ export default function VariablesTemplatesPage() {
           <DialogHeader>
             <DialogTitle>Edit Variables Template</DialogTitle>
             <DialogDescription>
-              Update the template name and field definitions
+              Update the template name and field definitions. Drag to reorder fields.
             </DialogDescription>
           </DialogHeader>
           <Form {...editForm}>
@@ -438,110 +548,43 @@ export default function VariablesTemplatesPage() {
               />
 
               <div className="space-y-3">
-                <FormLabel>Fields *</FormLabel>
-                {(editForm.watch("fields") || []).map((field, idx) => (
-                  <div key={idx} className="border rounded-md p-4 space-y-2">
-                    <div className="flex gap-2">
-                      <FormField
-                        control={editForm.control}
-                        name={`fields.${idx}.name`}
-                        render={({ field }) => (
-                          <FormItem className="flex-1">
-                            <FormControl>
-                              <Input placeholder="Field name" {...field} data-testid={`input-edit-field-name-${idx}`} />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
+                <FormLabel>Fields * (Drag to reorder)</FormLabel>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={closestCenter}
+                  onDragEnd={handleEditDragEnd}
+                >
+                  <SortableContext
+                    items={(editForm.watch("fields") || []).map((_, i) => `field-${i}`)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    {(editForm.watch("fields") || []).map((field, idx) => (
+                      <SortableFieldItem
+                        key={`field-${idx}`}
+                        id={`field-${idx}`}
+                        field={field}
+                        idx={idx}
+                        isEdit
+                        onRemove={(i) => {
                           const fields = editForm.getValues("fields");
-                          editForm.setValue("fields", fields.filter((_, i) => i !== idx));
+                          editForm.setValue("fields", fields.filter((_, index) => index !== i));
                         }}
-                        data-testid={`button-remove-edit-field-${idx}`}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-
-                    <FormField
-                      control={editForm.control}
-                      name={`fields.${idx}.type`}
-                      render={({ field }) => (
-                        <FormItem className="flex items-center gap-2">
-                          <FormControl>
-                            <Checkbox
-                              checked={field.value === "composite"}
-                              onCheckedChange={(checked) => {
-                                field.onChange(checked ? "composite" : "simple");
-                                if (!checked) {
-                                  editForm.setValue(`fields.${idx}.subFields`, []);
-                                }
-                              }}
-                              data-testid={`checkbox-edit-composite-${idx}`}
-                            />
-                          </FormControl>
-                          <FormLabel className="!mt-0">Composite field (with sub-fields)</FormLabel>
-                        </FormItem>
-                      )}
-                    />
-
-                    {editForm.watch(`fields.${idx}.type`) === "composite" && (
-                      <div className="space-y-2 border rounded p-3 bg-muted/30">
-                        <label className="text-sm font-medium">Sub-fields:</label>
-                        {(() => {
-                          const subFields = editForm.getValues(`fields.${idx}.subFields`) || [];
-                          return (
-                            <>
-                              {subFields.map((subField: string, subIdx: number) => (
-                                <div key={`${idx}-${subIdx}`} className="flex gap-2 items-center">
-                                  <Input
-                                    value={subField}
-                                    onChange={(e) => {
-                                      const updated = [...subFields];
-                                      updated[subIdx] = e.target.value;
-                                      editForm.setValue(`fields.${idx}.subFields`, updated);
-                                    }}
-                                    placeholder="e.g. Straat en nummer"
-                                    data-testid={`input-edit-subfield-${idx}-${subIdx}`}
-                                  />
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      const updated = subFields.filter((_: string, i: number) => i !== subIdx);
-                                      editForm.setValue(`fields.${idx}.subFields`, updated);
-                                    }}
-                                    data-testid={`button-remove-edit-subfield-${idx}-${subIdx}`}
-                                  >
-                                    <X className="h-4 w-4" />
-                                  </Button>
-                                </div>
-                              ))}
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  const updated = [...(subFields || []), ""];
-                                  editForm.setValue(`fields.${idx}.subFields`, updated);
-                                }}
-                                data-testid={`button-add-edit-subfield-${idx}`}
-                              >
-                                <Plus className="h-4 w-4 mr-2" />
-                                Add Sub-field
-                              </Button>
-                            </>
-                          );
-                        })()}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                        onNameChange={(i, value) => {
+                          editForm.setValue(`fields.${i}.name`, value);
+                        }}
+                        onTypeChange={(i, type) => {
+                          editForm.setValue(`fields.${i}.type`, type);
+                          if (type === "simple") {
+                            editForm.setValue(`fields.${i}.subFields`, []);
+                          }
+                        }}
+                        onSubFieldsChange={(i, subFields) => {
+                          editForm.setValue(`fields.${i}.subFields`, subFields);
+                        }}
+                      />
+                    ))}
+                  </SortableContext>
+                </DndContext>
                 <Button
                   type="button"
                   variant="outline"
@@ -550,7 +593,7 @@ export default function VariablesTemplatesPage() {
                     const fields = editForm.getValues("fields");
                     editForm.setValue("fields", [...fields, { name: "", type: "simple", subFields: [] }]);
                   }}
-                  data-testid="button-edit-add-field"
+                  data-testid="button-add-edit-field"
                 >
                   <Plus className="h-4 w-4 mr-2" />
                   Add Field
@@ -559,7 +602,7 @@ export default function VariablesTemplatesPage() {
 
               <DialogFooter>
                 <Button type="submit" disabled={updateTemplateMutation.isPending} data-testid="button-save-edit-template">
-                  {updateTemplateMutation.isPending ? "Saving..." : "Save"}
+                  {updateTemplateMutation.isPending ? "Updating..." : "Update"}
                 </Button>
               </DialogFooter>
             </form>
